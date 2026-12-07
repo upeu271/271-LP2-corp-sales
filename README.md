@@ -85,6 +85,8 @@ sequenceDiagram
 
 </details>
 
+**Diagramas completos** del sistema final (módulos, modelo de datos, clases del backend y del frontend, y secuencias de login, venta, anulación, renovación del token y caché): [`docs/curso/diagramas.md`](docs/curso/diagramas.md).
+
 > [!TIP]
 > En la [**simulación interactiva**](https://upeu271.github.io/271-LP2-corp-sales/) recorres cada escenario (listar, crear, venta con stock insuficiente, sin token, token expirado, caché) capa por capa, con el JSON, el código HTTP y el fragmento de código que se ejecuta. También puedes ver cómo crece la arquitectura semana a semana.
 
