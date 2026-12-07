@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { filter, switchMap } from 'rxjs';
@@ -8,6 +8,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { AuthService } from '../../../core/auth/auth-service';
+import { SiTieneRol } from '../../../core/auth/si-tiene-rol';
 import { mensajeDeError } from '../../../core/http/api-error';
 import { ConfirmDialog, ConfirmDialogData } from '../../../shared/confirm-dialog/confirm-dialog';
 import { NotificacionService } from '../../../shared/notificacion/notificacion-service';
@@ -23,6 +25,7 @@ import { Categoria } from './categoria.model';
     MatIconModule,
     MatProgressBarModule,
     MatTooltipModule,
+    SiTieneRol,
   ],
   templateUrl: './categoria-list.html',
   styleUrl: './categoria-list.css',
@@ -31,13 +34,19 @@ export class CategoriaList implements OnInit {
   private readonly categoriaService = inject(CategoriaService);
   private readonly dialog = inject(MatDialog);
   private readonly notificacion = inject(NotificacionService);
+  private readonly auth = inject(AuthService);
 
   /** Estado de la pantalla como signals: la vista se actualiza sola cuando cambian. */
   protected readonly categorias = signal<Categoria[]>([]);
   protected readonly cargando = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly columnas = ['id', 'nombre', 'descripcion', 'acciones'];
+  /** La columna de acciones (editar/eliminar) solo existe para ADMIN, igual que en el backend. */
+  protected readonly columnas = computed(() =>
+    this.auth.tieneRol('ADMIN')
+      ? ['id', 'nombre', 'descripcion', 'acciones']
+      : ['id', 'nombre', 'descripcion'],
+  );
 
   ngOnInit(): void {
     this.cargar();

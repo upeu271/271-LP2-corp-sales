@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '../../core/auth/auth-service';
+import { AuthFalso, proveerAuthFalso } from '../../core/auth/testing/auth-falso';
 import { MatDialog } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { NotificacionService } from '../../shared/notificacion/notificacion-service';
@@ -49,6 +51,7 @@ describe('VentaDetalle', () => {
       imports: [VentaDetalle],
       providers: [
         provideRouter([]),
+        proveerAuthFalso(), // ADMIN + SUPERVISOR + VENDEDOR: ve todos los botones
         { provide: VentaService, useValue: servicio },
         { provide: MatDialog, useValue: dialogo },
         { provide: NotificacionService, useValue: { exito: vi.fn(), error: vi.fn() } },
@@ -88,5 +91,14 @@ describe('VentaDetalle', () => {
     await crear('99');
     expect(el.querySelector('.alerta-error')?.textContent).toContain('Venta no encontrada: 99');
     expect(el.querySelector('mat-card')).toBeNull();
+  });
+
+  it('como VENDEDOR no ofrece anular (computed puedeAnular)', async () => {
+    (TestBed.inject(AuthService) as unknown as AuthFalso).comoUsuario(['VENDEDOR']);
+    servicio.obtener.mockReturnValue(of(venta));
+    await crear('7');
+
+    expect(el.textContent).toContain('Venta N.º 7');
+    expect(el.querySelector('.boton-anular')).toBeNull();
   });
 });

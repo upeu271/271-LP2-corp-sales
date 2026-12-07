@@ -1,0 +1,30 @@
+.fondo {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  background: var(--mat-sys-surface-container);
+}
+
+.tarjeta {
+  width: min(380px, 92vw);
+}
+
+.logo {
+  font-size: 40px;
+  width: 40px;
+  height: 40px;
+  color: var(--mat-sys-primary);
+}
+
+mat-form-field {
+  display: block;
+  margin-top: 8px;
+}
+
+mat-card-actions {
+  padding: 0 16px 16px;
+}
+
+.ingresar {
+  width: 100%;
+}

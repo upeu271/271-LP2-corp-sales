@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth-service';
+import { AuthFalso, proveerAuthFalso } from '../../../core/auth/testing/auth-falso';
 import { MatDialog } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { NotificacionService } from '../../../shared/notificacion/notificacion-service';
@@ -30,6 +32,7 @@ describe('CategoriaList', () => {
       imports: [CategoriaList],
       providers: [
         provideRouter([]),
+        proveerAuthFalso(), // ADMIN + SUPERVISOR + VENDEDOR: ve todos los botones
         { provide: CategoriaService, useValue: servicio },
         { provide: MatDialog, useValue: dialogo },
         { provide: NotificacionService, useValue: notificacion },
@@ -94,5 +97,17 @@ describe('CategoriaList', () => {
 
     expect(notificacion.exito).toHaveBeenCalledWith('Categoría "Abarrotes" eliminada.');
     expect(servicio.listar).toHaveBeenCalledTimes(2);
+  });
+
+  it('sin rol ADMIN no ofrece crear, editar ni eliminar (ni la columna de acciones)', async () => {
+    (TestBed.inject(AuthService) as unknown as AuthFalso).comoUsuario(['SUPERVISOR', 'VENDEDOR']);
+    servicio.listar.mockReturnValue(of(categorias));
+    const el = await crear();
+
+    expect(el.querySelectorAll('tr[mat-row]').length).toBe(categorias.length);
+    expect(el.textContent).not.toContain('Nueva categoría');
+    expect(el.querySelector('button[aria-label^="Eliminar"]')).toBeNull();
+    expect(el.querySelector('a[aria-label^="Editar"]')).toBeNull();
+    expect(el.querySelectorAll('th[mat-header-cell]').length).toBe(3);
   });
 });

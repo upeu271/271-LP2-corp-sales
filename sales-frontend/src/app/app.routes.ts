@@ -1,13 +1,26 @@
 import { Routes } from '@angular/router';
+import { SOLO_ADMIN, SUPERVISOR_O_ADMIN } from './core/auth/auth.model';
+import { authGuard } from './core/guards/auth-guard';
+import { rolGuard } from './core/guards/rol-guard';
 
 /**
  * Todas las páginas se cargan de forma diferida (loadComponent): cada una es un chunk JS
  * separado que el navegador descarga solo cuando el usuario entra a esa ruta.
+ *
+ * Seguridad (semana 11): /login es pública; todo lo que cuelga del layout exige sesión (authGuard) y,
+ * si la ruta declara data.roles, alguno de esos roles (rolGuard como canActivateChild).
  */
 export const routes: Routes = [
   {
+    path: 'login',
+    title: 'Iniciar sesión · Sistema de Ventas',
+    loadComponent: () => import('./features/login/login').then((m) => m.Login),
+  },
+  {
     path: '',
     loadComponent: () => import('./layout/layout').then((m) => m.Layout),
+    canActivate: [authGuard],
+    canActivateChild: [rolGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
       {
@@ -23,12 +36,14 @@ export const routes: Routes = [
       },
       {
         path: 'catalogo/categorias/nueva',
+        data: { roles: SOLO_ADMIN },
         title: 'Nueva categoría · Sistema de Ventas',
         loadComponent: () =>
           import('./features/catalogo/categoria/categoria-form').then((m) => m.CategoriaForm),
       },
       {
         path: 'catalogo/categorias/:id/editar',
+        data: { roles: SOLO_ADMIN },
         title: 'Editar categoría · Sistema de Ventas',
         loadComponent: () =>
           import('./features/catalogo/categoria/categoria-form').then((m) => m.CategoriaForm),
@@ -41,12 +56,14 @@ export const routes: Routes = [
       },
       {
         path: 'catalogo/productos/nuevo',
+        data: { roles: SOLO_ADMIN },
         title: 'Nuevo producto · Sistema de Ventas',
         loadComponent: () =>
           import('./features/catalogo/producto/producto-form').then((m) => m.ProductoForm),
       },
       {
         path: 'catalogo/productos/:id/editar',
+        data: { roles: SOLO_ADMIN },
         title: 'Editar producto · Sistema de Ventas',
         loadComponent: () =>
           import('./features/catalogo/producto/producto-form').then((m) => m.ProductoForm),
@@ -64,8 +81,14 @@ export const routes: Routes = [
       },
       {
         path: 'ventas/reporte',
+        data: { roles: SUPERVISOR_O_ADMIN },
         title: 'Reporte de ventas · Sistema de Ventas',
         loadComponent: () => import('./features/ventas/venta-reporte').then((m) => m.VentaReporte),
+      },
+      {
+        path: 'sin-permiso',
+        title: 'Sin permiso · Sistema de Ventas',
+        loadComponent: () => import('./features/sin-permiso/sin-permiso').then((m) => m.SinPermiso),
       },
       {
         path: 'ventas/:id',

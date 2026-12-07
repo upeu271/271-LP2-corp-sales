@@ -1,7 +1,7 @@
 <div class="encabezado">
   <h1>Ventas</h1>
   <div class="botones">
-    <a matButton="outlined" routerLink="/ventas/reporte">
+    <a *siTieneRol="supervisorOAdmin" matButton="outlined" routerLink="/ventas/reporte">
       <mat-icon>bar_chart</mat-icon>
       Reporte
     </a>
@@ -88,7 +88,13 @@
           <mat-icon>visibility</mat-icon>
         </a>
         @if (venta.estado === 'REGISTRADA') {
-          <button matIconButton matTooltip="Anular" aria-label="Anular" (click)="anular(venta)">
+          <button
+            *siTieneRol="supervisorOAdmin"
+            matIconButton
+            matTooltip="Anular"
+            aria-label="Anular"
+            (click)="anular(venta)"
+          >
             <mat-icon>block</mat-icon>
           </button>
         }

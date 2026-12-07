@@ -1,6 +1,6 @@
 <div class="encabezado">
   <h1>Productos</h1>
-  <a matButton="filled" routerLink="/catalogo/productos/nuevo">
+  <a *siTieneRol="'ADMIN'" matButton="filled" routerLink="/catalogo/productos/nuevo">
     <mat-icon>add</mat-icon>
     Nuevo producto
   </a>
@@ -123,11 +123,11 @@
       </td>
     </ng-container>
 
-    <tr mat-header-row *matHeaderRowDef="columnas"></tr>
-    <tr mat-row *matRowDef="let fila; columns: columnas"></tr>
+    <tr mat-header-row *matHeaderRowDef="columnas()"></tr>
+    <tr mat-row *matRowDef="let fila; columns: columnas()"></tr>
 
     <tr class="mat-row" *matNoDataRow>
-      <td class="mat-cell sin-datos" [attr.colspan]="columnas.length">
+      <td class="mat-cell sin-datos" [attr.colspan]="columnas().length">
         @if (!cargando() && !error()) {
           No hay productos que coincidan con la búsqueda.
         }

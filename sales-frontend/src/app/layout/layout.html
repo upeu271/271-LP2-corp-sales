@@ -3,12 +3,26 @@
     <mat-icon>menu</mat-icon>
   </button>
   <a routerLink="/inicio" class="marca">Sistema de Ventas</a>
+  <span class="espaciador"></span>
+  @if (auth.usuario(); as usuario) {
+    <div class="usuario">
+      <mat-icon>account_circle</mat-icon>
+      <div class="usuario-texto">
+        <span class="usuario-nombre">{{ usuario.nombre }}</span>
+        <span class="usuario-roles">{{ rolesTexto() }}</span>
+      </div>
+    </div>
+    <button matButton class="salir" (click)="salir()" matTooltip="Cerrar sesión">
+      <mat-icon>logout</mat-icon>
+      Salir
+    </button>
+  }
 </mat-toolbar>
 
 <mat-sidenav-container class="contenedor">
   <mat-sidenav mode="side" [opened]="menuAbierto()" class="sidenav">
     <mat-nav-list>
-      @for (opcion of opciones; track opcion.ruta) {
+      @for (opcion of opcionesVisibles(); track opcion.ruta) {
         <a mat-list-item [routerLink]="opcion.ruta" [activated]="opcion.ruta === rutaActiva()">
           <mat-icon matListItemIcon>{{ opcion.icono }}</mat-icon>
           <span matListItemTitle>{{ opcion.texto }}</span>

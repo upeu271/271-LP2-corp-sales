@@ -26,6 +26,8 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { AuthService } from '../../../core/auth/auth-service';
+import { SiTieneRol } from '../../../core/auth/si-tiene-rol';
 import { PaginadorEs } from '../../../core/i18n/paginador-es';
 import { mensajeDeError } from '../../../core/http/api-error';
 import { ConfirmDialog, ConfirmDialogData } from '../../../shared/confirm-dialog/confirm-dialog';
@@ -54,6 +56,7 @@ export const DEBOUNCE_BUSQUEDA_MS = 300;
     MatIconModule,
     MatProgressBarModule,
     MatTooltipModule,
+    SiTieneRol,
   ],
   templateUrl: './producto-list.html',
   styleUrl: './producto-list.css',
@@ -86,7 +89,12 @@ export class ProductoList implements OnInit {
   protected readonly error = signal<string | null>(null);
 
   protected readonly busqueda = new FormControl('', { nonNullable: true });
-  protected readonly columnas = ['id', 'nombre', 'categoria', 'precio', 'stock', 'acciones'];
+  private readonly auth = inject(AuthService);
+  /** La columna de acciones (editar/eliminar) solo existe para ADMIN, igual que en el backend. */
+  protected readonly columnas = computed(() => {
+    const base = ['id', 'nombre', 'categoria', 'precio', 'stock'];
+    return this.auth.tieneRol('ADMIN') ? [...base, 'acciones'] : base;
+  });
   protected readonly tamanos = [5, 10, 20, 50];
 
   /** Cada next() es una consulta; switchMap cancela la anterior si aún no respondió. */

@@ -1,0 +1,55 @@
+<main class="fondo">
+  <mat-card appearance="outlined" class="tarjeta">
+    <mat-card-header>
+      <mat-icon mat-card-avatar class="logo">storefront</mat-icon>
+      <mat-card-title>Sistema de Ventas</mat-card-title>
+      <mat-card-subtitle>Inicia sesión para continuar</mat-card-subtitle>
+    </mat-card-header>
+
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+
+    <form [formGroup]="form" (ngSubmit)="ingresar()">
+      <mat-card-content>
+        @if (error(); as mensaje) {
+          <p class="alerta-error" role="alert">{{ mensaje }}</p>
+        }
+
+        <mat-form-field appearance="outline">
+          <mat-label>Usuario o correo</mat-label>
+          <mat-icon matPrefix>person</mat-icon>
+          <input matInput formControlName="username" autocomplete="username" />
+          <mat-error>Ingresa tu usuario o correo</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Contraseña</mat-label>
+          <mat-icon matPrefix>lock</mat-icon>
+          <input
+            matInput
+            formControlName="password"
+            [type]="verPassword() ? 'text' : 'password'"
+            autocomplete="current-password"
+          />
+          <button
+            matIconButton
+            matSuffix
+            type="button"
+            [attr.aria-label]="verPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            (click)="verPassword.set(!verPassword())"
+          >
+            <mat-icon>{{ verPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          <mat-error>Ingresa tu contraseña</mat-error>
+        </mat-form-field>
+      </mat-card-content>
+
+      <mat-card-actions>
+        <button matButton="filled" type="submit" class="ingresar" [disabled]="cargando()">
+          {{ cargando() ? 'Ingresando…' : 'Ingresar' }}
+        </button>
+      </mat-card-actions>
+    </form>
+  </mat-card>
+</main>

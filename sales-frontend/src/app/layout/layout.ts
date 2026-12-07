@@ -7,11 +7,16 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { AuthService } from '../core/auth/auth-service';
+import { Rol, SUPERVISOR_O_ADMIN } from '../core/auth/auth.model';
 
 interface OpcionMenu {
   ruta: string;
   icono: string;
   texto: string;
+  /** Si se indica, la opción solo se ve con alguno de estos roles (mismo criterio que la ruta). */
+  roles?: readonly Rol[];
 }
 
 /** Marco de la aplicación: barra superior + menú lateral + <router-outlet> para las páginas hijas. */
@@ -25,21 +30,36 @@ interface OpcionMenu {
     MatListModule,
     MatIconModule,
     MatButtonModule,
+    MatTooltipModule,
   ],
   templateUrl: './layout.html',
   styleUrl: './layout.css',
 })
 export class Layout {
   private readonly router = inject(Router);
+  protected readonly auth = inject(AuthService);
   protected readonly menuAbierto = signal(true);
 
-  protected readonly opciones: OpcionMenu[] = [
+  private readonly opciones: OpcionMenu[] = [
     { ruta: '/inicio', icono: 'home', texto: 'Inicio' },
     { ruta: '/catalogo/categorias', icono: 'category', texto: 'Categorías' },
     { ruta: '/catalogo/productos', icono: 'inventory_2', texto: 'Productos' },
     { ruta: '/ventas', icono: 'point_of_sale', texto: 'Ventas' },
-    { ruta: '/ventas/reporte', icono: 'bar_chart', texto: 'Reporte de ventas' },
+    {
+      ruta: '/ventas/reporte',
+      icono: 'bar_chart',
+      texto: 'Reporte de ventas',
+      roles: SUPERVISOR_O_ADMIN,
+    },
   ];
+
+  /** Menú según el rol: computed lee auth.roles() y se recalcula solo al cambiar de usuario. */
+  protected readonly opcionesVisibles = computed(() =>
+    this.opciones.filter((opcion) => !opcion.roles || this.auth.tieneRol(...opcion.roles)),
+  );
+
+  /** "VENDEDOR" o "ADMIN · SUPERVISOR · VENDEDOR" bajo el nombre en la barra. */
+  protected readonly rolesTexto = computed(() => this.auth.roles().join(' · '));
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -55,11 +75,15 @@ export class Layout {
    */
   protected readonly rutaActiva = computed(() => {
     const url = this.url().split('?')[0];
-    return this.opciones
+    return this.opcionesVisibles()
       .map((opcion) => opcion.ruta)
       .filter((ruta) => url === ruta || url.startsWith(`${ruta}/`))
       .sort((a, b) => b.length - a.length)[0];
   });
+
+  protected salir(): void {
+    this.auth.logout();
+  }
 
   protected alternarMenu(): void {
     this.menuAbierto.update((abierto) => !abierto);

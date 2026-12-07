@@ -1,13 +1,16 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { AuthService } from '../../core/auth/auth-service';
+import { SUPERVISOR_O_ADMIN } from '../../core/auth/auth.model';
+import { SiTieneRol } from '../../core/auth/si-tiene-rol';
 
 @Component({
   selector: 'app-inicio',
-  imports: [RouterLink, MatCardModule, MatButtonModule],
+  imports: [RouterLink, MatCardModule, MatButtonModule, SiTieneRol],
   template: `
-    <h1>Bienvenido al Sistema de Ventas</h1>
+    <h1>Bienvenido, {{ auth.usuario()?.nombre }}</h1>
     <p>Usa el menú de la izquierda para navegar entre los módulos.</p>
 
     <mat-card appearance="outlined" class="tarjeta">
@@ -37,7 +40,7 @@ import { MatCardModule } from '@angular/material/card';
       <mat-card-actions>
         <a matButton routerLink="/ventas/nueva">Nueva venta</a>
         <a matButton routerLink="/ventas">Ver ventas</a>
-        <a matButton routerLink="/ventas/reporte">Reporte</a>
+        <a *siTieneRol="supervisorOAdmin" matButton routerLink="/ventas/reporte">Reporte</a>
       </mat-card-actions>
     </mat-card>
   `,
@@ -48,4 +51,7 @@ import { MatCardModule } from '@angular/material/card';
     }
   `,
 })
-export class Inicio {}
+export class Inicio {
+  protected readonly auth = inject(AuthService);
+  protected readonly supervisorOAdmin = SUPERVISOR_O_ADMIN;
+}

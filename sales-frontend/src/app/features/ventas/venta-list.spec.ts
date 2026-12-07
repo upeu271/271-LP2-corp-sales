@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '../../core/auth/auth-service';
+import { AuthFalso, proveerAuthFalso } from '../../core/auth/testing/auth-falso';
 import { MatDialog } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { NotificacionService } from '../../shared/notificacion/notificacion-service';
@@ -32,6 +34,7 @@ describe('VentaList', () => {
       imports: [VentaList],
       providers: [
         provideRouter([]),
+        proveerAuthFalso(), // ADMIN + SUPERVISOR + VENDEDOR: ve todos los botones
         { provide: VentaService, useValue: servicio },
         { provide: MatDialog, useValue: dialogo },
         { provide: NotificacionService, useValue: notificacion },
@@ -101,5 +104,26 @@ describe('VentaList', () => {
 
     expect(el.querySelector('.alerta-error')?.textContent).toContain('La venta 6 ya está anulada');
     expect(servicio.buscar).toHaveBeenCalledTimes(2);
+  });
+
+  it('como VENDEDOR no ve "Anular" ni el botón del reporte', async () => {
+    (TestBed.inject(AuthService) as unknown as AuthFalso).comoUsuario(['VENDEDOR']);
+    await crear();
+
+    expect(el.querySelectorAll('tr[mat-row]').length).toBe(2);
+    expect(el.querySelector('button[aria-label="Anular"]')).toBeNull();
+    expect(el.querySelector('a[href="/ventas/reporte"]')).toBeNull();
+    expect(el.querySelector('a[href="/ventas/nueva"]')).not.toBeNull();
+  });
+
+  it('la directiva reacciona al cambio de sesión: al pasar a SUPERVISOR aparece "Anular"', async () => {
+    const auth = TestBed.inject(AuthService) as unknown as AuthFalso;
+    auth.comoUsuario(['VENDEDOR']);
+    await crear();
+    expect(el.querySelector('button[aria-label="Anular"]')).toBeNull();
+
+    auth.comoUsuario(['SUPERVISOR']);
+    await fixture.whenStable();
+    expect(el.querySelector('button[aria-label="Anular"]')).not.toBeNull();
   });
 });

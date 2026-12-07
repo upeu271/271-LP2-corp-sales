@@ -15,6 +15,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { SUPERVISOR_O_ADMIN } from '../../core/auth/auth.model';
+import { SiTieneRol } from '../../core/auth/si-tiene-rol';
 import { mensajeDeError } from '../../core/http/api-error';
 import { provideFechasEs } from '../../core/i18n/fecha-adapter';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog/confirm-dialog';
@@ -39,6 +41,7 @@ import { EstadoVenta, Venta, VentaFiltro } from './venta.model';
     MatSelectModule,
     MatTableModule,
     MatTooltipModule,
+    SiTieneRol,
   ],
   // El datepicker necesita un DateAdapter (aquí, uno que lee día/mes/año). Se provee en el componente
   // (no en app.config) para que viaje en este chunk lazy y no engorde el bundle inicial.
@@ -53,6 +56,8 @@ export class VentaList {
   private readonly notificacion = inject(NotificacionService);
 
   protected readonly columnas = ['id', 'fecha', 'estado', 'lineas', 'total', 'acciones'];
+  /** Anular y ver el reporte: solo SUPERVISOR o ADMIN (el VENDEDOR registra y consulta). */
+  protected readonly supervisorOAdmin = SUPERVISOR_O_ADMIN;
   protected readonly estados: EstadoVenta[] = ['REGISTRADA', 'ANULADA'];
 
   protected readonly filtros = this.fb.group({

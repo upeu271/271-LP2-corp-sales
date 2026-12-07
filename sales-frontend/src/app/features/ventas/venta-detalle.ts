@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -9,6 +9,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
+import { AuthService } from '../../core/auth/auth-service';
+import { SUPERVISOR_O_ADMIN } from '../../core/auth/auth.model';
 import { mensajeDeError } from '../../core/http/api-error';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog/confirm-dialog';
 import { NotificacionService } from '../../shared/notificacion/notificacion-service';
@@ -35,6 +37,7 @@ export class VentaDetalle implements OnInit {
   private readonly ventaService = inject(VentaService);
   private readonly dialog = inject(MatDialog);
   private readonly notificacion = inject(NotificacionService);
+  private readonly auth = inject(AuthService);
 
   /** Parámetro :id de la ruta (withComponentInputBinding). */
   readonly id = input.required<string>();
@@ -43,6 +46,8 @@ export class VentaDetalle implements OnInit {
   protected readonly venta = signal<Venta | null>(null);
   protected readonly cargando = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Con @if + computed (alternativa a la directiva *siTieneRol). */
+  protected readonly puedeAnular = computed(() => this.auth.tieneRol(...SUPERVISOR_O_ADMIN));
 
   ngOnInit(): void {
     this.cargar();

@@ -1,32 +1,59 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { AuthService } from '../core/auth/auth-service';
+import { Rol } from '../core/auth/auth.model';
+import { AuthFalso, proveerAuthFalso } from '../core/auth/testing/auth-falso';
 import { Layout } from './layout';
 
 describe('Layout', () => {
-  it('muestra la barra superior y el menú con Inicio, Categorías, Productos, Ventas y Reporte', async () => {
-    TestBed.configureTestingModule({ imports: [Layout], providers: [provideRouter([])] });
+  async function crear(roles: Rol[], url?: string) {
+    TestBed.configureTestingModule({
+      imports: [Layout],
+      providers: [provideRouter([{ path: '**', children: [] }]), proveerAuthFalso(roles)],
+    });
+    if (url) {
+      await TestBed.inject(Router).navigateByUrl(url);
+    }
     const fixture = TestBed.createComponent(Layout);
     await fixture.whenStable();
-    const el: HTMLElement = fixture.nativeElement;
+    return fixture;
+  }
+
+  const enlaces = (el: HTMLElement) =>
+    [...el.querySelectorAll('mat-nav-list a')].map((a) => a.getAttribute('href'));
+
+  it('como SUPERVISOR muestra el menú completo (con Reporte), su nombre y sus roles', async () => {
+    const el: HTMLElement = (await crear(['SUPERVISOR', 'VENDEDOR'])).nativeElement;
     expect(el.querySelector('mat-toolbar')?.textContent).toContain('Sistema de Ventas');
-    const enlaces = [...el.querySelectorAll('mat-nav-list a')].map((a) => a.getAttribute('href'));
-    expect(enlaces).toEqual([
+    expect(enlaces(el)).toEqual([
       '/inicio',
       '/catalogo/categorias',
       '/catalogo/productos',
       '/ventas',
       '/ventas/reporte',
     ]);
+    expect(el.querySelector('.usuario-nombre')?.textContent).toBe('Usuario de Prueba');
+    expect(el.querySelector('.usuario-roles')?.textContent).toBe('SUPERVISOR · VENDEDOR');
+  });
+
+  it('como VENDEDOR el menú no incluye "Reporte de ventas"', async () => {
+    const el: HTMLElement = (await crear(['VENDEDOR'])).nativeElement;
+    expect(enlaces(el)).toEqual([
+      '/inicio',
+      '/catalogo/categorias',
+      '/catalogo/productos',
+      '/ventas',
+    ]);
+  });
+
+  it('"Salir" llama a logout', async () => {
+    const fixture = await crear(['VENDEDOR']);
+    (fixture.nativeElement.querySelector('button.salir') as HTMLButtonElement).click();
+    expect((TestBed.inject(AuthService) as unknown as AuthFalso).logoutLlamado).toBe(1);
   });
 
   it('en /ventas/reporte resalta solo "Reporte de ventas" (la ruta más larga que coincide)', async () => {
-    TestBed.configureTestingModule({
-      imports: [Layout],
-      providers: [provideRouter([{ path: '**', children: [] }])],
-    });
-    await TestBed.inject(Router).navigateByUrl('/ventas/reporte');
-    const fixture = TestBed.createComponent(Layout);
-    await fixture.whenStable();
+    const fixture = await crear(['ADMIN'], '/ventas/reporte');
     const activas = [
       ...fixture.nativeElement.querySelectorAll('mat-nav-list a.mdc-list-item--activated'),
     ];

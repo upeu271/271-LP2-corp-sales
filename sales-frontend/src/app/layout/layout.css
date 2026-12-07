@@ -20,6 +20,31 @@
   font: var(--mat-sys-title-large);
 }
 
+.espaciador {
+  flex: 1;
+}
+
+.usuario {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.usuario-texto {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.usuario-nombre {
+  font: var(--mat-sys-label-large);
+}
+
+.usuario-roles {
+  font: var(--mat-sys-label-small);
+  opacity: 0.85;
+}
+
 .contenedor {
   flex: 1;
 }

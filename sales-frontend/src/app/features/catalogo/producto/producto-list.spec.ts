@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth-service';
+import { AuthFalso, proveerAuthFalso } from '../../../core/auth/testing/auth-falso';
 import { MatDialog } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { NotificacionService } from '../../../shared/notificacion/notificacion-service';
@@ -69,6 +71,7 @@ describe('ProductoList', () => {
       imports: [ProductoList],
       providers: [
         provideRouter([]),
+        proveerAuthFalso(), // ADMIN + SUPERVISOR + VENDEDOR: ve todos los botones
         { provide: ProductoService, useValue: servicio },
         { provide: CategoriaService, useValue: categoriaServicio },
         { provide: MatDialog, useValue: dialogo },
@@ -166,5 +169,14 @@ describe('ProductoList', () => {
     await crear();
     expect(servicio.buscar).toHaveBeenCalledTimes(2);
     expect(ultimoFiltro()).toMatchObject({ page: 1 });
+  });
+
+  it('como VENDEDOR solo consulta: sin "Nuevo producto" ni editar/eliminar', async () => {
+    (TestBed.inject(AuthService) as unknown as AuthFalso).comoUsuario(['VENDEDOR']);
+    await crear();
+
+    expect(el.querySelectorAll('tr[mat-row]').length).toBe(2);
+    expect(el.textContent).not.toContain('Nuevo producto');
+    expect(el.querySelector('button[aria-label^="Eliminar"]')).toBeNull();
   });
 });

@@ -64,7 +64,7 @@
       </table>
     </mat-card-content>
 
-    @if (venta.estado === 'REGISTRADA') {
+    @if (venta.estado === 'REGISTRADA' && puedeAnular()) {
       <mat-card-actions align="end">
         <button matButton="outlined" class="boton-anular" (click)="anular(venta)">
           <mat-icon>block</mat-icon>
