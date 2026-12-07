@@ -3,6 +3,7 @@ package pe.edu.upeu.sales.catalogo.categoria.controller;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -14,6 +15,7 @@ import pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse;
 import pe.edu.upeu.sales.catalogo.producto.service.ProductoService;
 import pe.edu.upeu.sales.exception.ConflictException;
 import pe.edu.upeu.sales.exception.ResourceNotFoundException;
+import pe.edu.upeu.sales.seguridad.config.SecurityConfig;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -32,11 +34,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static pe.edu.upeu.sales.seguridad.TokensDePrueba.admin;
+import static pe.edu.upeu.sales.seguridad.TokensDePrueba.vendedor;
 
 /**
  * Capa web de categorías. CategoriaController también usa ProductoService (subrecurso
  * /categorias/{id}/productos), así que ambos services se reemplazan por mocks.
  */
+@Import(SecurityConfig.class)   // @WebMvcTest no carga las @Configuration: sin esto rige la seguridad por defecto
 @WebMvcTest(CategoriaController.class)
 class CategoriaControllerTest {
 
@@ -58,7 +63,7 @@ class CategoriaControllerTest {
     void listar_devuelve200ConLasCategorias() throws Exception {
         when(categoriaService.listar()).thenReturn(List.of(bebidas));
 
-        mockMvc.perform(get("/api/v1/categorias"))
+        mockMvc.perform(get("/api/v1/categorias").with(vendedor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(1))
@@ -70,7 +75,7 @@ class CategoriaControllerTest {
     void obtener_conIdExistente_devuelve200() throws Exception {
         when(categoriaService.obtener(1L)).thenReturn(bebidas);
 
-        mockMvc.perform(get("/api/v1/categorias/1"))
+        mockMvc.perform(get("/api/v1/categorias/1").with(vendedor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nombre").value("Bebidas"));
     }
@@ -80,7 +85,7 @@ class CategoriaControllerTest {
         when(categoriaService.obtener(99L))
                 .thenThrow(new ResourceNotFoundException("Categoría no encontrada: 99"));
 
-        mockMvc.perform(get("/api/v1/categorias/99"))
+        mockMvc.perform(get("/api/v1/categorias/99").with(vendedor()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Categoría no encontrada: 99"));
     }
@@ -91,7 +96,7 @@ class CategoriaControllerTest {
                 new ProductoResponse(1L, "Agua mineral 625 ml", new BigDecimal("1.50"), 120,
                         new CategoriaResumen(1L, "Bebidas"))));
 
-        mockMvc.perform(get("/api/v1/categorias/1/productos"))
+        mockMvc.perform(get("/api/v1/categorias/1/productos").with(vendedor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].nombre").value("Agua mineral 625 ml"))
                 .andExpect(jsonPath("$[0].categoria.nombre").value("Bebidas"));
@@ -105,7 +110,7 @@ class CategoriaControllerTest {
 
         mockMvc.perform(post("/api/v1/categorias")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(request)).with(admin()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(5))
                 .andExpect(jsonPath("$.nombre").value("Panadería"));
@@ -117,7 +122,7 @@ class CategoriaControllerTest {
 
         mockMvc.perform(post("/api/v1/categorias")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(request)).with(admin()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.nombre").value("El nombre es obligatorio"))
                 .andExpect(jsonPath("$.errores.descripcion")
@@ -134,7 +139,7 @@ class CategoriaControllerTest {
 
         mockMvc.perform(post("/api/v1/categorias")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(request)).with(admin()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflict"))
@@ -149,14 +154,14 @@ class CategoriaControllerTest {
 
         mockMvc.perform(put("/api/v1/categorias/1")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(request)).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.descripcion").value("Gaseosas, jugos, agua y rehidratantes"));
     }
 
     @Test
     void eliminar_sinProductos_devuelve204() throws Exception {
-        mockMvc.perform(delete("/api/v1/categorias/4"))
+        mockMvc.perform(delete("/api/v1/categorias/4").with(admin()))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
@@ -169,9 +174,18 @@ class CategoriaControllerTest {
                 "No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)"))
                 .when(categoriaService).eliminar(1L);
 
-        mockMvc.perform(delete("/api/v1/categorias/1"))
+        mockMvc.perform(delete("/api/v1/categorias/1").with(admin()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message")
                         .value("No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)"));
+    }
+
+    @Test
+    void eliminar_comoVendedor_devuelve403() throws Exception {
+        mockMvc.perform(delete("/api/v1/categorias/1").with(vendedor()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("El usuario 'vendedor' no tiene permiso para esta operación"));
+
+        verifyNoInteractions(categoriaService);
     }
 }

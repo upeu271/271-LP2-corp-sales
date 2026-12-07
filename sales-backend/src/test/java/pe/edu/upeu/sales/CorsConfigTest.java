@@ -3,11 +3,13 @@ package pe.edu.upeu.sales;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pe.edu.upeu.sales.catalogo.producto.controller.ProductoController;
 import pe.edu.upeu.sales.catalogo.producto.service.ProductoService;
+import pe.edu.upeu.sales.seguridad.config.SecurityConfig;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -16,12 +18,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static pe.edu.upeu.sales.seguridad.TokensDePrueba.vendedor;
 
 /**
  * Simula lo que hace el navegador: un preflight OPTIONS con Origin y Access-Control-Request-Method.
  * @WebMvcTest carga los WebMvcConfigurer, así que CorsConfig participa (con sales.cors.allowed-origins
  * de application.yml = http://localhost:4200).
  */
+@Import(SecurityConfig.class)   // @WebMvcTest no carga las @Configuration: sin esto rige la seguridad por defecto
 @WebMvcTest(ProductoController.class)
 class CorsConfigTest {
 
@@ -66,9 +70,21 @@ class CorsConfigTest {
 
     @Test
     void peticionReal_desdeElFrontend_incluyeAllowOriginYExponeTraceId() throws Exception {
-        mockMvc.perform(get("/api/v1/productos/stock-bajo").header(HttpHeaders.ORIGIN, "http://localhost:4200"))
+        mockMvc.perform(get("/api/v1/productos/stock-bajo").header(HttpHeaders.ORIGIN, "http://localhost:4200").with(vendedor()))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:4200"))
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, containsString("X-Trace-ID")));
+    }
+
+    /**
+     * El preflight pasa SIN token (lo responde el filtro CORS de Spring Security antes de autenticar) y
+     * el 401 de una petición real lleva Access-Control-Allow-Origin: si no, el navegador ocultaría el
+     * 401 al frontend como un "error de CORS" y no sabría que debe iniciar sesión.
+     */
+    @Test
+    void peticionSinToken_devuelve401ConCabecerasCors() throws Exception {
+        mockMvc.perform(get("/api/v1/productos").header(HttpHeaders.ORIGIN, "http://localhost:4200"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:4200"));
     }
 }

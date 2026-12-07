@@ -42,6 +42,13 @@ public class Venta {
     private BigDecimal total;
 
     /**
+     * Username de quien registró la venta (semana 10). Sale del token (claim "sub"), NUNCA del cuerpo
+     * de la petición: si viniera en el JSON, cualquiera podría registrar ventas a nombre de otro.
+     */
+    @Column(name = "VENDEDOR", nullable = false, length = 50)
+    private String vendedor;
+
+    /**
      * mappedBy = "venta": la FK (ID_VENTA) la maneja DetalleVenta.venta; este lado es el inverso.
      * cascade = ALL: al guardar la venta se guardan sus detalles (un solo save).
      * orphanRemoval = true: un detalle que se quita de la lista se borra de la BD.

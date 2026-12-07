@@ -83,10 +83,11 @@ public class VentaServiceImpl implements VentaService {
      */
     @Override
     @Transactional
-    public VentaResponse crear(VentaRequest request) {
+    public VentaResponse crear(VentaRequest request, String vendedor) {
         Venta venta = new Venta();
         venta.setFecha(LocalDateTime.now());
         venta.setEstado(EstadoVenta.REGISTRADA);
+        venta.setVendedor(vendedor);
 
         BigDecimal total = BigDecimal.ZERO;
         for (DetalleVentaRequest linea : request.detalles()) {
@@ -108,7 +109,8 @@ public class VentaServiceImpl implements VentaService {
         venta.setTotal(total);
 
         venta = ventaRepository.save(venta);   // cascade = ALL: INSERT de VENTAS y de cada DETALLE_VENTAS
-        log.info("Venta registrada id={} lineas={} total={}", venta.getId(), venta.getDetalles().size(), total);
+        log.info("Venta registrada id={} vendedor={} lineas={} total={}", venta.getId(), vendedor,
+                venta.getDetalles().size(), total);
         return ventaMapper.toResponse(venta);
     }
 

@@ -22,3 +22,10 @@ sales:
   inventario:
     # Umbral por defecto de GET /api/v1/productos/stock-bajo (se puede cambiar con ?umbral=).
     umbral-stock-bajo: 10
+  jwt:
+    # Semana 10. Quién emite el token (claim "iss"); el backend rechaza tokens de otro emisor.
+    issuer: sales-backend
+    # Vida del accessToken (corta: si lo roban, sirve poco tiempo) y del refreshToken (más larga).
+    expiracion-minutos: 15
+    refresh-expiracion-minutos: 480
+    # clave-privada / clave-publica: ver application-dev.yml. Sin ellas se genera un par en memoria.

@@ -66,9 +66,10 @@ class VentaServiceImplTest {
         when(ventaRepository.save(any(Venta.class))).thenAnswer(inv -> inv.getArgument(0));
 
         VentaResponse respuesta = ventaService.crear(new VentaRequest(List.of(
-                new DetalleVentaRequest(1L, 2), new DetalleVentaRequest(2L, 3))));
+                new DetalleVentaRequest(1L, 2), new DetalleVentaRequest(2L, 3))), "vendedor");
 
         assertThat(respuesta.estado()).isEqualTo(EstadoVenta.REGISTRADA);
+        assertThat(respuesta.vendedor()).isEqualTo("vendedor");               // el username del token
         assertThat(respuesta.total()).isEqualByComparingTo("23.70");          // 2 x 1.50 + 3 x 6.90
         assertThat(respuesta.detalles()).extracting("subtotal")
                 .usingElementComparator((a, b) -> ((BigDecimal) a).compareTo((BigDecimal) b))
@@ -88,7 +89,7 @@ class VentaServiceImplTest {
         doThrow(new StockInsuficienteException("Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100"))
                 .when(productoService).descontarStock(5L, 100);
 
-        assertThatThrownBy(() -> ventaService.crear(new VentaRequest(List.of(new DetalleVentaRequest(5L, 100)))))
+        assertThatThrownBy(() -> ventaService.crear(new VentaRequest(List.of(new DetalleVentaRequest(5L, 100))), "vendedor"))
                 .isInstanceOf(StockInsuficienteException.class);
 
         verify(ventaRepository, never()).save(any());

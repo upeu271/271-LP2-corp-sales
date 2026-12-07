@@ -44,7 +44,7 @@ class VentaRollbackTest {
                 new DetalleVentaRequest(agua, 2),
                 new DetalleVentaRequest(detergente, stockDetergente + 1)));
 
-        assertThatThrownBy(() -> ventaService.crear(request))
+        assertThatThrownBy(() -> ventaService.crear(request, "vendedor"))
                 .isInstanceOf(StockInsuficienteException.class)
                 .hasMessageContaining("disponible " + stockDetergente);
 

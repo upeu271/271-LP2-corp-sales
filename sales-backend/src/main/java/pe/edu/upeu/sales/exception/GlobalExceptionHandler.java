@@ -8,6 +8,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -148,6 +150,28 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
                 .allow(permitidos.toArray(HttpMethod[]::new))
                 .body(body);
+    }
+
+    /**
+     * Ruta inexistente (p. ej. /api/v1/noexiste). Igual que el 405 de la semana 9: sin este handler
+     * responde el /error de Spring Boot con el stack trace completo (DevTools).
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNoResource(NoResourceFoundException ex,
+                                                                HttpServletRequest request) {
+        return construir(HttpStatus.NOT_FOUND, "No existe la ruta " + request.getMethod() + " "
+                + request.getRequestURI(), request);
+    }
+
+    /**
+     * Login o refresh fallidos (semana 10): BadCredentialsException y demás AuthenticationException
+     * lanzadas DENTRO de un controller. Los 401 por token ausente o inválido no pasan por aquí: los
+     * responde el filtro de Spring Security (JsonAuthenticationEntryPoint) con este mismo formato.
+     */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<Map<String, Object>> handleAuthentication(AuthenticationException ex,
+                                                                    HttpServletRequest request) {
+        return construir(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
     }
 
     private ResponseEntity<Map<String, Object>> construir(HttpStatus status, String mensaje,

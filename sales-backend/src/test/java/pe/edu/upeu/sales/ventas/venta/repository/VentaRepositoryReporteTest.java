@@ -109,6 +109,7 @@ class VentaRepositoryReporteTest {
         Venta venta = new Venta();
         venta.setFecha(fecha);
         venta.setEstado(estado);
+        venta.setVendedor("vendedor");   // NOT NULL desde la semana 10 (db/06_ventas_vendedor.sql)
         BigDecimal total = BigDecimal.ZERO;
         for (DetalleVenta linea : lineas) {
             venta.agregarDetalle(linea);

@@ -3,9 +3,11 @@ package pe.edu.upeu.sales.ventas.venta.controller;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pe.edu.upeu.sales.exception.SolicitudInvalidaException;
+import pe.edu.upeu.sales.seguridad.config.SecurityConfig;
 import pe.edu.upeu.sales.ventas.venta.dto.ProductoVendido;
 import pe.edu.upeu.sales.ventas.venta.dto.VentaAgregado;
 import pe.edu.upeu.sales.ventas.venta.dto.VentaReporte;
@@ -26,8 +28,11 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static pe.edu.upeu.sales.seguridad.TokensDePrueba.supervisor;
+import static pe.edu.upeu.sales.seguridad.TokensDePrueba.vendedor;
 
 /** Semana 5: filtros de ventas, reporte, ranking y validación de parámetros de consulta. */
+@Import(SecurityConfig.class)   // @WebMvcTest no carga las @Configuration: sin esto rige la seguridad por defecto
 @WebMvcTest(VentaController.class)
 class VentaConsultaControllerTest {
 
@@ -45,7 +50,7 @@ class VentaConsultaControllerTest {
         when(ventaService.buscar(EstadoVenta.REGISTRADA, NOV_01, NOV_30)).thenReturn(List.of());
 
         mockMvc.perform(get("/api/v1/ventas")
-                        .param("desde", "2026-11-01").param("hasta", "2026-11-30").param("estado", "REGISTRADA"))
+                        .param("desde", "2026-11-01").param("hasta", "2026-11-30").param("estado", "REGISTRADA").with(vendedor()))
                 .andExpect(status().isOk());
 
         verify(ventaService).buscar(EstadoVenta.REGISTRADA, NOV_01, NOV_30);
@@ -53,7 +58,7 @@ class VentaConsultaControllerTest {
 
     @Test
     void listar_conFechaMalFormada_devuelve400ConElFormatoEsperado() throws Exception {
-        mockMvc.perform(get("/api/v1/ventas").param("desde", "2026-13-45"))
+        mockMvc.perform(get("/api/v1/ventas").param("desde", "2026-13-45").with(vendedor()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(
                         "El parámetro 'desde' tiene un valor inválido: 2026-13-45 (formato esperado: yyyy-MM-dd)"));
@@ -63,7 +68,7 @@ class VentaConsultaControllerTest {
 
     @Test
     void listar_conEstadoDesconocido_devuelve400ConLosValoresPermitidos() throws Exception {
-        mockMvc.perform(get("/api/v1/ventas").param("estado", "PAGADA"))
+        mockMvc.perform(get("/api/v1/ventas").param("estado", "PAGADA").with(vendedor()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(
                         "El parámetro 'estado' tiene un valor inválido: PAGADA (valores permitidos: [REGISTRADA, ANULADA])"));
@@ -74,7 +79,7 @@ class VentaConsultaControllerTest {
         when(ventaService.buscar(null, NOV_30, NOV_01)).thenThrow(new SolicitudInvalidaException(
                 "La fecha 'desde' (2026-11-30) no puede ser posterior a la fecha 'hasta' (2026-11-01)"));
 
-        mockMvc.perform(get("/api/v1/ventas").param("desde", "2026-11-30").param("hasta", "2026-11-01"))
+        mockMvc.perform(get("/api/v1/ventas").param("desde", "2026-11-30").param("hasta", "2026-11-01").with(vendedor()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Bad Request"))
                 .andExpect(jsonPath("$.message").value(
@@ -89,7 +94,7 @@ class VentaConsultaControllerTest {
                         new BigDecimal("58.80"), 3)));
         when(ventaService.reporte(NOV_01, NOV_30)).thenReturn(reporte);
 
-        mockMvc.perform(get("/api/v1/ventas/reporte").param("desde", "2026-11-01").param("hasta", "2026-11-30"))
+        mockMvc.perform(get("/api/v1/ventas/reporte").param("desde", "2026-11-01").param("hasta", "2026-11-30").with(supervisor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.desde").value("2026-11-01"))
                 .andExpect(jsonPath("$.agregado.cantidadVentas").value(3))
@@ -100,7 +105,7 @@ class VentaConsultaControllerTest {
 
     @Test
     void reporte_sinFechas_devuelve400() throws Exception {
-        mockMvc.perform(get("/api/v1/ventas/reporte").param("desde", "2026-11-01"))
+        mockMvc.perform(get("/api/v1/ventas/reporte").param("desde", "2026-11-01").with(supervisor()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Falta el parámetro obligatorio 'hasta'"));
 
@@ -113,7 +118,7 @@ class VentaConsultaControllerTest {
                 new ProductoVendido(1L, "Agua mineral 625 ml", 20L, new BigDecimal("30.00")),
                 new ProductoVendido(2L, "Gaseosa 1.5 L", 8L, new BigDecimal("55.20"))));
 
-        mockMvc.perform(get("/api/v1/ventas/top-productos"))
+        mockMvc.perform(get("/api/v1/ventas/top-productos").with(supervisor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].nombreProducto").value("Agua mineral 625 ml"))
@@ -123,11 +128,11 @@ class VentaConsultaControllerTest {
 
     @Test
     void topProductos_conLimiteFueraDeRango_devuelve400() throws Exception {
-        mockMvc.perform(get("/api/v1/ventas/top-productos").param("limite", "0"))
+        mockMvc.perform(get("/api/v1/ventas/top-productos").param("limite", "0").with(supervisor()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.limite").value("El límite debe ser al menos 1"));
 
-        mockMvc.perform(get("/api/v1/ventas/top-productos").param("limite", "500"))
+        mockMvc.perform(get("/api/v1/ventas/top-productos").param("limite", "500").with(supervisor()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.limite").value("El límite no puede ser mayor que 50"));
 
@@ -139,7 +144,16 @@ class VentaConsultaControllerTest {
         when(ventaService.topProductos(any(), any(), anyInt()))
                 .thenThrow(new SolicitudInvalidaException("La fecha 'desde' (2026-12-31) no puede ser posterior a la fecha 'hasta' (2026-12-01)"));
 
-        mockMvc.perform(get("/api/v1/ventas/top-productos").param("desde", "2026-12-31").param("hasta", "2026-12-01"))
+        mockMvc.perform(get("/api/v1/ventas/top-productos").param("desde", "2026-12-31").param("hasta", "2026-12-01").with(supervisor()))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void reporte_comoVendedor_devuelve403() throws Exception {
+        mockMvc.perform(get("/api/v1/ventas/reporte")
+                        .param("desde", "2026-12-01").param("hasta", "2026-12-07").with(vendedor()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(ventaService);
     }
 }

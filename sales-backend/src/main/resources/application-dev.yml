@@ -28,6 +28,8 @@ springdoc:
 logging:
   level:
     pe.edu.upeu.sales: DEBUG
+    # Descomenta para ver qué regla de SecurityConfig se aplica y por qué responde 401/403:
+    # org.springframework.security: DEBUG
 
 management:
   endpoints:
@@ -37,3 +39,11 @@ management:
   endpoint:
     health:
       show-details: always
+
+sales:
+  jwt:
+    # SOLO DESARROLLO: par RSA guardado en el repositorio para que los tokens sobrevivan a los reinicios
+    # de DevTools. Cualquiera que clone el repo puede firmar tokens con esta clave: en producción se usa
+    # otra, fuera del repositorio (SALES_JWT_CLAVEPRIVADA=file:/ruta/privada.pem, SALES_JWT_CLAVEPUBLICA=...).
+    clave-privada: classpath:keys/dev-private.pem
+    clave-publica: classpath:keys/dev-public.pem

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.data.core.TypeInformation;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +19,7 @@ import pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse;
 import pe.edu.upeu.sales.catalogo.producto.entity.Producto;
 import pe.edu.upeu.sales.catalogo.producto.service.ProductoService;
 import pe.edu.upeu.sales.exception.ResourceNotFoundException;
+import pe.edu.upeu.sales.seguridad.config.SecurityConfig;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -38,11 +40,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.startsWith;
+import static pe.edu.upeu.sales.seguridad.TokensDePrueba.admin;
+import static pe.edu.upeu.sales.seguridad.TokensDePrueba.vendedor;
 
 /**
  * Prueba solo la capa web: el service se reemplaza por un mock, así que no hace falta Oracle.
  * @WebMvcTest también carga los @RestControllerAdvice, por eso se verifican los cuerpos de error.
  */
+@Import(SecurityConfig.class)   // @WebMvcTest no carga las @Configuration: sin esto rige la seguridad por defecto
 @WebMvcTest(ProductoController.class)
 class ProductoControllerTest {
 
@@ -70,7 +78,7 @@ class ProductoControllerTest {
     void listar_sinParametros_devuelvePaginaConValoresPorDefecto() throws Exception {
         when(productoService.buscar(any(), any(), any())).thenReturn(paginaCon(agua));
 
-        mockMvc.perform(get("/api/v1/productos"))
+        mockMvc.perform(get("/api/v1/productos").with(vendedor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].nombre").value("Agua mineral 625 ml"))
                 .andExpect(jsonPath("$.content[0].precio").value(1.50))
@@ -92,7 +100,7 @@ class ProductoControllerTest {
         when(productoService.buscar(any(), any(), any())).thenReturn(paginaCon(agua));
 
         mockMvc.perform(get("/api/v1/productos")
-                        .param("page", "1").param("size", "5").param("sort", "precio,desc"))
+                        .param("page", "1").param("size", "5").param("sort", "precio,desc").with(vendedor()))
                 .andExpect(status().isOk());
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
@@ -106,7 +114,7 @@ class ProductoControllerTest {
     void listar_conSizeEnorme_seRecortaAlMaximo() throws Exception {
         when(productoService.buscar(any(), any(), any())).thenReturn(paginaCon(agua));
 
-        mockMvc.perform(get("/api/v1/productos").param("size", "100000"))
+        mockMvc.perform(get("/api/v1/productos").param("size", "100000").with(vendedor()))
                 .andExpect(status().isOk());
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
@@ -118,7 +126,7 @@ class ProductoControllerTest {
     void listar_conQYCategoriaId_pasaLosFiltrosAlService() throws Exception {
         when(productoService.buscar(eq("agua"), eq(1L), any())).thenReturn(paginaCon(agua));
 
-        mockMvc.perform(get("/api/v1/productos").param("q", "agua").param("categoriaId", "1"))
+        mockMvc.perform(get("/api/v1/productos").param("q", "agua").param("categoriaId", "1").with(vendedor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].categoria.nombre").value("Bebidas"));
@@ -129,7 +137,7 @@ class ProductoControllerTest {
         when(productoService.buscar(any(), eq(99L), any()))
                 .thenThrow(new ResourceNotFoundException("Categoría no encontrada: 99"));
 
-        mockMvc.perform(get("/api/v1/productos").param("categoriaId", "99"))
+        mockMvc.perform(get("/api/v1/productos").param("categoriaId", "99").with(vendedor()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Categoría no encontrada: 99"));
     }
@@ -139,7 +147,7 @@ class ProductoControllerTest {
         when(productoService.buscar(any(), any(), any())).thenThrow(
                 new PropertyReferenceException("precioo", TypeInformation.of(Producto.class), List.of()));
 
-        mockMvc.perform(get("/api/v1/productos").param("sort", "precioo,desc"))
+        mockMvc.perform(get("/api/v1/productos").param("sort", "precioo,desc").with(vendedor()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("No se puede ordenar ni filtrar por 'precioo'"));
     }
@@ -150,7 +158,7 @@ class ProductoControllerTest {
                 new ProductoResponse(5L, "Detergente 2 kg", new BigDecimal("18.90"), 3, limpieza);
         when(productoService.listarStockBajo(10)).thenReturn(List.of(detergente));
 
-        mockMvc.perform(get("/api/v1/productos/stock-bajo"))
+        mockMvc.perform(get("/api/v1/productos/stock-bajo").with(vendedor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].nombre").value("Detergente 2 kg"))
                 .andExpect(jsonPath("$[0].stock").value(3));
@@ -162,7 +170,7 @@ class ProductoControllerTest {
     void stockBajo_conUmbral_usaElDeLaPeticion() throws Exception {
         when(productoService.listarStockBajo(40)).thenReturn(List.of());
 
-        mockMvc.perform(get("/api/v1/productos/stock-bajo").param("umbral", "40"))
+        mockMvc.perform(get("/api/v1/productos/stock-bajo").param("umbral", "40").with(vendedor()))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
 
@@ -171,7 +179,7 @@ class ProductoControllerTest {
 
     @Test
     void stockBajo_conUmbralNegativo_devuelve400() throws Exception {
-        mockMvc.perform(get("/api/v1/productos/stock-bajo").param("umbral", "-1"))
+        mockMvc.perform(get("/api/v1/productos/stock-bajo").param("umbral", "-1").with(vendedor()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Error de validación en los parámetros"))
                 .andExpect(jsonPath("$.errores.umbral").value("El umbral no puede ser negativo"));
@@ -181,7 +189,7 @@ class ProductoControllerTest {
 
     @Test
     void stockBajo_conUmbralNoNumerico_devuelve400() throws Exception {
-        mockMvc.perform(get("/api/v1/productos/stock-bajo").param("umbral", "diez"))
+        mockMvc.perform(get("/api/v1/productos/stock-bajo").param("umbral", "diez").with(vendedor()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("El parámetro 'umbral' tiene un valor inválido: diez"));
     }
@@ -190,7 +198,7 @@ class ProductoControllerTest {
     void obtener_conIdExistente_devuelve200() throws Exception {
         when(productoService.obtener(1L)).thenReturn(agua);
 
-        mockMvc.perform(get("/api/v1/productos/1"))
+        mockMvc.perform(get("/api/v1/productos/1").with(vendedor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.nombre").value("Agua mineral 625 ml"))
@@ -202,7 +210,7 @@ class ProductoControllerTest {
         when(productoService.obtener(999L))
                 .thenThrow(new ResourceNotFoundException("Producto no encontrado: 999"));
 
-        mockMvc.perform(get("/api/v1/productos/999"))
+        mockMvc.perform(get("/api/v1/productos/999").with(vendedor()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.error").value("Not Found"))
@@ -218,7 +226,7 @@ class ProductoControllerTest {
 
         mockMvc.perform(post("/api/v1/productos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(request)).with(admin()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(9))
                 .andExpect(jsonPath("$.nombre").value("Yogurt fresa 1 L"))
@@ -234,7 +242,7 @@ class ProductoControllerTest {
 
         mockMvc.perform(post("/api/v1/productos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(request)).with(admin()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Categoría no encontrada: 99"));
     }
@@ -245,7 +253,7 @@ class ProductoControllerTest {
 
         mockMvc.perform(post("/api/v1/productos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(request)).with(admin()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("Error de validación en los datos enviados"))
@@ -261,7 +269,7 @@ class ProductoControllerTest {
     void crear_conJsonMalFormado_devuelve400() throws Exception {
         mockMvc.perform(post("/api/v1/productos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nombre\":\"Yogurt\",\"precio\":\"abc\",\"stock\":1}"))
+                        .content("{\"nombre\":\"Yogurt\",\"precio\":\"abc\",\"stock\":1}").with(admin()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("El cuerpo de la petición no es un JSON válido"))
                 .andExpect(jsonPath("$.trace").doesNotExist());
@@ -272,7 +280,7 @@ class ProductoControllerTest {
     void crear_conStockDecimal_devuelve400SinTruncar() throws Exception {
         mockMvc.perform(post("/api/v1/productos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nombre\":\"Yogurt\",\"precio\":7.5,\"stock\":2.5,\"categoriaId\":4}"))
+                        .content("{\"nombre\":\"Yogurt\",\"precio\":7.5,\"stock\":2.5,\"categoriaId\":4}").with(admin()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("El cuerpo de la petición no es un JSON válido"));
 
@@ -287,7 +295,7 @@ class ProductoControllerTest {
 
         mockMvc.perform(put("/api/v1/productos/1")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(request)).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.precio").value(1.80))
                 .andExpect(jsonPath("$.stock").value(100));
@@ -301,13 +309,13 @@ class ProductoControllerTest {
 
         mockMvc.perform(put("/api/v1/productos/999")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(request)).with(admin()))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void eliminar_conIdExistente_devuelve204SinCuerpo() throws Exception {
-        mockMvc.perform(delete("/api/v1/productos/1"))
+        mockMvc.perform(delete("/api/v1/productos/1").with(admin()))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
@@ -319,7 +327,37 @@ class ProductoControllerTest {
         doThrow(new ResourceNotFoundException("Producto no encontrado: 999"))
                 .when(productoService).eliminar(999L);
 
-        mockMvc.perform(delete("/api/v1/productos/999"))
+        mockMvc.perform(delete("/api/v1/productos/999").with(admin()))
                 .andExpect(status().isNotFound());
+    }
+
+    // ---------- Seguridad (semana 10) ----------
+
+    @Test
+    void listar_sinToken_devuelve401ConWwwAuthenticate() throws Exception {
+        mockMvc.perform(get("/api/v1/productos"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", startsWith("Bearer")))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value(
+                        "Debes iniciar sesión: envía el token en la cabecera Authorization: Bearer <token>"))
+                .andExpect(jsonPath("$.path").value("/api/v1/productos"));
+
+        verifyNoInteractions(productoService);
+    }
+
+    @Test
+    void crear_comoVendedor_devuelve403SinLlegarAlService() throws Exception {
+        ProductoRequest request = new ProductoRequest("Yogurt fresa 1 L", new BigDecimal("7.20"), 30, 4L);
+
+        mockMvc.perform(post("/api/v1/productos").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)).with(vendedor()))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("WWW-Authenticate", containsString("insufficient_scope")))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("El usuario 'vendedor' no tiene permiso para esta operación"));
+
+        verifyNoInteractions(productoService);
     }
 }

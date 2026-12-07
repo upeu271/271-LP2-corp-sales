@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -91,10 +92,13 @@ public class VentaController {
     @ApiResponse(responseCode = "400", description = "Datos inválidos (sin detalles, cantidad <= 0...)")
     @ApiResponse(responseCode = "404", description = "Algún producto no existe")
     @ApiResponse(responseCode = "409", description = "Stock insuficiente; no se registra nada")
+    @ApiResponse(responseCode = "401", description = "Sin token o token inválido")
+    @ApiResponse(responseCode = "403", description = "El rol del usuario no puede registrar ventas")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public VentaResponse crear(@Valid @RequestBody VentaRequest request) {
-        return ventaService.crear(request);
+    public VentaResponse crear(@Valid @RequestBody VentaRequest request, Authentication authentication) {
+        // Spring inyecta la autenticación construida a partir del JWT; getName() = claim "sub" (username).
+        return ventaService.crear(request, authentication.getName());
     }
 
     /**
@@ -105,6 +109,7 @@ public class VentaController {
     @ApiResponse(responseCode = "200", description = "Venta anulada (estado ANULADA)")
     @ApiResponse(responseCode = "404", description = "No existe una venta con ese id")
     @ApiResponse(responseCode = "409", description = "La venta ya estaba anulada; no se repone nada")
+    @ApiResponse(responseCode = "403", description = "Solo SUPERVISOR o ADMIN pueden anular")
     @PatchMapping("/{id}/anular")
     public ResponseEntity<VentaResponse> anular(@PathVariable Long id) {
         return ResponseEntity.ok(ventaService.anular(id));

@@ -18,7 +18,10 @@ public interface VentaService {
 
     VentaResponse obtener(Long id);
 
-    VentaResponse crear(VentaRequest request);
+    /**
+     * Registra la venta a nombre de 'vendedor' (el username del token, semana 10).
+     */
+    VentaResponse crear(VentaRequest request, String vendedor);
 
     /**
      * Anula una venta REGISTRADA y repone el stock de cada línea, todo en una transacción (semana 9).

@@ -43,7 +43,7 @@ class VentaAnularTest {
         int lejiaAntes = productoService.obtener(lejia).stock();
 
         VentaResponse venta = ventaService.crear(new VentaRequest(List.of(
-                new DetalleVentaRequest(agua, 3), new DetalleVentaRequest(lejia, 2))));
+                new DetalleVentaRequest(agua, 3), new DetalleVentaRequest(lejia, 2))), "vendedor");
         ventaCreada = venta.id();
         assertThat(productoService.obtener(agua).stock()).isEqualTo(aguaAntes - 3);
         assertThat(productoService.obtener(lejia).stock()).isEqualTo(lejiaAntes - 2);
