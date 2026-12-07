@@ -55,7 +55,7 @@ El repositorio `corp` es un solo material para Lima, Juliaca y Tarapoto, y es la
 
 1. En la organización `upeu271`, el repositorio se llama `271<sigla>-corp-<proyecto>` (ejemplo: `271dist-corp-pagatu`).
 2. En *Settings → General*, marca **Template repository**.
-3. En `mkdocs.yml`, revisa `site_name`, `site_url` y `repo_url`.
+3. En `docs/curso/calendario.json`, revisa `repositorio`, `urlPages` y las fechas; luego ejecuta `node docs/curso/generar.mjs`.
 4. Da acceso a los docentes de las sedes con un equipo de la organización; cada cambio entra por *pull request*.
 
 ## Estudiante
@@ -65,12 +65,11 @@ Un repositorio por grupo.
 1. Abre el repositorio `corp` del docente y elige **Use this template → Create a new repository**.
 2. Ponle de nombre `271<sigla>-<campus>-<proyecto>` (ejemplo: `271dist-jul-kerp`). Campus: `lim`, `jul` o `tpp`. El proyecto va en minúsculas y sin espacios.
 3. Créalo en la cuenta de un integrante del grupo, como público, y agrega a los demás en *Settings → Collaborators*.
-4. En `mkdocs.yml`, cambia `site_name` por el nombre de tu proyecto, y `site_url` y `repo_url` por los de tu repositorio:
+4. En `docs/_config.yml`, cambia `title` por el nombre de tu proyecto y `repositorio` por el tuyo:
 
     ```yaml
-    site_name: "KERP"
-    site_url: "https://<usuario>.github.io/271dist-jul-kerp/"
-    repo_url: "https://github.com/<usuario>/271dist-jul-kerp"
+    title: "KERP"
+    repositorio: "<usuario>/271dist-jul-kerp"
     ```
 
 5. Agrega los topics del repositorio (en la portada, junto a *About*), con los datos de tu grupo:
@@ -85,23 +84,23 @@ Un repositorio por grupo.
     grupo-<numero>-<nombre-proyecto>
     ```
 
-6. Sube tus cambios a `main`. Cuando termine la acción en *Actions*, activa *Settings → Pages* sobre la rama `gh-pages`.
+6. En *Settings → Pages*, elige **Source: GitHub Actions**. Sube tus cambios a `main`: la acción *Publicar sitio (Jekyll)* publica `docs/`.
 7. Entrega a tu docente el enlace del repositorio y el del sitio.
 
 ## Cómo usar la plantilla
 
 1. Crea tu repositorio con **Use this template** y clónalo.
 2. Busca `{{` en todo el proyecto y reemplaza cada marcador. Los que se repiten (curso, unidades, productos) se reemplazan con "reemplazar en todos los archivos".
-3. Renombra los archivos `S0N_Tema.md` con el tema real y actualiza `mkdocs.yml`.
+3. Las guías de sesión van en `docs/curso/sesiones/semana-NN-<tema>.md` y se listan en `docs/curso/calendario.json`.
 4. Borra los comentarios `<!-- ... -->` cuando ya no los necesites (no se ven en el sitio).
-5. Prueba el sitio con `mkdocs serve`.
+5. Prueba el sitio con Docker: `docker run --rm -v "$PWD/docs":/srv -w /srv -p 4000:4000 ruby:3.3 sh -c "bundle install && bundle exec jekyll serve --host 0.0.0.0"`.
 
-La evaluación de la Unidad I está en S5. Si tu sílabo la pone en S6, intercambia los archivos y ajusta `mkdocs.yml`.
+Las semanas de evaluación se marcan con `"evaluacion": true` en `calendario.json`.
 
 ## Sílabos
 
 - `silabo_<sigla>_2026_2.md`: vigente y publicado.
-- `silabo_<sigla>_2027_1.md`: borrador en revisión. Está en `.gitignore` y fuera del menú. Al aprobarse: quita el aviso del archivo, borra la línea del `.gitignore` y descomenta su entrada en `mkdocs.yml`.
+- `silabo_<sigla>_2027_1.md`: borrador en revisión. Está en `.gitignore` y fuera del menú. Al aprobarse: quita el aviso del archivo y borra la línea del `.gitignore`.
 
 ## Repositorios del periodo 2027-1
 

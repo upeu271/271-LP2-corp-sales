@@ -1,0 +1,84 @@
+/* Estilos del contenido Markdown renderizado por Jekyll (guías, índices, meditaciones).
+   Se apoya en las variables de interactivo/assets/curso.css. */
+
+.barra .menu { display: flex; gap: .25rem; margin-left: auto; flex-wrap: wrap; }
+.barra .menu a {
+  color: var(--texto); text-decoration: none; font-weight: 600; font-size: .92rem;
+  padding: .3rem .6rem; border-radius: 6px;
+}
+.barra .menu a:hover { background: var(--superficie-2); }
+.barra .marca { margin-right: 0; }
+@media (max-width: 560px) {
+  .barra .contenedor { flex-wrap: wrap; padding-block: .4rem; }
+  .barra .menu { order: 3; width: 100%; margin-left: 0; }
+}
+
+.semana-barra {
+  margin-top: 1.25rem; padding: .6rem .9rem; border-radius: 10px;
+  background: var(--acento-suave); border: 1px solid var(--borde); font-size: .92rem;
+}
+.semana-barra a { font-weight: 600; }
+
+.markdown { padding: 1.5rem 0 1rem; max-width: 900px; overflow-wrap: anywhere; }
+.markdown h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.2; margin: .5rem 0 1rem; }
+.markdown h2 { font-size: 1.45rem; margin: 2.2rem 0 .75rem; padding-bottom: .3rem; border-bottom: 1px solid var(--borde); }
+.markdown h3 { font-size: 1.15rem; margin: 1.6rem 0 .5rem; }
+.markdown p, .markdown li { max-width: 78ch; }
+.markdown img { max-width: 100%; height: auto; }
+.markdown hr { border: 0; border-top: 1px solid var(--borde); margin: 2rem 0; }
+
+/* Tablas con desplazamiento horizontal en pantallas chicas */
+.markdown table {
+  display: block; overflow-x: auto; max-width: 100%;
+  border-collapse: collapse; margin: 1rem 0; font-size: .93rem;
+}
+.markdown th, .markdown td { border: 1px solid var(--borde); padding: .45rem .7rem; text-align: left; vertical-align: top; }
+.markdown th { background: var(--superficie-2); }
+.markdown tr:nth-child(even) td { background: color-mix(in srgb, var(--superficie-2) 45%, transparent); }
+
+/* Bloques de código (rouge) */
+.markdown div.highlighter-rouge { margin: .75rem 0 1rem; }
+.markdown .copiar { position: absolute; top: .45rem; right: .45rem; opacity: .85; }
+.markdown pre.highlight { padding-right: 5.5rem; }
+.highlight .c, .highlight .c1, .highlight .cm, .highlight .cs { color: #8b949e; font-style: italic; }
+.highlight .k, .highlight .kd, .highlight .kt, .highlight .kn, .highlight .kc { color: #ff7b72; }
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sb { color: #a5d6ff; }
+.highlight .na, .highlight .nt, .highlight .nf, .highlight .nc { color: #d2a8ff; }
+.highlight .m, .highlight .mi, .highlight .mf, .highlight .no { color: #79c0ff; }
+.highlight .nd { color: #ffa657; }
+
+/* <details> */
+.markdown details {
+  border: 1px solid var(--borde); border-radius: 10px; padding: .6rem .9rem; margin: .6rem 0;
+  background: var(--superficie);
+}
+.markdown details[open] { padding-bottom: .9rem; }
+.markdown summary { cursor: pointer; font-weight: 600; }
+.markdown summary:focus-visible { outline: 3px solid var(--acento); outline-offset: 3px; }
+
+/* Alertas al estilo GitHub */
+.markdown blockquote { margin: 1rem 0; padding: .6rem 1rem; border-left: 4px solid var(--borde); color: var(--texto-suave); }
+.markdown blockquote.alerta { color: var(--texto); border-radius: 0 8px 8px 0; background: var(--superficie); }
+.alerta-titulo { font-weight: 700; margin: 0 0 .3rem; }
+.alerta-note { border-left-color: var(--acento); }
+.alerta-note .alerta-titulo { color: var(--acento); }
+.alerta-tip { border-left-color: var(--ok); }
+.alerta-tip .alerta-titulo { color: var(--ok); }
+.alerta-important { border-left-color: #8250df; }
+.alerta-important .alerta-titulo { color: #8250df; }
+:root[data-tema="oscuro"] .alerta-important { border-left-color: #a371f7; }
+:root[data-tema="oscuro"] .alerta-important .alerta-titulo { color: #a371f7; }
+.alerta-warning { border-left-color: var(--aviso); }
+.alerta-warning .alerta-titulo { color: var(--aviso); }
+.alerta-caution { border-left-color: var(--error); }
+.alerta-caution .alerta-titulo { color: var(--error); }
+
+/* Listas de tareas */
+.markdown .task-list-item { list-style: none; }
+.markdown ul:has(> .task-list-item) { padding-left: 1.1rem; }
+.markdown .task-list-item-checkbox { width: 1.05rem; height: 1.05rem; margin: 0 .45rem 0 -1.3rem; accent-color: var(--acento); vertical-align: -2px; cursor: pointer; }
+
+/* Mermaid */
+.markdown pre.mermaid { background: var(--superficie); color: var(--texto); border: 1px solid var(--borde); text-align: center; }
+.markdown pre.mermaid-sin-red { text-align: left; }
+.markdown sub { color: var(--texto-suave); }

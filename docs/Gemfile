@@ -1,0 +1,17 @@
+source "https://rubygems.org"
+
+gem "jekyll", "~> 4.4"
+
+group :jekyll_plugins do
+  gem "jekyll-commonmark", "~> 1.4"
+  gem "jekyll-optional-front-matter", "~> 0.3"
+  gem "jekyll-relative-links", "~> 0.7"
+  gem "jekyll-titles-from-headings", "~> 0.5"
+  gem "jekyll-readme-index", "~> 0.3"
+end
+
+# Ruby 3.4 ya no trae estas gemas por defecto.
+gem "csv"
+gem "base64"
+gem "bigdecimal"
+gem "logger"

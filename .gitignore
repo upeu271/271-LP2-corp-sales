@@ -14,3 +14,9 @@ docs/silabo_*_2027_1.md
 
 # IDE
 .idea/
+
+# Jekyll
+_site/
+docs/vendor/
+docs/.bundle/
+docs/.jekyll-cache/

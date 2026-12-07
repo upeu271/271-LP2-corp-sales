@@ -72,9 +72,9 @@ Estándar oficial: [topics para repositorios académicos](https://upeuoficial.gi
 
 | Unidad | Producto | Evaluación |
 |---|---|---|
-| Unidad 1 | [`u1-producto.md`](u1-producto.md) | [S5](../sesiones/S05_Evaluacion_Unidad_1.md) |
-| Unidad 2 | [`u2-producto.md`](u2-producto.md) | [S12](../sesiones/S12_Evaluacion_Unidad_2.md) |
-| Unidad 3 (Producto Final) | [`u3-producto.md`](u3-producto.md) | [S15](../sesiones/S15_Evaluacion_Unidad_3.md) |
+| Unidad 1 | [`u1-producto.md`](u1-producto.md) | Semana 6 ([calendario](../curso/README.md)) |
+| Unidad 2 | [`u2-producto.md`](u2-producto.md) | Semana 12 ([calendario](../curso/README.md)) |
+| Unidad 3 (Producto Final) | [`u3-producto.md`](u3-producto.md) | Semana 15 ([calendario](../curso/README.md)) |
 
 ## 7. Resultado Esperado
 

@@ -1,0 +1,47 @@
+# Sitio del curso LP2 · Sistema de Ventas (Jekyll 4, publicado con GitHub Actions).
+title: "LP2 · Sistema de Ventas"
+description: "Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas"
+lang: es
+repositorio: "upeu271/271-LP2-corp-sales"
+# baseurl lo inyecta el workflow (actions/configure-pages); en local queda vacío.
+baseurl: ""
+
+# CommonMark GFM: el mismo tipo de parser que usa GitHub, para que el .md se vea igual en ambos lados.
+markdown: CommonMark
+commonmark:
+  options: ["UNSAFE", "FOOTNOTES"]
+  extensions: ["strikethrough", "autolink", "table", "tagfilter", "tasklist"]
+
+plugins:
+  - jekyll-optional-front-matter   # los .md no necesitan front matter (se ven limpios en GitHub)
+  - jekyll-relative-links          # [x](otra.md) -> otra.html en el sitio
+  - jekyll-titles-from-headings    # el <title> sale del primer # del archivo
+  - jekyll-readme-index            # curso/README.md -> curso/index.html
+
+optional_front_matter:
+  remove_originals: true
+
+readme_index:
+  remove_originals: true
+
+relative_links:
+  enabled: true
+  collections: false
+
+titles_from_headings:
+  strip_title: false
+
+defaults:
+  - scope: { path: "" }
+    values:
+      layout: default
+      # Las guías contienen {{ }} (Angular, plantillas): Liquid no debe tocarlas.
+      render_with_liquid: false
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor
+  - .bundle
+  - curso/generar.mjs
+  - "*.sh"
