@@ -3,15 +3,20 @@ package pe.edu.upeu.sales.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -60,11 +65,62 @@ public class GlobalExceptionHandler {
         return respuesta;
     }
 
+    /**
+     * Un parámetro de la URL no se pudo convertir al tipo esperado: ?id=abc, ?desde=2026-13-45,
+     * ?estado=PAGADA. Para fechas y enums se agrega una pista del formato o de los valores válidos.
+     */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
                                                                   HttpServletRequest request) {
         String mensaje = "El parámetro '" + ex.getName() + "' tiene un valor inválido: " + ex.getValue();
+        Class<?> tipo = ex.getRequiredType();
+        if (tipo == LocalDate.class) {
+            mensaje += " (formato esperado: yyyy-MM-dd)";
+        } else if (tipo != null && tipo.isEnum()) {
+            mensaje += " (valores permitidos: " + Arrays.toString(tipo.getEnumConstants()) + ")";
+        }
         return construir(HttpStatus.BAD_REQUEST, mensaje, request);
+    }
+
+    /** Falta un @RequestParam obligatorio (p. ej. /ventas/reporte sin ?desde=). */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<Map<String, Object>> handleMissingParam(MissingServletRequestParameterException ex,
+                                                                  HttpServletRequest request) {
+        return construir(HttpStatus.BAD_REQUEST,
+                "Falta el parámetro obligatorio '" + ex.getParameterName() + "'", request);
+    }
+
+    /**
+     * Restricciones de Bean Validation puestas directamente sobre parámetros del controller
+     * (@PositiveOrZero int umbral, @Min/@Max int limite). Mismo formato que los errores del cuerpo.
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<Map<String, Object>> handleMethodValidation(HandlerMethodValidationException ex,
+                                                                      HttpServletRequest request) {
+        Map<String, String> errores = new LinkedHashMap<>();
+        ex.getParameterValidationResults().forEach(resultado -> resultado.getResolvableErrors()
+                .forEach(error -> errores.putIfAbsent(resultado.getMethodParameter().getParameterName(),
+                        error.getDefaultMessage())));
+
+        ResponseEntity<Map<String, Object>> respuesta =
+                construir(HttpStatus.BAD_REQUEST, "Error de validación en los parámetros", request);
+        respuesta.getBody().put("errores", errores);
+        return respuesta;
+    }
+
+    /** Regla de negocio sobre los parámetros (p. ej. rango de fechas al revés). */
+    @ExceptionHandler(SolicitudInvalidaException.class)
+    public ResponseEntity<Map<String, Object>> handleSolicitudInvalida(SolicitudInvalidaException ex,
+                                                                       HttpServletRequest request) {
+        return construir(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /** ?sort=campoQueNoExiste: Spring Data no encuentra el atributo en la entidad. */
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<Map<String, Object>> handlePropertyReference(PropertyReferenceException ex,
+                                                                       HttpServletRequest request) {
+        return construir(HttpStatus.BAD_REQUEST,
+                "No se puede ordenar ni filtrar por '" + ex.getPropertyName() + "'", request);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
