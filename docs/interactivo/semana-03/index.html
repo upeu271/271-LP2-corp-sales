@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 3 · Objetos relacionados: Categoría–Producto · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Recorre la relación @ManyToOne entre Producto y Categoría, mira el problema N+1 y su solución con @EntityGraph, provoca los 404 y 409 reales del backend y pon a prueba lo aprendido.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .flecha.error.activa { stroke: var(--error); }
+    .diagrama .flecha.fk { stroke-dasharray: 5 4; }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .nodo.tabla rect { stroke-dasharray: 4 3; }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 11px; font-family: var(--fuente); }
+    .diagrama .contador { fill: var(--texto); font-size: 14px; font-weight: 700; font-family: var(--mono); }
+    .diagrama .contador.malo { fill: var(--error); }
+    .diagrama .contador.bueno { fill: var(--ok); }
+    .lab select { width: 100%; max-width: 100%; }
+    .lab input[type="range"] { width: 100%; accent-color: var(--acento); }
+    .lab select:focus-visible, .lab input:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+    .lab .ayuda { font-size: .82rem; color: var(--texto-suave); margin: 0; }
+    .subtitulo { margin-top: 1.75rem; }
+    pre.compacto { white-space: pre-wrap; word-break: break-word; }
+    .alternativas button, .paso-panel p, .retro { overflow-wrap: anywhere; }
+    .cifra { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; margin: .25rem 0 .5rem; }
+    .cifra small { font-size: .95rem; font-weight: 600; color: var(--texto-suave); }
+    .barras { display: grid; gap: .4rem; margin: .5rem 0 1rem; }
+    .barra-fila { display: grid; grid-template-columns: 7.5rem 1fr 3.5rem; gap: .5rem; align-items: center; font-size: .88rem; }
+    .barra-fila .pista { height: 14px; border-radius: 7px; background: var(--superficie-2); overflow: hidden; }
+    .barra-fila .relleno { display: block; height: 100%; border-radius: 7px; transition: width .3s; }
+    .barra-fila .relleno.malo { background: var(--error); }
+    .barra-fila .relleno.bueno { background: var(--ok); }
+    .barra-fila .valor { text-align: right; font-family: var(--mono); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 1 · Semana 3 · <span data-dato="fecha"></span></span>
+      <h1>Objetos relacionados: Categoría–Producto</h1>
+      <p>Mira cómo la clave foránea <code>ID_CATEGORIA</code> se convierte en una relación <code>@ManyToOne</code>, por qué listar productos podía costar un <code>SELECT</code> por categoría (N+1) y cómo un <code>@EntityGraph</code> lo deja en uno solo. Después provoca en el laboratorio los <code>404</code> y <code>409</code> reales de la rama y comprueba lo que entendiste con el quiz.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-03</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. De la clave foránea al JSON anidado (y al 409)</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. Son tres escenas: la relación, un <code>GET</code> de productos y un <code>DELETE</code> de categoría. El círculo es tu petición: azul mientras es petición, ámbar cuando es entidad, morado cuando es SQL, verde cuando es DTO y rojo cuando es error. En el centro del diagrama se cuentan las consultas a Oracle.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama del flujo (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 900 320" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Relación Producto–Categoría en el backend</title>
+          <desc id="svg-desc">Arriba, de izquierda a derecha: Cliente, Controller, ServiceImpl, Repository, Hibernate y Oracle. Abajo: el manejador global de excepciones, los mappers de MapStruct y las tablas CATEGORIAS y PRODUCTOS, unidas por la clave foránea FK_PRODUCTOS_CATEGORIA. Un contador muestra cuántos SELECT hace cada petición.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <g data-flechas></g>
+          <g data-nodos></g>
+          <text class="contador" x="560" y="172" text-anchor="middle" data-contador>Escena 1: la relación</text>
+          <g class="paquete" data-paquete>
+            <circle r="17" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>FK</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Laboratorio ===================== -->
+    <section id="laboratorio" aria-labelledby="t-lab">
+      <h2 id="t-lab">2. Laboratorio: relaciona, filtra, choca</h2>
+      <p class="bajada">Primero, las peticiones reales: cada respuesta es la que dio el <code>sales-backend</code> de la rama <code>semana-03</code> con la base recién creada (4 categorías y 8 productos), ejecutadas en el orden de la lista. Después mide el problema N+1 con tus propios números.</p>
+
+      <h3 class="subtitulo" id="t-casos">2a. Peticiones reales</h3>
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-casos onsubmit="return false" aria-labelledby="t-casos">
+          <div class="campo">
+            <label for="caso">Petición</label>
+            <select id="caso" name="caso">
+              <optgroup label="Categorías: consultar y crear">
+                <option value="catListar">GET /api/v1/categorias</option>
+                <option value="cat99">GET /api/v1/categorias/99</option>
+                <option value="catCrear">POST categoría Panadería</option>
+                <option value="catVacia">POST categoría con nombre vacío</option>
+                <option value="catDup">POST categoría "bebidas" (ya existe)</option>
+              </optgroup>
+              <optgroup label="Categorías: actualizar">
+                <option value="catPutMismo">PUT /categorias/5 con su mismo nombre</option>
+                <option value="catPutOtro">PUT /categorias/5 con el nombre "Limpieza"</option>
+                <option value="catPut99">PUT /categorias/99</option>
+              </optgroup>
+              <optgroup label="Productos con su categoría">
+                <option value="prodListar" selected>GET /api/v1/productos</option>
+                <option value="prodFiltro1">GET /productos?categoriaId=1</option>
+                <option value="prodFiltro4">GET /productos?categoriaId=4 (Lácteos)</option>
+                <option value="prodFiltro99">GET /productos?categoriaId=99</option>
+                <option value="sub2">GET /categorias/2/productos</option>
+                <option value="sub99">GET /categorias/99/productos</option>
+              </optgroup>
+              <optgroup label="Crear y mover productos">
+                <option value="prodCrear">POST producto con categoriaId 4</option>
+                <option value="prodCrear99">POST producto con categoriaId 99</option>
+                <option value="prodSinCat">POST producto sin categoriaId</option>
+                <option value="prodPut1">PUT /productos/9 a la categoría 1</option>
+                <option value="prodPut99">PUT /productos/9 a la categoría 99</option>
+              </optgroup>
+              <optgroup label="Eliminar">
+                <option value="catDel1">DELETE /categorias/1 (Bebidas)</option>
+                <option value="catDel4">DELETE /categorias/4 (Lácteos con el Yogurt)</option>
+                <option value="prodDel9">DELETE /productos/9 (el Yogurt)</option>
+                <option value="catDel4b">DELETE /categorias/4 (ya sin productos)</option>
+                <option value="catDel5b">DELETE /categorias/5 por segunda vez</option>
+              </optgroup>
+              <optgroup label="Sin la API: directo en Oracle">
+                <option value="oraFk">sqlplus: DELETE FROM CATEGORIAS WHERE ID = 1</option>
+                <option value="oraUk">sqlplus: INSERT de 'Bebidas' otra vez</option>
+              </optgroup>
+            </select>
+          </div>
+          <p class="archivo" data-caso-titulo-cmd>terminal</p>
+          <pre class="compacto"><code data-caso-curl></code></pre>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>Piezas que intervienen</h3>
+          <ul class="capas" data-caso-capas></ul>
+          <h3>Respuesta</h3>
+          <div class="http-linea" data-caso-estado></div>
+          <pre class="compacto" data-caso-cuerpo></pre>
+          <div data-caso-sql></div>
+          <p class="bajada" style="margin-top:.75rem" data-caso-leccion></p>
+        </div>
+      </div>
+
+      <h3 class="subtitulo" id="t-n1">2b. Calculadora del problema N+1</h3>
+      <p class="bajada">Cambia cuántos productos hay y entre cuántas categorías distintas se reparten. Los SQL son los que imprimió <code>show-sql</code> en la rama; la cuenta sigue la regla que observaste: 1 consulta de productos + 1 por cada categoría distinta (la caché de primer nivel no repite las ya cargadas).</p>
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-n1 onsubmit="return false" aria-labelledby="t-n1">
+          <div class="campo">
+            <label for="n1-productos">Productos en la tabla: <output id="n1-productos-valor" for="n1-productos">8</output></label>
+            <input type="range" id="n1-productos" name="productos" min="1" max="1000" step="1" value="8" aria-describedby="n1-productos-ayuda">
+            <p class="ayuda" id="n1-productos-ayuda">La base recién creada tiene 8.</p>
+          </div>
+          <div class="campo">
+            <label for="n1-categorias">Categorías distintas entre esos productos: <output id="n1-categorias-valor" for="n1-categorias">3</output></label>
+            <input type="range" id="n1-categorias" name="categorias" min="1" max="200" step="1" value="3" aria-describedby="n1-categorias-ayuda">
+            <p class="ayuda" id="n1-categorias-ayuda">No puede haber más categorías distintas que productos. Los 8 de la base usan 3 (Lácteos no tiene).</p>
+          </div>
+          <fieldset class="campo">
+            <legend>Cómo está escrito el listado</legend>
+            <div class="opciones">
+              <label><input type="radio" name="estrategia" value="lazy"> LAZY sin <code>@EntityGraph</code></label>
+              <label><input type="radio" name="estrategia" value="grafo" checked> LAZY con <code>@EntityGraph</code></label>
+              <label><input type="radio" name="estrategia" value="fuera"> Mapear a DTO en el controller</label>
+            </div>
+          </fieldset>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <div data-n1-resumen></div>
+          <div class="barras" data-n1-barras></div>
+          <p class="archivo">consola de spring-boot:run</p>
+          <pre class="compacto" data-n1-sql></pre>
+          <p class="bajada" style="margin-top:.75rem" data-n1-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">3. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 3;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    // ---------- Diagrama ----------
+    var ALTO = 64, Y_ARRIBA = 50, Y_ABAJO = 220;
+    var nodos = [
+      { id: 'cli', titulo: 'Cliente', sub: 'curl · Swagger', x: 15, y: Y_ARRIBA, w: 120 },
+      { id: 'ctl', titulo: 'Controller', sub: 'Producto · Categoría', x: 165, y: Y_ARRIBA, w: 120 },
+      { id: 'srv', titulo: 'ServiceImpl', sub: '@Transactional', x: 315, y: Y_ARRIBA, w: 120 },
+      { id: 'rep', titulo: 'Repository', sub: '@EntityGraph', x: 465, y: Y_ARRIBA, w: 120 },
+      { id: 'orm', titulo: 'Hibernate', sub: 'proxy LAZY', x: 615, y: Y_ARRIBA, w: 120 },
+      { id: 'bd', titulo: 'Oracle', sub: 'SALES_APP', x: 765, y: Y_ARRIBA, w: 120 },
+      { id: 'hdl', titulo: 'Handler global', sub: '404 · 409', x: 120, y: Y_ABAJO, w: 160 },
+      { id: 'map', titulo: 'Mappers', sub: 'MapStruct', x: 315, y: Y_ABAJO, w: 120 },
+      { id: 'cat', titulo: 'CATEGORIAS', sub: 'ID · NOMBRE', x: 615, y: Y_ABAJO, w: 120, tabla: true },
+      { id: 'pro', titulo: 'PRODUCTOS', sub: 'ID_CATEGORIA', x: 765, y: Y_ABAJO, w: 120, tabla: true }
+    ];
+    var porId = {};
+    nodos.forEach(function (n) { porId[n.id] = n; });
+    function cx(n) { return n.x + n.w / 2; }
+
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = {};
+    var refFlecha = {};
+
+    nodos.forEach(function (n) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo' + (n.tabla ? ' tabla' : ''));
+      g.dataset.base = g.getAttribute('class');
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', n.x); r.setAttribute('y', n.y);
+      r.setAttribute('width', n.w); r.setAttribute('height', ALTO); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', cx(n)); t.setAttribute('y', n.y + 28); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', cx(n)); s.setAttribute('y', n.y + 47); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo[n.id] = g;
+    });
+
+    function flecha(id, d, dosPuntas, extra) {
+      var p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', d);
+      p.dataset.base = 'flecha' + (extra ? ' ' + extra : '');
+      p.setAttribute('class', p.dataset.base);
+      p.setAttribute('marker-end', 'url(#punta)');
+      if (dosPuntas) p.setAttribute('marker-start', 'url(#punta)');
+      gFlechas.appendChild(p);
+      refFlecha[id] = p;
+    }
+    var yMedio = Y_ARRIBA + ALTO / 2, bajoArriba = Y_ARRIBA + ALTO + 4;
+    ['cli', 'ctl', 'srv', 'rep', 'orm'].forEach(function (id, i) {
+      var sig = ['ctl', 'srv', 'rep', 'orm', 'bd'][i];
+      var a = porId[id], b = porId[sig];
+      flecha(id + '-' + sig, 'M' + (a.x + a.w + 4) + ',' + yMedio + ' L' + (b.x - 4) + ',' + yMedio, true);
+    });
+    flecha('srv-map', 'M' + cx(porId.srv) + ',' + bajoArriba + ' L' + cx(porId.srv) + ',' + (Y_ABAJO - 4), true);
+    flecha('srv-hdl', 'M' + (porId.srv.x + 10) + ',' + bajoArriba + ' L' + (porId.hdl.x + porId.hdl.w - 14) + ',' + (Y_ABAJO - 4), false);
+    var yErr = Y_ABAJO + ALTO / 2;
+    flecha('hdl-cli', 'M' + (porId.hdl.x - 4) + ',' + yErr + ' L' + cx(porId.cli) + ',' + yErr + ' L' + cx(porId.cli) + ',' + bajoArriba, false);
+    flecha('bd-cat', 'M' + (porId.bd.x + 20) + ',' + bajoArriba + ' L' + (cx(porId.cat) + 20) + ',' + (Y_ABAJO - 4), false);
+    flecha('bd-pro', 'M' + cx(porId.bd) + ',' + bajoArriba + ' L' + cx(porId.pro) + ',' + (Y_ABAJO - 4), false);
+    flecha('fk', 'M' + (porId.pro.x - 3) + ',' + yErr + ' L' + (porId.cat.x + porId.cat.w + 3) + ',' + yErr, false, 'fk');
+
+    [['FK', 750, yErr - 8], ['FK_PRODUCTOS_CATEGORIA', 750, Y_ABAJO + ALTO + 22], ['404 / 409 con JSON uniforme', 200, Y_ABAJO + ALTO + 22]].forEach(function (e) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', e[1]); t.setAttribute('y', e[2]); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('class', 'rotulo');
+      t.textContent = e[0];
+      gFlechas.appendChild(t);
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var contador = document.querySelector('[data-contador]');
+    var colores = { peticion: 'var(--acento)', entidad: 'var(--aviso)', dto: 'var(--ok)', sql: '#7c3aed', error: 'var(--error)' };
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre><code>' + esc(texto) + '</code></pre>';
+    }
+
+    var SQL_SIN = 'Hibernate:\n    select\n        p1_0.id,\n        p1_0.id_categoria,\n        p1_0.nombre,\n        p1_0.precio,\n        p1_0.stock\n    from\n        productos p1_0\nHibernate:\n    select\n        c1_0.id,\n        c1_0.descripcion,\n        c1_0.nombre\n    from\n        categorias c1_0\n    where\n        c1_0.id=?\nHibernate:\n    select ... from categorias c1_0 where c1_0.id=?     -- (idéntico, 2.ª categoría)\nHibernate:\n    select ... from categorias c1_0 where c1_0.id=?     -- (idéntico, 3.ª categoría)';
+    var SQL_CON = 'Hibernate:\n    select\n        p1_0.id,\n        p1_0.id_categoria,\n        c1_0.id,\n        c1_0.descripcion,\n        c1_0.nombre,\n        p1_0.nombre,\n        p1_0.precio,\n        p1_0.stock\n    from\n        productos p1_0\n    join\n        categorias c1_0\n            on c1_0.id=p1_0.id_categoria\n    order by\n        p1_0.id';
+
+    var LISTAR = ['cli-ctl', 'ctl-srv', 'srv-rep', 'rep-orm', 'orm-bd', 'bd-cat', 'bd-pro'];
+    var pasos = [
+      { titulo: 'La relación ya existía en Oracle', escena: 'rel', nodo: 'pro', carga: 'sql', etiqueta: 'FK', ruta: ['bd', 'cat', 'pro'], activas: ['bd-cat', 'bd-pro', 'fk'], contador: '',
+        html: '<p>Desde la semana 1, <code>PRODUCTOS.ID_CATEGORIA</code> es una clave foránea hacia <code>CATEGORIAS.ID</code>, pero la entidad <code>Producto</code> la ignoraba. Hoy el script <code>02</code> la vuelve obligatoria, para que la base diga lo mismo que la entidad.</p>' +
+          codigo('db/01_catalogo.sql', 'ID_CATEGORIA NUMBER(19),\n...\nCONSTRAINT FK_PRODUCTOS_CATEGORIA FOREIGN KEY (ID_CATEGORIA)\n    REFERENCES SALES_APP.CATEGORIAS (ID)') +
+          codigo('db/02_producto_categoria.sql', 'ALTER TABLE SALES_APP.PRODUCTOS MODIFY (ID_CATEGORIA NOT NULL);\n\n-- Una categoría sin productos, para probar que sí se puede eliminar (DELETE -> 204).\nINSERT INTO SALES_APP.CATEGORIAS (NOMBRE, DESCRIPCION) VALUES (\'Lácteos\', \'Leche, yogurt y quesos\');') },
+      { titulo: 'La entidad la convierte en objeto: @ManyToOne', escena: 'rel', nodo: 'orm', carga: 'entidad', etiqueta: 'ENT', ruta: ['orm', 'cat', 'pro'], activas: ['fk'], contador: '',
+        html: '<p>En vez de un <code>Long idCategoria</code>, el producto guarda <strong>el objeto</strong> <code>Categoria</code>. Muchos productos → una categoría. Con <code>LAZY</code>, al leer un producto Hibernate pone ahí un <strong>proxy</strong> que solo conoce el id; el <code>SELECT</code> a <code>CATEGORIAS</code> ocurre la primera vez que alguien lo toca. <code>optional = false</code> le permite usar <code>JOIN</code> en lugar de <code>LEFT JOIN</code>.</p>' +
+          codigo('catalogo/producto/entity/Producto.java', '@ManyToOne(fetch = FetchType.LAZY, optional = false)\n@JoinColumn(name = "ID_CATEGORIA", nullable = false)\nprivate Categoria categoria;') +
+          '<p>Es <strong>unidireccional</strong>: <code>Categoria</code> no tiene lista de productos. Para preguntar por los productos de una categoría se usa el repositorio.</p>' },
+      { titulo: 'GET /api/v1/productos llega al controlador', escena: 'get', nodo: 'ctl', carga: 'peticion', etiqueta: 'GET', ruta: ['cli', 'ctl'], activas: ['cli-ctl'], contador: '—',
+        html: '<p>Mismo endpoint de la semana 2, con un filtro opcional. Sin <code>categoriaId</code> lista todo; con él, llama a <code>listarPorCategoria</code>, que responde <code>404</code> si la categoría no existe.</p>' +
+          codigo('catalogo/producto/controller/ProductoController.java', '@GetMapping\npublic ResponseEntity<List<ProductoResponse>> listar(\n        @RequestParam(required = false) Long categoriaId) {\n    if (categoriaId != null) {\n        return ResponseEntity.ok(productoService.listarPorCategoria(categoriaId));\n    }\n    return ResponseEntity.ok(productoService.listar());\n}') },
+      { titulo: 'El servicio pide la lista ordenada', escena: 'get', nodo: 'srv', carga: 'peticion', etiqueta: 'GET', ruta: ['cli', 'ctl', 'srv'], activas: ['cli-ctl', 'ctl-srv'], contador: '—',
+        html: '<p>La transacción de solo lectura mantiene viva la sesión de Hibernate mientras se mapea a DTO. <code>Sort.by("id")</code> no es decoración: sin <code>ORDER BY</code>, Oracle devolvió los productos como 6, 7, 8, 1, 2…</p>' +
+          codigo('catalogo/producto/service/ProductoServiceImpl.java', 'private static final Sort POR_ID = Sort.by("id");\n\n@Override\n@Transactional(readOnly = true)\npublic List<ProductoResponse> listar() {\n    return productoRepository.findAll(POR_ID).stream().map(productoMapper::toResponse).toList();\n}') },
+      { titulo: 'Sin @EntityGraph: el problema N+1', escena: 'get', nodo: 'bd', carga: 'error', etiqueta: 'N+1', ruta: ['cli', 'ctl', 'srv', 'rep', 'orm', 'bd', 'cat', 'pro'], activas: LISTAR, contador: '4 SELECT (1 + 3)', tono: 'malo',
+        html: '<p>Así salió en la consola cuando se quitó el <code>@EntityGraph</code>: <strong>4 consultas</strong> para 8 productos de 3 categorías. Una para la lista y una por cada categoría distinta, disparadas cuando MapStruct lee <code>getNombre()</code> del proxy. Son 3 y no 8 porque la caché de primer nivel reutiliza la categoría ya cargada; con 100 productos de 30 categorías serían 31.</p>' +
+          codigo('consola · sin @EntityGraph', SQL_SIN) },
+      { titulo: 'Con @EntityGraph: un solo SELECT con JOIN', escena: 'get', nodo: 'bd', carga: 'sql', etiqueta: 'JOIN', ruta: ['cli', 'ctl', 'srv', 'rep', 'orm', 'bd', 'cat', 'pro'], activas: LISTAR, contador: '1 SELECT', tono: 'bueno',
+        html: '<p>Se redefine <code>findAll(Sort)</code> (el método que de verdad llama el servicio) solo para agregarle <code>@EntityGraph</code>. Hibernate trae productos y categorías juntos.</p>' +
+          codigo('catalogo/producto/repository/ProductoRepository.java', '@Override\n@EntityGraph(attributePaths = "categoria")\nList<Producto> findAll(Sort sort);\n\n@EntityGraph(attributePaths = "categoria")\nList<Producto> findByCategoriaId(Long categoriaId, Sort sort);\n\nlong countByCategoriaId(Long categoriaId);') +
+          codigo('consola · con @EntityGraph', SQL_CON) },
+      { titulo: 'Las filas vuelven como entidades con su categoría', escena: 'get', nodo: 'rep', carga: 'entidad', etiqueta: 'ENT', ruta: ['cli', 'ctl', 'srv', 'rep', 'orm', 'bd', 'cat', 'pro'], activas: ['cli-ctl', 'ctl-srv', 'bd-cat', 'bd-pro'], vueltas: ['orm-bd', 'rep-orm'], contador: '1 SELECT', tono: 'bueno',
+        html: '<p>Cada fila trae las columnas del producto <strong>y</strong> de su categoría, así que <code>producto.getCategoria()</code> ya es una <code>Categoria</code> cargada, no un proxy vacío. Tocarla no cuesta otra consulta.</p>' },
+      { titulo: 'MapStruct anida un CategoriaResumen', escena: 'get', nodo: 'map', carga: 'dto', etiqueta: 'DTO', ruta: ['cli', 'ctl', 'srv', 'rep', 'orm', 'bd', 'cat', 'pro', 'map'], activas: ['cli-ctl', 'ctl-srv', 'bd-cat', 'bd-pro'], vueltas: ['orm-bd', 'rep-orm', 'srv-rep', 'srv-map'], contador: '1 SELECT', tono: 'bueno',
+        html: '<p>La entidad no sale. <code>ProductoMapper</code> usa a <code>CategoriaMapper</code> para convertir la categoría en <code>CategoriaResumen(id, nombre)</code>: lo mínimo para mostrar el producto, sin la descripción repetida ni el proxy de Hibernate.</p>' +
+          codigo('catalogo/producto/mapper/ProductoMapper.java', '@Mapper(componentModel = "spring", uses = CategoriaMapper.class)\npublic interface ProductoMapper {\n    @Mapping(target = "id", ignore = true)\n    @Mapping(target = "categoria", ignore = true)   // el request solo trae categoriaId\n    Producto toEntity(ProductoRequest request);\n\n    ProductoResponse toResponse(Producto producto);   // categoria -> toResumen(...)\n}') +
+          codigo('DTO', 'public record CategoriaResumen(Long id, String nombre) { }\n\npublic record ProductoResponse(Long id, String nombre, BigDecimal precio, Integer stock,\n                               CategoriaResumen categoria) { }') },
+      { titulo: 'El cliente recibe 200 con la categoría anidada', escena: 'get', nodo: 'cli', carga: 'dto', etiqueta: '200', ruta: ['cli', 'ctl', 'srv', 'rep', 'orm', 'bd', 'cat', 'pro', 'map'], activas: ['bd-cat', 'bd-pro'], vueltas: ['orm-bd', 'rep-orm', 'srv-rep', 'srv-map', 'ctl-srv', 'cli-ctl'], contador: '1 SELECT', tono: 'bueno',
+        html: '<p>Respuesta real (primeros dos de ocho productos). El cliente ya no necesita una segunda petición para saber a qué categoría pertenece cada producto.</p>' +
+          codigo('respuesta real · HTTP 200', '[{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120,"categoria":{"id":1,"nombre":"Bebidas"}},\n {"id":2,"nombre":"Gaseosa 1.5 L","precio":6.9,"stock":60,"categoria":{"id":1,"nombre":"Bebidas"}},\n ...]') },
+      { titulo: 'Otra escena: DELETE /api/v1/categorias/1', escena: 'del', nodo: 'srv', carga: 'peticion', etiqueta: 'DEL', ruta: ['cli', 'ctl', 'srv'], activas: ['cli-ctl', 'ctl-srv'], contador: '—',
+        html: '<p>Bebidas tiene 3 productos. La FK de Oracle impediría el borrado con un <code>ORA-02292</code>, pero eso llegaría al cliente como un error técnico. El servicio aplica la regla <strong>antes</strong> de intentar borrar.</p>' +
+          codigo('catalogo/categoria/service/CategoriaServiceImpl.java', '@Override\n@Transactional\npublic void eliminar(Long id) {\n    Categoria categoria = buscarOFallar(id);                  // 404 si no existe\n    long productos = productoRepository.countByCategoriaId(id);\n    if (productos > 0) {\n        throw new ConflictException("No se puede eliminar la categoría \'" + categoria.getNombre()\n                + "\' porque tiene " + productos + " producto(s) asociado(s)");\n    }\n    categoriaRepository.delete(categoria);\n    log.info("Categoría eliminada id={}", id);\n}') },
+      { titulo: 'Primero se pregunta: findById y countByCategoriaId', escena: 'del', nodo: 'bd', carga: 'sql', etiqueta: 'COUNT', ruta: ['cli', 'ctl', 'srv', 'rep', 'orm', 'bd', 'cat', 'pro'], activas: LISTAR, contador: '2 SELECT · 0 DELETE',
+        html: '<p>Dos consultas: buscar la categoría (para el <code>404</code> y para el nombre del mensaje) y contar sus productos con un <strong>método derivado</strong>. Spring Data armó este SQL a partir del nombre <code>countByCategoriaId</code>:</p>' +
+          codigo('consola', 'select count(p1_0.id) from productos p1_0 where p1_0.id_categoria=?') +
+          '<p>La respuesta es <strong>3</strong>. El <code>DELETE</code> nunca se envía a Oracle.</p>' },
+      { titulo: 'ConflictException → 409 con un mensaje que se entiende', escena: 'del', nodo: 'hdl', carga: 'error', etiqueta: '409', error: true, ruta: ['cli', 'ctl', 'srv', 'rep', 'orm', 'bd', 'cat', 'pro', 'hdl'], activas: LISTAR, errores: ['srv-hdl', 'hdl-cli'], contador: '2 SELECT · 0 DELETE',
+        html: '<p><code>GlobalExceptionHandler</code> convierte la nueva <code>ConflictException</code> en <code>409 Conflict</code> con el mismo formato que el <code>404</code>. Respuesta real:</p>' +
+          codigo('respuesta real · HTTP 409', '{"timestamp":"2026-12-07T21:35:37.995161Z","status":409,"error":"Conflict",\n "message":"No se puede eliminar la categoría \'Bebidas\' porque tiene 3 producto(s) asociado(s)",\n "path":"/api/v1/categorias/1"}') +
+          '<p>Y si algo se escapa (por ejemplo, dos peticiones simultáneas), la red de seguridad atrapa la <code>DataIntegrityViolationException</code> del <code>ORA-02292</code> y responde un <code>409</code> genérico, <em>"La operación entra en conflicto con los datos existentes"</em>, dejando el <code>ORA</code> solo en el log. 🎯</p>' }
+    ];
+
+    function mostrar(i, paso) {
+      nodos.forEach(function (n) {
+        var g = refNodo[n.id];
+        var clase = g.dataset.base;
+        if (n.id === paso.nodo) clase += paso.error ? ' error' : ' activo';
+        else if (paso.ruta.indexOf(n.id) >= 0) clase += ' visitado';
+        g.setAttribute('class', clase);
+      });
+      Object.keys(refFlecha).forEach(function (k) {
+        var p = refFlecha[k], clase = p.dataset.base;
+        if ((paso.errores || []).indexOf(k) >= 0) clase += ' error activa';
+        else if ((paso.vueltas || []).indexOf(k) >= 0) clase += ' vuelta activa';
+        else if ((paso.activas || []).indexOf(k) >= 0) clase += ' ida activa';
+        p.setAttribute('class', clase);
+      });
+      var n = porId[paso.nodo];
+      paquete.setAttribute('transform', 'translate(' + cx(n) + ',' + (n.y - 14) + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+      contador.textContent = paso.contador ? 'Consultas: ' + paso.contador : 'Escena 1: la relación';
+      contador.setAttribute('class', 'contador' + (paso.tono ? ' ' + paso.tono : ''));
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ---------- Laboratorio 2a: peticiones reales ----------
+    var BASE = 'http://localhost:8080';
+    var C = "curl -s -w '\\nHTTP %{http_code}\\n'";
+    var JSON_H = " -H 'Content-Type: application/json'";
+    function ts(t) { return '"timestamp":"2026-12-07T21:35:' + t + 'Z"'; }
+    function error(t, status, nombre, mensaje, ruta, extra) {
+      return '{' + ts(t) + ',"status":' + status + ',"error":"' + nombre + '","message":"' + mensaje + '","path":"' + ruta + '"' + (extra || '') + '}';
+    }
+    var CAPAS = ['Cliente', 'Bean Validation', 'Controller', 'Service', 'Mappers', 'Repository', 'Oracle', 'Handler global'];
+    var FELIZ = ['Cliente', 'Controller', 'Service', 'Mappers', 'Repository', 'Oracle'];
+    var A404 = ['Cliente', 'Controller', 'Service', 'Repository', 'Oracle', 'Handler global'];
+    var A409 = A404;
+    var A400 = ['Cliente', 'Bean Validation', 'Handler global'];
+    var PRODUCTOS = '[{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120,"categoria":{"id":1,"nombre":"Bebidas"}},\n {"id":2,"nombre":"Gaseosa 1.5 L","precio":6.9,"stock":60,"categoria":{"id":1,"nombre":"Bebidas"}},\n {"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}},\n {"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},\n {"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25,"categoria":{"id":3,"nombre":"Limpieza"}},\n {"id":6,"nombre":"Jugo de naranja 1 L","precio":5.4,"stock":45,"categoria":{"id":1,"nombre":"Bebidas"}},\n {"id":7,"nombre":"Azúcar rubia 1 kg","precio":4.2,"stock":80,"categoria":{"id":2,"nombre":"Abarrotes"}},\n {"id":8,"nombre":"Lejía 1 L","precio":3.5,"stock":50,"categoria":{"id":3,"nombre":"Limpieza"}}]';
+
+    var CASOS = {
+      catListar: { cmd: C + ' ' + BASE + '/api/v1/categorias', codigo: 200, capas: FELIZ,
+        cuerpo: '[{"id":1,"nombre":"Bebidas","descripcion":"Gaseosas, jugos y agua"},\n {"id":2,"nombre":"Abarrotes","descripcion":"Arroz, azúcar, aceite y menestras"},\n {"id":3,"nombre":"Limpieza","descripcion":"Detergentes y artículos de aseo"},\n {"id":4,"nombre":"Lácteos","descripcion":"Leche, yogurt y quesos"}]',
+        leccion: 'Cuatro categorías: Lácteos la agregó el script 02 y no tiene productos. Ahora CategoriaMapper (MapStruct) reemplaza al toResponse manual de la semana 1.' },
+      cat99: { cmd: C + ' ' + BASE + '/api/v1/categorias/99', codigo: 404, capas: A404,
+        cuerpo: error('37.528963', 404, 'Not Found', 'Categoría no encontrada: 99', '/api/v1/categorias/99'),
+        leccion: 'El mismo buscarOFallar + ResourceNotFoundException que usaste en productos la semana 2, ahora en categorías.' },
+      catCrear: { cmd: C + ' -X POST ' + BASE + '/api/v1/categorias' + JSON_H + " \\\n  -d '{\"nombre\":\"Panadería\",\"descripcion\":\"Pan, galletas y queques\"}'", codigo: 201, capas: FELIZ,
+        cuerpo: '{"id":5,"nombre":"Panadería","descripcion":"Pan, galletas y queques"}',
+        sql: 'select c1_0.id from categorias c1_0 where upper(c1_0.nombre)=upper(?) fetch first ? rows only',
+        sqlTitulo: 'existsByNombreIgnoreCase (antes del INSERT)',
+        leccion: 'Antes de insertar, el servicio pregunta si el nombre ya existe. Como no existe, inserta y responde 201 con el id que dio Oracle.' },
+      catVacia: { cmd: C + ' -X POST ' + BASE + '/api/v1/categorias' + JSON_H + " \\\n  -d '{\"nombre\":\"\",\"descripcion\":\"Sin nombre\"}'", codigo: 400, capas: A400,
+        cuerpo: '{' + ts('37.667986') + ',"status":400,"error":"Bad Request","message":"Error de validación en los datos enviados","path":"/api/v1/categorias",\n "errores":{"nombre":"El nombre es obligatorio"}}',
+        leccion: 'CategoriaRequest tiene @NotBlank en nombre. La validación corta antes del servicio: ni siquiera se pregunta por duplicados.' },
+      catDup: { cmd: C + ' -X POST ' + BASE + '/api/v1/categorias' + JSON_H + " -d '{\"nombre\":\"bebidas\"}'", codigo: 409, capas: A409,
+        cuerpo: error('37.682441', 409, 'Conflict', "Ya existe una categoría con el nombre 'bebidas'", '/api/v1/categorias'),
+        sql: 'select c1_0.id from categorias c1_0 where upper(c1_0.nombre)=upper(?) fetch first ? rows only',
+        sqlTitulo: 'existsByNombreIgnoreCase',
+        leccion: '"bebidas" en minúsculas también choca: la verificación ignora mayúsculas, así que es más estricta que la UNIQUE de Oracle (que sí las distingue). Es un 409, no un 400: el dato tiene buena forma, pero choca con lo que ya existe.' },
+      catPutMismo: { cmd: C + ' -X PUT ' + BASE + '/api/v1/categorias/5' + JSON_H + " \\\n  -d '{\"nombre\":\"Panadería\",\"descripcion\":\"Pan del día, galletas y queques\"}'", codigo: 200, capas: FELIZ,
+        cuerpo: '{"id":5,"nombre":"Panadería","descripcion":"Pan del día, galletas y queques"}',
+        sql: '... where upper(c1_0.nombre)=upper(?) and c1_0.id<>? fetch first ? rows only',
+        sqlTitulo: 'existsByNombreIgnoreCaseAndIdNot',
+        leccion: 'La categoría 5 conserva su propio nombre sin problema: el método derivado ...AndIdNot excluye a la propia categoría de la búsqueda de duplicados.' },
+      catPutOtro: { cmd: C + ' -X PUT ' + BASE + '/api/v1/categorias/5' + JSON_H + " -d '{\"nombre\":\"Limpieza\",\"descripcion\":\"x\"}'", codigo: 409, capas: A409,
+        cuerpo: error('37.729754', 409, 'Conflict', "Ya existe una categoría con el nombre 'Limpieza'", '/api/v1/categorias/5'),
+        leccion: 'Renombrar a un nombre que ya usa otra categoría (la 3) sí es conflicto.' },
+      catPut99: { cmd: C + ' -X PUT ' + BASE + '/api/v1/categorias/99' + JSON_H + " -d '{\"nombre\":\"Snacks\"}'", codigo: 404, capas: A404,
+        cuerpo: error('37.740658', 404, 'Not Found', 'Categoría no encontrada: 99', '/api/v1/categorias/99'),
+        leccion: 'En actualizar, primero se busca la categoría (404) y después se revisa el nombre (409).' },
+      prodListar: { cmd: C + ' ' + BASE + '/api/v1/productos', codigo: 200, capas: FELIZ, cuerpo: PRODUCTOS,
+        sql: 'select p1_0.id, p1_0.id_categoria, c1_0.id, c1_0.descripcion, c1_0.nombre,\n       p1_0.nombre, p1_0.precio, p1_0.stock\nfrom productos p1_0\njoin categorias c1_0 on c1_0.id=p1_0.id_categoria\norder by p1_0.id',
+        sqlTitulo: '1 SELECT con @EntityGraph',
+        leccion: 'Cada producto trae su categoría anidada como CategoriaResumen {id, nombre}. Un solo SELECT con JOIN; sin @EntityGraph habrían sido 4.' },
+      prodFiltro1: { cmd: C + " '" + BASE + "/api/v1/productos?categoriaId=1'", codigo: 200, capas: FELIZ,
+        cuerpo: '[{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120,"categoria":{"id":1,"nombre":"Bebidas"}},\n {"id":2,"nombre":"Gaseosa 1.5 L","precio":6.9,"stock":60,"categoria":{"id":1,"nombre":"Bebidas"}},\n {"id":6,"nombre":"Jugo de naranja 1 L","precio":5.4,"stock":45,"categoria":{"id":1,"nombre":"Bebidas"}}]',
+        sql: 'select c1_0.id, c1_0.descripcion, c1_0.nombre from categorias c1_0 where c1_0.id=?\nselect p1_0.id, p1_0.id_categoria, c1_0.id, c1_0.descripcion, c1_0.nombre,\n       p1_0.nombre, p1_0.precio, p1_0.stock\nfrom productos p1_0 join categorias c1_0 on c1_0.id=p1_0.id_categoria\nwhere p1_0.id_categoria=? order by p1_0.id',
+        sqlTitulo: '2 SELECT: validar la categoría + findByCategoriaId con @EntityGraph',
+        leccion: 'findByCategoriaId es un método derivado: Spring Data navega categoria.id y genera el WHERE. El primer SELECT existe para poder responder 404 si la categoría no existe.' },
+      prodFiltro4: { cmd: C + " '" + BASE + "/api/v1/productos?categoriaId=4'", codigo: 200, capas: FELIZ, cuerpo: '[]',
+        leccion: 'Lácteos existe pero no tiene productos: lista vacía y 200. Compáralo con ?categoriaId=99.' },
+      prodFiltro99: { cmd: C + " '" + BASE + "/api/v1/productos?categoriaId=99'", codigo: 404, capas: A404,
+        cuerpo: error('37.813699', 404, 'Not Found', 'Categoría no encontrada: 99', '/api/v1/productos'),
+        leccion: '"Vacío" no es lo mismo que "no existe". Devolver [] aquí engañaría a un cliente que escribió mal el id.' },
+      sub2: { cmd: C + ' ' + BASE + '/api/v1/categorias/2/productos', codigo: 200, capas: FELIZ,
+        cuerpo: '[{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}},\n {"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},\n {"id":7,"nombre":"Azúcar rubia 1 kg","precio":4.2,"stock":80,"categoria":{"id":2,"nombre":"Abarrotes"}}]',
+        leccion: 'Subrecurso: la misma consulta, expresada como "los productos de la categoría 2". CategoriaController reutiliza productoService.listarPorCategoria(id).' },
+      sub99: { cmd: C + ' ' + BASE + '/api/v1/categorias/99/productos', codigo: 404, capas: A404,
+        cuerpo: error('37.853281', 404, 'Not Found', 'Categoría no encontrada: 99', '/api/v1/categorias/99/productos'),
+        leccion: 'Mismo servicio, mismo 404. Solo cambia el path del error.' },
+      prodCrear: { cmd: C + ' -X POST ' + BASE + '/api/v1/productos' + JSON_H + " \\\n  -d '{\"nombre\":\"Yogurt fresa 1 L\",\"precio\":7.20,\"stock\":30,\"categoriaId\":4}'", codigo: 201, capas: FELIZ,
+        cuerpo: '{"id":9,"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30,"categoria":{"id":4,"nombre":"Lácteos"}}',
+        log: 'INFO  p.e.u.s.c.p.s.ProductoServiceImpl - Producto creado id=9 nombre=Yogurt fresa 1 L categoriaId=4',
+        leccion: 'Entra un id (categoriaId: 4) y sale un objeto (categoria: {id, nombre}). El servicio busca la categoría y la asigna con setCategoria antes del save.' },
+      prodCrear99: { cmd: C + ' -X POST ' + BASE + '/api/v1/productos' + JSON_H + " \\\n  -d '{\"nombre\":\"Yogurt fresa 1 L\",\"precio\":7.20,\"stock\":30,\"categoriaId\":99}'", codigo: 404, capas: A404,
+        cuerpo: error('37.897881', 404, 'Not Found', 'Categoría no encontrada: 99', '/api/v1/productos'),
+        leccion: 'El JSON es válido, pero la categoría no existe: lo descubre el servicio, no Bean Validation. Nunca confíes en que un id enviado por el cliente existe.' },
+      prodSinCat: { cmd: C + ' -X POST ' + BASE + '/api/v1/productos' + JSON_H + " \\\n  -d '{\"nombre\":\"Yogurt fresa 1 L\",\"precio\":7.20,\"stock\":30}'", codigo: 400, capas: A400,
+        cuerpo: '{' + ts('37.907724') + ',"status":400,"error":"Bad Request","message":"Error de validación en los datos enviados","path":"/api/v1/productos",\n "errores":{"categoriaId":"La categoría es obligatoria"}}',
+        leccion: 'Falta categoriaId: @NotNull corta antes del servicio. Si falta → 400; si viene pero no existe → 404.' },
+      prodPut1: { cmd: C + ' -X PUT ' + BASE + '/api/v1/productos/9' + JSON_H + " \\\n  -d '{\"nombre\":\"Yogurt fresa 1 L\",\"precio\":6.90,\"stock\":28,\"categoriaId\":1}'", codigo: 200, capas: FELIZ,
+        cuerpo: '{"id":9,"nombre":"Yogurt fresa 1 L","precio":6.90,"stock":28,"categoria":{"id":1,"nombre":"Bebidas"}}',
+        leccion: 'Mover un producto de categoría es solo cambiar categoriaId. El mapper ignora categoria en actualizar(@MappingTarget) y el servicio asigna la nueva.' },
+      prodPut99: { cmd: C + ' -X PUT ' + BASE + '/api/v1/productos/9' + JSON_H + " \\\n  -d '{\"nombre\":\"Yogurt fresa 1 L\",\"precio\":6.90,\"stock\":28,\"categoriaId\":99}'", codigo: 404, capas: A404,
+        cuerpo: error('37.942675', 404, 'Not Found', 'Categoría no encontrada: 99', '/api/v1/productos/9'),
+        leccion: 'El producto 9 existe; la que no existe es la categoría. El mensaje dice cuál de las dos falló. (En la captura real, después de este 404 el Yogurt se devolvió a Lácteos con otro PUT.)' },
+      catDel1: { cmd: C + ' -X DELETE ' + BASE + '/api/v1/categorias/1', codigo: 409, capas: A409,
+        cuerpo: error('37.995161', 409, 'Conflict', "No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)", '/api/v1/categorias/1'),
+        sql: 'select c1_0.id, c1_0.descripcion, c1_0.nombre from categorias c1_0 where c1_0.id=?\nselect count(p1_0.id) from productos p1_0 where p1_0.id_categoria=?',
+        sqlTitulo: 'findById + countByCategoriaId (no hay DELETE)',
+        log: "WARN  o.s.w.s.m.m.a.ExceptionHandlerExceptionResolver - Resolved [pe.edu.upeu.sales.exception.ConflictException: No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)]",
+        leccion: 'La regla de negocio se ve en el código y el mensaje le sirve al usuario. La FK nunca llega a dispararse.' },
+      catDel4: { cmd: C + ' -X DELETE ' + BASE + '/api/v1/categorias/4', codigo: 409, capas: A409,
+        cuerpo: error('38.011254', 409, 'Conflict', "No se puede eliminar la categoría 'Lácteos' porque tiene 1 producto(s) asociado(s)", '/api/v1/categorias/4'),
+        leccion: 'Lácteos ya no está vacía: tiene el Yogurt (id 9). Para eliminarla, primero hay que eliminar o mover ese producto.' },
+      prodDel9: { cmd: C + ' -X DELETE ' + BASE + '/api/v1/productos/9', codigo: 204, capas: ['Cliente', 'Controller', 'Service', 'Repository', 'Oracle'], cuerpo: '(sin cuerpo)',
+        leccion: 'Se elimina el único producto de Lácteos.' },
+      catDel4b: { cmd: C + ' -X DELETE ' + BASE + '/api/v1/categorias/4', codigo: 204, capas: ['Cliente', 'Controller', 'Service', 'Repository', 'Oracle'], cuerpo: '(sin cuerpo)',
+        log: 'INFO  p.e.u.s.c.c.s.CategoriaServiceImpl - Categoría eliminada id=4',
+        leccion: 'countByCategoriaId devolvió 0, así que ahora sí se envía el DELETE: 204 No Content.' },
+      catDel5b: { cmd: C + ' -X DELETE ' + BASE + '/api/v1/categorias/5', codigo: 404, capas: A404,
+        cuerpo: error('38.100824', 404, 'Not Found', 'Categoría no encontrada: 5', '/api/v1/categorias/5'),
+        leccion: 'El primer DELETE de Panadería (5) respondió 204; el segundo ya no la encuentra: 404.' },
+      oraFk: { titulo: 'sqlplus como SALES_APP', cmd: 'SQL> DELETE FROM CATEGORIAS WHERE ID = 1;', codigo: null, capas: ['Oracle'],
+        cuerpo: 'ORA-02292: integrity constraint (SALES_APP.FK_PRODUCTOS_CATEGORIA) violated - child record found',
+        leccion: 'Esto es lo que evita preguntar antes. Si llegara a la API, Spring lo traduce a DataIntegrityViolationException y el handler de red de seguridad responde 409 "La operación entra en conflicto con los datos existentes", con el ORA solo en el log.' },
+      oraUk: { titulo: 'sqlplus como SALES_APP', cmd: "SQL> INSERT INTO CATEGORIAS (NOMBRE) VALUES ('Bebidas');", codigo: null, capas: ['Oracle'],
+        cuerpo: "ORA-00001: unique constraint (SALES_APP.UK_CATEGORIAS_NOMBRE) violated on table SALES_APP.CATEGORIAS columns (NOMBRE)\nORA-03301: (ORA-00001 details) row with column values (NOMBRE:'Bebidas') already exists",
+        leccion: 'La verificación existsByNombreIgnoreCase evita este error y además atrapa "bebidas" en minúsculas, que Oracle sí habría aceptado.' }
+    };
+    var TEXTO_ESTADO = { 200: 'OK', 201: 'Created', 204: 'No Content', 400: 'Bad Request', 404: 'Not Found', 409: 'Conflict' };
+
+    var formCasos = document.querySelector('[data-casos]');
+    var sal = {
+      titulo: document.querySelector('[data-caso-titulo-cmd]'),
+      curl: document.querySelector('[data-caso-curl]'),
+      capas: document.querySelector('[data-caso-capas]'),
+      estado: document.querySelector('[data-caso-estado]'),
+      cuerpo: document.querySelector('[data-caso-cuerpo]'),
+      sql: document.querySelector('[data-caso-sql]'),
+      leccion: document.querySelector('[data-caso-leccion]')
+    };
+
+    function mostrarCaso() {
+      var c = CASOS[formCasos.caso.value];
+      sal.titulo.textContent = c.titulo || 'terminal';
+      sal.curl.textContent = c.cmd;
+      sal.capas.innerHTML = '';
+      CAPAS.forEach(function (nombre) {
+        var li = document.createElement('li');
+        li.textContent = nombre;
+        if (c.capas.indexOf(nombre) >= 0) li.className = (nombre === 'Handler global' && c.codigo >= 400) || (c.codigo === null) ? 'falla' : 'usada';
+        sal.capas.appendChild(li);
+      });
+      sal.estado.innerHTML = c.codigo
+        ? '<span class="c' + String(c.codigo)[0] + '">HTTP/1.1 ' + c.codigo + ' ' + TEXTO_ESTADO[c.codigo] + '</span>' + (c.codigo === 204 ? '' : ' · <span>application/json</span>')
+        : '<span class="c5">Error de Oracle (sin pasar por la API)</span>';
+      sal.cuerpo.textContent = c.cuerpo;
+      var extra = '';
+      if (c.sql) extra += codigo('SQL · ' + c.sqlTitulo, c.sql);
+      if (c.log) extra += codigo('logs/sales.log', c.log);
+      sal.sql.innerHTML = extra;
+      sal.leccion.textContent = '💡 ' + c.leccion;
+    }
+    formCasos.addEventListener('change', mostrarCaso);
+    mostrarCaso();
+
+    // ---------- Laboratorio 2b: calculadora N+1 ----------
+    var formN1 = document.querySelector('[data-n1]');
+    var n1 = {
+      vp: document.getElementById('n1-productos-valor'),
+      vc: document.getElementById('n1-categorias-valor'),
+      resumen: document.querySelector('[data-n1-resumen]'),
+      barras: document.querySelector('[data-n1-barras]'),
+      sql: document.querySelector('[data-n1-sql]'),
+      leccion: document.querySelector('[data-n1-leccion]')
+    };
+    var SQL_CAT = 'Hibernate:\n    select c1_0.id, c1_0.descripcion, c1_0.nombre from categorias c1_0 where c1_0.id=?';
+    var SQL_PROD = 'Hibernate:\n    select p1_0.id, p1_0.id_categoria, p1_0.nombre, p1_0.precio, p1_0.stock from productos p1_0';
+
+    function estado(clase, icono, titulo, detalle) {
+      return '<div class="estado ' + clase + '"><span class="icono" aria-hidden="true">' + icono + '</span><div><strong>' + titulo + '</strong>' + detalle + '</div></div>';
+    }
+    function barra(nombre, valor, max, tono) {
+      var ancho = Math.max(2, Math.round(valor / max * 100));
+      return '<div class="barra-fila"><span>' + nombre + '</span><span class="pista"><span class="relleno ' + tono + '" style="width:' + ancho + '%"></span></span><span class="valor">' + valor + '</span></div>';
+    }
+
+    function calcular() {
+      var p = Number(formN1.productos.value);
+      var entradaCat = formN1.categorias;
+      entradaCat.max = String(Math.min(200, p));
+      var k = Math.min(Number(entradaCat.value), p);
+      entradaCat.value = String(k);
+      n1.vp.textContent = p;
+      n1.vc.textContent = k;
+      var e = formN1.estrategia.value;
+      var sin = 1 + k, con = 1;
+
+      n1.barras.innerHTML = barra('Sin @EntityGraph', sin, sin, 'malo') + barra('Con @EntityGraph', con, sin, 'bueno');
+
+      if (e === 'lazy') {
+        n1.resumen.innerHTML = '<p class="cifra">' + sin + ' <small>SELECT por cada GET /api/v1/productos</small></p>' +
+          estado('error', '🐢', 'Problema N+1', '1 consulta de productos + ' + k + ' de categorías (una por cada categoría distinta). Funciona, pero se vuelve más lento con cada categoría nueva.');
+        var lineas = [SQL_PROD];
+        var mostrar = Math.min(k, 3);
+        for (var i = 0; i < mostrar; i++) lineas.push(SQL_CAT + (i === 0 ? '' : '     -- (idéntico, ' + (i + 1) + '.ª categoría)'));
+        if (k > mostrar) lineas.push('... y ' + (k - mostrar) + ' SELECT idénticos más a categorias');
+        n1.sql.textContent = lineas.join('\n');
+        n1.leccion.textContent = '💡 Las consultas de categorías las dispara ProductoMapperImpl al llamar categoriaMapper.toResumen(producto.getCategoria()) sobre el proxy LAZY. Con la base real (8 productos, 3 categorías) fueron exactamente 4.';
+      } else if (e === 'grafo') {
+        n1.resumen.innerHTML = '<p class="cifra">1 <small>SELECT por cada GET /api/v1/productos</small></p>' +
+          estado('ok', '⚡', 'Un solo SELECT con JOIN', 'Da igual cuántos productos o categorías haya: @EntityGraph(attributePaths = "categoria") trae todo junto. Ahorras ' + (sin - con) + ' consulta(s).');
+        n1.sql.textContent = 'Hibernate:\n    select p1_0.id, p1_0.id_categoria, c1_0.id, c1_0.descripcion, c1_0.nombre,\n           p1_0.nombre, p1_0.precio, p1_0.stock\n    from productos p1_0\n    join categorias c1_0 on c1_0.id=p1_0.id_categoria\n    order by p1_0.id';
+        n1.leccion.textContent = '💡 Es join (inner) porque la relación es optional = false. Con ' + p + ' productos la consulta devuelve ' + p + ' filas, pero sigue siendo una sola ida a Oracle.';
+      } else {
+        n1.resumen.innerHTML = '<p class="cifra">💥 <small>la petición falla</small></p>' +
+          estado('error', '⛔', 'LazyInitializationException', '<code>could not initialize proxy [Categoria#1] - no Session</code>. Con <code>open-in-view: false</code>, la sesión de Hibernate se cerró al salir del servicio; el controller toca un proxy que ya no puede cargarse.');
+        n1.sql.textContent = SQL_PROD + '\n(el SELECT a categorias nunca llega a ejecutarse: no hay sesión)';
+        n1.leccion.textContent = '💡 Error previsto en el diseño de la rama (no se dejó ocurrir): por eso el mapeo a ProductoResponse se hace dentro del método @Transactional del servicio. GlobalExceptionHandler no tiene un handler para esta excepción, así que el cliente recibiría el 500 por defecto de Spring.';
+      }
+    }
+    formN1.addEventListener('input', calcular);
+    formN1.addEventListener('change', calcular);
+    calcular();
+
+    // ---------- Quiz ----------
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'Sin <code>@EntityGraph</code>, <code>GET /api/v1/productos</code> con 8 productos repartidos en 3 categorías hizo… ¿cuántos <code>SELECT</code>?',
+          opciones: ['1', '4', '8', '9'], correcta: 1,
+          explicacion: '1 de productos + 1 por cada categoría distinta (3). La caché de primer nivel evita repetir las categorías ya cargadas; aun así, crece con cada categoría.' },
+        { texto: '<code>DELETE /api/v1/categorias/1</code> cuando Bebidas tiene 3 productos. ¿Qué responde la rama <code>semana-03</code>?',
+          opciones: ['<code>400 Bad Request</code>', '<code>404 Not Found</code>', '<code>409 Conflict</code> con el número de productos en el mensaje', '<code>500</code> con <code>ORA-02292</code>'], correcta: 2,
+          explicacion: 'La petición es válida y la categoría existe, pero choca con el estado de los datos. <code>countByCategoriaId</code> detecta los 3 productos y <code>ConflictException</code> se convierte en 409.' },
+        { texto: 'Un <code>POST /api/v1/productos</code> <strong>sin</strong> <code>categoriaId</code> y otro con <code>"categoriaId":99</code>. ¿Qué responden?',
+          opciones: ['Ambos 404', 'Ambos 400', '400 el primero (Bean Validation) y 404 el segundo (servicio)', '201 los dos, con categoría nula'], correcta: 2,
+          explicacion: '<code>@NotNull</code> corta antes del servicio si falta el dato. Si viene pero no existe, lo descubre <code>buscarCategoriaOFallar</code> y lanza <code>ResourceNotFoundException</code>.' },
+        { texto: '¿Por qué <code>ProductoResponse</code> lleva un <code>CategoriaResumen</code> y no la entidad <code>Categoria</code>?',
+          opciones: ['Porque MapStruct no sabe copiar entidades', 'Porque la entidad es un proxy LAZY de Hibernate que no debe salir por la API, y el cliente solo necesita id y nombre', 'Porque Oracle no permite leer la descripción', 'Para que el JSON pese más'], correcta: 1,
+          explicacion: 'Jackson no sabe serializar el proxy (<code>hibernateLazyInitializer</code>) y la entidad expone la tabla. El resumen es el contrato mínimo para pintar el producto.' },
+        { texto: '<code>PUT /api/v1/categorias/5</code> con su <strong>mismo</strong> nombre "Panadería" responde 200, pero con "Limpieza" responde 409. ¿Qué lo hace posible?',
+          opciones: ['La UNIQUE de Oracle', '<code>existsByNombreIgnoreCaseAndIdNot(nombre, id)</code>, que excluye a la propia categoría', 'El <code>@EntityGraph</code>', 'Que <code>@Valid</code> compara con la base'], correcta: 1,
+          explicacion: 'El método derivado genera <code>where upper(c1_0.nombre)=upper(?) and c1_0.id&lt;&gt;?</code>: busca el nombre en <em>otras</em> categorías.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>
