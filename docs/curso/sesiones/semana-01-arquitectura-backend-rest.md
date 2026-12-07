@@ -89,6 +89,98 @@ flowchart LR
     CT -.->|"200 OK + JSON"| C
 ```
 
+**Las clases de hoy.** Cada recurso (`categoria`, `producto`) repite la misma forma: controlador → servicio (interfaz +
+implementación) → repositorio → entidad, y hacia afuera solo sale el DTO (`record`).
+
+```mermaid
+classDiagram
+  direction LR
+  class CategoriaController {
+    +listar() ResponseEntity~List~CategoriaResponse~~
+  }
+  class CategoriaService {
+    <<interface>>
+    +listar() List~CategoriaResponse~
+  }
+  class CategoriaServiceImpl {
+    -CategoriaRepository categoriaRepository
+    +listar() List~CategoriaResponse~
+    -toResponse(Categoria c) CategoriaResponse
+  }
+  class CategoriaRepository {
+    <<interface>>
+    JpaRepository~Categoria, Long~
+  }
+  class Categoria {
+    <<Entity>>
+    -Long id
+    -String nombre
+    -String descripcion
+  }
+  class CategoriaResponse {
+    <<record>>
+    Long id
+    String nombre
+    String descripcion
+  }
+  class Producto {
+    <<Entity>>
+    -Long id
+    -String nombre
+    -BigDecimal precio
+    -Integer stock
+  }
+  class ProductoResponse {
+    <<record>>
+    Long id
+    String nombre
+    BigDecimal precio
+    Integer stock
+  }
+  class ProductoController
+  class ProductoService {
+    <<interface>>
+  }
+  class HelloController {
+    +holaMundo() String
+  }
+  CategoriaController --> CategoriaService
+  CategoriaServiceImpl ..|> CategoriaService
+  CategoriaServiceImpl --> CategoriaRepository
+  CategoriaRepository ..> Categoria : administra
+  CategoriaServiceImpl ..> CategoriaResponse : crea
+  ProductoController --> ProductoService
+  ProductoService ..> ProductoResponse
+  ProductoService ..> Producto
+```
+
+**La secuencia de una petición**, incluido lo que pasa si Oracle no está disponible:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor C as Cliente (curl / Swagger)
+  participant CT as CategoriaController
+  participant SV as CategoriaServiceImpl
+  participant RP as CategoriaRepository
+  participant DB as Oracle (SALES_APP)
+  C->>CT: GET /api/v1/categorias
+  CT->>SV: listar()
+  Note over SV: @Transactional(readOnly = true)
+  SV->>RP: findAll()
+  alt Oracle disponible
+    RP->>DB: select c1_0.id, c1_0.descripcion, c1_0.nombre from categorias c1_0
+    DB-->>RP: 3 filas
+    RP-->>SV: List~Categoria~
+    SV->>SV: toResponse() por cada entidad
+    SV-->>CT: List~CategoriaResponse~
+    CT-->>C: 200 OK + JSON
+  else Oracle caído
+    RP--xSV: CannotCreateTransactionException
+    CT-->>C: 500 (tras ~30 s de espera del pool Hikari)
+  end
+```
+
 <!-- gen:enlaces -->
 > [!TIP]
 > **Explicación interactiva de la semana 1:** [ábrela en GitHub Pages](https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-01/)
