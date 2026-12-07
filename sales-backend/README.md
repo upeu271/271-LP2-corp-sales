@@ -208,6 +208,23 @@ curl -i -X OPTIONS http://localhost:8080/api/v1/productos \
   -H 'Origin: http://sitio-malicioso.com' -H 'Access-Control-Request-Method: POST'
 ```
 
+## Ajustes descubiertos desde el frontend (semana 8)
+
+Al construir el CRUD de productos en `sales-frontend` aparecieron dos detalles del backend:
+
+- **Eliminar un producto con ventas** devolvía un 409 genérico ("La operación entra en conflicto con los
+  datos existentes") y además el log decía `Producto eliminado id=1` aunque el `DELETE` fallaba al hacer
+  commit. Ahora `ProductoServiceImpl.eliminar` hace `flush()` dentro del método y traduce la FK de
+  `DETALLE_VENTAS` a un `ConflictException` con un mensaje claro:
+
+  ```bash
+  curl -i -X DELETE http://localhost:8080/api/v1/productos/1
+  # 409 {"message":"No se puede eliminar el producto 'Agua mineral 625 ml' porque tiene ventas registradas", ...}
+  ```
+
+- **`{"stock": 2.5}` se guardaba como 2**: Jackson truncaba el decimal en un `Integer`. Con
+  `spring.jackson.deserialization.accept-float-as-int: false` ahora responde 400.
+
 ## Pruebas
 
 
@@ -217,7 +234,8 @@ curl -i -X OPTIONS http://localhost:8080/api/v1/productos \
 
 `ModularityTests`, las pruebas `*ControllerTest`, `CorsConfigTest` y `VentaServiceImplTest` no
 necesitan Oracle; `SalesBackendApplicationTests`, `VentaRollbackTest` (rollback real de una venta sin
-stock) y `VentaRepositoryReporteTest` (`@DataJpaTest` de las consultas de reporte) sí lo necesitan.
+stock), `VentaRepositoryReporteTest` (`@DataJpaTest` de las consultas de reporte) y
+`ProductoEliminarTest` (409 al eliminar un producto con ventas) sí lo necesitan.
 
 ## Reiniciar la base de datos
 

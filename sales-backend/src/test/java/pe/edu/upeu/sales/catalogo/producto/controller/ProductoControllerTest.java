@@ -267,6 +267,18 @@ class ProductoControllerTest {
                 .andExpect(jsonPath("$.trace").doesNotExist());
     }
 
+    /** spring.jackson.deserialization.accept-float-as-int=false: 2.5 no se trunca a 2. */
+    @Test
+    void crear_conStockDecimal_devuelve400SinTruncar() throws Exception {
+        mockMvc.perform(post("/api/v1/productos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Yogurt\",\"precio\":7.5,\"stock\":2.5,\"categoriaId\":4}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("El cuerpo de la petición no es un JSON válido"));
+
+        verifyNoInteractions(productoService);
+    }
+
     @Test
     void actualizar_conDatosValidos_devuelve200() throws Exception {
         ProductoRequest request = new ProductoRequest("Agua mineral 625 ml", new BigDecimal("1.80"), 100, 1L);

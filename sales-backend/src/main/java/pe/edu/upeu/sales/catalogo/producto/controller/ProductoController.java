@@ -100,6 +100,7 @@ public class ProductoController {
     @Operation(summary = "Elimina un producto")
     @ApiResponse(responseCode = "204", description = "Producto eliminado")
     @ApiResponse(responseCode = "404", description = "No existe un producto con ese id")
+    @ApiResponse(responseCode = "409", description = "El producto tiene ventas registradas")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void eliminar(@PathVariable Long id) {

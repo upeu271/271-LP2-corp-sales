@@ -8,6 +8,11 @@ spring:
       pageable:
         # Nadie puede pedir ?size=100000: el tamaño de página se recorta a 50 (semana 5).
         max-page-size: 50
+  jackson:
+    deserialization:
+      # Sin esto Jackson TRUNCA {"stock": 2.5} a 2 en un Integer y guarda un valor que nadie envió
+      # (semana 8, lo descubrió el formulario de productos). Ahora responde 400.
+      accept-float-as-int: false
 
 # Propiedades propias del sistema de ventas (semana 5)
 sales:

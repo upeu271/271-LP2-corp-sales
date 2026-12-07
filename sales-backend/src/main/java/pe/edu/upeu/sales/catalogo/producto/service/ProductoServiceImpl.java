@@ -2,6 +2,7 @@ package pe.edu.upeu.sales.catalogo.producto.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -16,6 +17,7 @@ import pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse;
 import pe.edu.upeu.sales.catalogo.producto.entity.Producto;
 import pe.edu.upeu.sales.catalogo.producto.mapper.ProductoMapper;
 import pe.edu.upeu.sales.catalogo.producto.repository.ProductoRepository;
+import pe.edu.upeu.sales.exception.ConflictException;
 import pe.edu.upeu.sales.exception.ResourceNotFoundException;
 import pe.edu.upeu.sales.exception.StockInsuficienteException;
 import java.util.List;
@@ -98,7 +100,17 @@ public class ProductoServiceImpl implements ProductoService {
     @Override
     @Transactional
     public void eliminar(Long id) {
-        productoRepository.delete(buscarOFallar(id));
+        Producto producto = buscarOFallar(id);
+        try {
+            productoRepository.delete(producto);
+            // flush() envía el DELETE ahora y no al hacer commit: si la FK de DETALLE_VENTAS lo impide,
+            // el error ocurre aquí dentro (y el log de abajo no miente diciendo "eliminado").
+            productoRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            // Catálogo no consulta el módulo ventas (dependería de él): la FK de Oracle es quien avisa.
+            throw new ConflictException("No se puede eliminar el producto '" + producto.getNombre()
+                    + "' porque tiene ventas registradas");
+        }
         log.info("Producto eliminado id={}", id);
     }
 
