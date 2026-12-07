@@ -1,0 +1,15 @@
+# Lo que NO se envía a "docker build" (contexto más chico y sin secretos ni basura).
+target/
+logs/
+db/
+.idea/
+.vscode/
+*.iml
+.git
+.gitignore
+.gitattributes
+compose-dev.yml
+Dockerfile
+README.md
+HELP.md
+.mvn/wrapper/maven-wrapper.jar

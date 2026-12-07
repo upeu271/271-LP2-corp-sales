@@ -1,0 +1,107 @@
+# Perfil PRODUCCIÓN (semana 13). Se activa con SPRING_PROFILES_ACTIVE=prod (ver deploy/compose.yml).
+# Regla: aquí NO hay contraseñas ni hosts reales; todo llega por variables de entorno. Si falta una
+# obligatoria (DB_USERNAME, DB_PASSWORD) la aplicación NO arranca: mejor fallar al inicio que a medias.
+spring:
+  datasource:
+    url: jdbc:oracle:thin:@${DB_HOST:oracle}:${DB_PORT:1521}/${DB_NAME:FREEPDB1}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: oracle.jdbc.OracleDriver
+    hikari:
+      pool-name: sales-pool
+      # Conexiones = hilos que pueden consultar Oracle a la vez. Más no es mejor: Oracle Free admite
+      # pocas sesiones y cada conexión ocupa memoria en ambos lados. 10 basta para un minimarket.
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 5s     # si no hay conexión libre en 5 s, error (no colgar la petición)
+      idle-timeout: 5m
+      max-lifetime: 25m          # menor que cualquier corte de conexiones inactivas de la red/BD
+  jpa:
+    open-in-view: false
+    show-sql: false
+    hibernate:
+      ddl-auto: validate         # nunca create/update en producción: el esquema lo cambian los scripts de db/
+    properties:
+      hibernate:
+        format_sql: false
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 1s
+      timeout: 500ms
+  cache:
+    type: redis
+  lifecycle:
+    timeout-per-shutdown-phase: 20s   # con server.shutdown=graceful
+
+server:
+  port: 8080
+  # Respuestas JSON grandes (listas, reporte) viajan comprimidas si el cliente envía Accept-Encoding: gzip.
+  compression:
+    enabled: true
+    mime-types: application/json,application/problem+json,text/plain
+    min-response-size: 1KB
+  # Detrás de nginx: respeta X-Forwarded-Proto/Host/For (URLs y IP del cliente correctas).
+  forward-headers-strategy: framework
+  # Al detener el contenedor, termina las peticiones en curso antes de cerrar (máx. 20 s, ver arriba).
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: always
+
+# Swagger y el contrato OpenAPI no se publican en producción (revelan toda la API).
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never        # al público solo {"status":"UP"}; el detalle revela hosts y versiones
+      probes:
+        enabled: true            # /actuator/health/liveness y /readiness (para healthchecks/orquestadores)
+    health:
+      group:
+        readiness:
+          # "Listo para recibir tráfico" = la app arrancó y Oracle responde. Redis NO está: si cae, la API
+          # sigue respondiendo desde la base (CacheConfig.errorHandler), solo más lenta.
+          include: readinessState,db
+  info:
+    env:
+      enabled: true
+    build:
+      enabled: true
+
+info:
+  app:
+    nombre: Sistema de Ventas
+    ambiente: produccion
+
+logging:
+  # Una línea JSON por evento (formato ECS): sin colores ni saltos, fácil de filtrar con jq o de enviar a
+  # un recolector de logs. En desarrollo seguimos con el formato legible.
+  structured:
+    format:
+      console: ecs
+  level:
+    root: INFO
+    pe.edu.upeu.sales: INFO
+    org.hibernate.SQL: WARN
+
+sales:
+  cors:
+    # Con nginx delante, el navegador ve frontend y API en el MISMO origen y CORS no interviene.
+    # Si se publica la API en otro dominio, se agrega aquí (SALES_CORS_ALLOWED_ORIGINS).
+    allowed-origins: ${SALES_CORS_ALLOWED_ORIGINS:http://localhost:8088}
+  # sales.jwt.clave-privada / clave-publica: por variables de entorno
+  #   SALES_JWT_CLAVEPRIVADA=file:/run/secrets/jwt-private.pem
+  #   SALES_JWT_CLAVEPUBLICA=file:/run/secrets/jwt-public.pem
+  # (si faltan se genera un par en memoria y las sesiones se pierden al reiniciar).
