@@ -13,7 +13,7 @@ Spring Modulith. Es un único proyecto Maven organizado por paquetes de módulo
 ## Levantar el ambiente DEV
 
 1. Base de datos (la primera vez descarga la imagen y ejecuta los scripts de `db/` en orden:
-   `01_catalogo.sql`, `02_producto_categoria.sql`):
+   `01_catalogo.sql`, `02_producto_categoria.sql`, `03_ventas.sql`, `04_ventas_ejemplo.sql`):
 
    ```bash
    docker compose -f compose-dev.yml up -d
@@ -34,7 +34,8 @@ Spring Modulith. Es un único proyecto Maven organizado por paquetes de módulo
 | Salud (incluye la conexión a Oracle) | <http://localhost:8080/actuator/health> |
 | Endpoint de verificación | <http://localhost:8080/api/v1/hello> |
 | Categorías (CRUD) | <http://localhost:8080/api/v1/categorias> |
-| Productos (CRUD) | <http://localhost:8080/api/v1/productos> |
+| Productos (CRUD, paginado) | <http://localhost:8080/api/v1/productos?page=0&size=5&sort=precio,desc> |
+| Reporte de ventas | <http://localhost:8080/api/v1/ventas/reporte?desde=2026-11-01&hasta=2026-11-30> |
 | Contrato OpenAPI | <http://localhost:8080/v3/api-docs> |
 | Swagger UI | <http://localhost:8080/swagger-ui.html> |
 
@@ -141,6 +142,72 @@ Si ya tenías el volumen de Oracle creado, aplica el script nuevo reiniciando la
 docker exec -i sales-oracle sqlplus -s / as sysdba < db/03_ventas.sql
 ```
 
+## Consultas, reportes y CORS (semana 5)
+
+`db/04_ventas_ejemplo.sql` carga 6 ventas de noviembre y diciembre de 2026 (una `ANULADA`)
+para practicar los reportes. Si ya tenías el volumen, aplícalo a mano:
+
+```bash
+docker exec -i sales-oracle sqlplus -s / as sysdba < db/04_ventas_ejemplo.sql
+```
+
+### Productos: paginación, orden y búsqueda
+
+`GET /api/v1/productos` ahora devuelve **una página** (antes, una lista):
+
+| Parámetro | Ejemplo | Por defecto |
+|---|---|---|
+| `page` | `page=1` (empieza en 0) | `0` |
+| `size` | `size=5` (máximo 50) | `10` |
+| `sort` | `sort=precio,desc` (se puede repetir: `&sort=nombre`) | `id` |
+| `q` | `q=agua` (contiene, sin distinguir mayúsculas) | sin filtro |
+| `categoriaId` | `categoriaId=2` | sin filtro |
+
+```json
+{"content":[{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}}],
+ "page":0,"size":5,"totalElements":8,"totalPages":2,"first":true,"last":false}
+```
+
+La respuesta es el record propio `PaginaResponse<T>` y no `Page<T>`: Spring Data no garantiza un
+JSON estable para `PageImpl` (lo avisa con un WARN en el log). Un `sort` por un campo que no
+existe responde 400 (`"No se puede ordenar ni filtrar por 'precioo'"`).
+
+| Método | Ruta | Respuesta |
+|---|---|---|
+| GET | `/api/v1/productos/stock-bajo?umbral=40` | 200: productos con `stock <= umbral`, del menor stock al mayor; 400 si el umbral es negativo |
+
+Sin `umbral` se usa `sales.inventario.umbral-stock-bajo` de `application.yml` (10).
+
+### Ventas: filtros y reportes
+
+| Método | Ruta | Respuesta |
+|---|---|---|
+| GET | `/api/v1/ventas?desde=2026-11-01&hasta=2026-11-30&estado=REGISTRADA` | 200 (los tres filtros son opcionales; más recientes primero) |
+| GET | `/api/v1/ventas/reporte?desde=2026-11-01&hasta=2026-11-30` | 200: `agregado` (cantidad, total vendido, ticket promedio) y resumen por venta |
+| GET | `/api/v1/ventas/top-productos?desde=...&hasta=...&limite=5` | 200: productos más vendidos en unidades (`limite` de 1 a 50) |
+
+Las fechas son días completos en formato `yyyy-MM-dd` (`hasta` incluye todo ese día). Los reportes
+solo cuentan ventas `REGISTRADA`. Errores: fecha mal formada, estado desconocido, `desde` posterior a
+`hasta`, falta una fecha obligatoria o `limite` fuera de rango → **400** con un mensaje claro.
+
+Los agregados los calcula Oracle (`COUNT`, `SUM`, `GROUP BY`) y Hibernate arma los DTO directamente
+con *constructor expressions* JPQL: `SELECT new ...VentaAgregado(COUNT(v), COALESCE(SUM(v.total), 0))`.
+
+### CORS
+
+`CorsConfig` permite que el frontend (otro origen) llame a `/api/**` con GET, POST, PUT, PATCH y
+DELETE. Los orígenes salen de `sales.cors.allowed-origins` (por defecto `http://localhost:4200`;
+varios separados por comas; en otro ambiente: variable `SALES_CORS_ALLOWED_ORIGINS`).
+
+```bash
+# preflight permitido: 200 con Access-Control-Allow-Origin
+curl -i -X OPTIONS http://localhost:8080/api/v1/productos \
+  -H 'Origin: http://localhost:4200' -H 'Access-Control-Request-Method: POST'
+# origen no permitido: 403 "Invalid CORS request"
+curl -i -X OPTIONS http://localhost:8080/api/v1/productos \
+  -H 'Origin: http://sitio-malicioso.com' -H 'Access-Control-Request-Method: POST'
+```
+
 ## Pruebas
 
 
@@ -148,9 +215,9 @@ docker exec -i sales-oracle sqlplus -s / as sysdba < db/03_ventas.sql
 ./mvnw clean test
 ```
 
-`ModularityTests`, las pruebas `*ControllerTest` y `VentaServiceImplTest` no necesitan Oracle;
-`SalesBackendApplicationTests` y `VentaRollbackTest` (rollback real de una venta sin stock) levantan
-el contexto completo y sí lo necesitan.
+`ModularityTests`, las pruebas `*ControllerTest`, `CorsConfigTest` y `VentaServiceImplTest` no
+necesitan Oracle; `SalesBackendApplicationTests`, `VentaRollbackTest` (rollback real de una venta sin
+stock) y `VentaRepositoryReporteTest` (`@DataJpaTest` de las consultas de reporte) sí lo necesitan.
 
 ## Reiniciar la base de datos
 
