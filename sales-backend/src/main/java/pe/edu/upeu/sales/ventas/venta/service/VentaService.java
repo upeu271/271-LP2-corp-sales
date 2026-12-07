@@ -20,6 +20,13 @@ public interface VentaService {
 
     VentaResponse crear(VentaRequest request);
 
+    /**
+     * Anula una venta REGISTRADA y repone el stock de cada línea, todo en una transacción (semana 9).
+     * @throws pe.edu.upeu.sales.exception.ResourceNotFoundException si la venta no existe (404)
+     * @throws pe.edu.upeu.sales.exception.VentaYaAnuladaException si ya estaba anulada (409)
+     */
+    VentaResponse anular(Long id);
+
     /** Total vendido, cantidad de ventas y ticket promedio de las ventas REGISTRADAS del rango. */
     VentaReporte reporte(LocalDate desde, LocalDate hasta);
 

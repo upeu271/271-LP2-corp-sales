@@ -225,6 +225,30 @@ Al construir el CRUD de productos en `sales-frontend` aparecieron dos detalles d
 - **`{"stock": 2.5}` se guardaba como 2**: Jackson truncaba el decimal en un `Integer`. Con
   `spring.jackson.deserialization.accept-float-as-int: false` ahora responde 400.
 
+## Anular una venta (semana 9)
+
+Para el formulario de ventas de `sales-frontend` se agregó la operación inversa de registrar:
+
+| Método | Ruta | Respuesta |
+|---|---|---|
+| PATCH | `/api/v1/ventas/{id}/anular` | 200 con la venta en estado `ANULADA`, 404 si no existe o **409 si ya estaba anulada** |
+
+```bash
+curl -i -X PATCH http://localhost:8080/api/v1/ventas/7/anular
+# 200 {"id":7,...,"estado":"ANULADA",...}   y el stock de cada producto vuelve a subir
+curl -i -X PATCH http://localhost:8080/api/v1/ventas/7/anular
+# 409 {"message":"La venta 7 ya está anulada", ...}
+```
+
+- La venta **no se borra**: cambia de estado (queda como historial; el reporte y el ranking solo cuentan
+  las `REGISTRADA`). Por eso es `PATCH` (cambio parcial) y no `DELETE`.
+- `VentaServiceImpl.anular` es `@Transactional`: repone el stock de cada línea con el método nuevo
+  `ProductoService.reponerStock(id, cantidad)` (API pública del catálogo, igual que `descontarStock`)
+  y cambia el estado; si algo falla, se deshace todo.
+- `VentaYaAnuladaException extends ConflictException`: el handler existente ya la responde con 409.
+- Un método equivocado (p. ej. `POST /ventas/7/anular`) ahora responde 405 con el cuerpo de error
+  habitual y la cabecera `Allow: PATCH` (antes, con DevTools, el 405 incluía el stack trace completo).
+
 ## Pruebas
 
 
@@ -235,7 +259,8 @@ Al construir el CRUD de productos en `sales-frontend` aparecieron dos detalles d
 `ModularityTests`, las pruebas `*ControllerTest`, `CorsConfigTest` y `VentaServiceImplTest` no
 necesitan Oracle; `SalesBackendApplicationTests`, `VentaRollbackTest` (rollback real de una venta sin
 stock), `VentaRepositoryReporteTest` (`@DataJpaTest` de las consultas de reporte) y
-`ProductoEliminarTest` (409 al eliminar un producto con ventas) sí lo necesitan.
+`ProductoEliminarTest` (409 al eliminar un producto con ventas) y `VentaAnularTest` (anular repone el
+stock real y no se puede anular dos veces; borra su venta de prueba al terminar) sí lo necesitan.
 
 ## Reiniciar la base de datos
 

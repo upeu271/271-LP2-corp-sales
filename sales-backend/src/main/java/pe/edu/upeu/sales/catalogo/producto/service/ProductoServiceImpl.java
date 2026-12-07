@@ -130,6 +130,19 @@ public class ProductoServiceImpl implements ProductoService {
         log.debug("Stock descontado productoId={} cantidad={} nuevoStock={}", id, cantidad, producto.getStock());
     }
 
+    /**
+     * Igual que descontarStock: sin save(). El producto está "managed" dentro de la transacción y
+     * Hibernate envía el UPDATE al hacer commit (dirty checking). Propagación REQUIRED: si la llama
+     * VentaServiceImpl.anular, se une a su transacción y todo se confirma o se deshace junto.
+     */
+    @Override
+    @Transactional
+    public void reponerStock(Long id, Integer cantidad) {
+        Producto producto = buscarOFallar(id);
+        producto.setStock(producto.getStock() + cantidad);
+        log.debug("Stock repuesto productoId={} cantidad={} nuevoStock={}", id, cantidad, producto.getStock());
+    }
+
     private Producto buscarOFallar(Long id) {
         return productoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado: " + id));

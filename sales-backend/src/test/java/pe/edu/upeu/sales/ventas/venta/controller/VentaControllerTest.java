@@ -8,6 +8,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pe.edu.upeu.sales.exception.ResourceNotFoundException;
 import pe.edu.upeu.sales.exception.StockInsuficienteException;
+import pe.edu.upeu.sales.exception.VentaYaAnuladaException;
 import pe.edu.upeu.sales.ventas.venta.dto.DetalleVentaRequest;
 import pe.edu.upeu.sales.ventas.venta.dto.DetalleVentaResponse;
 import pe.edu.upeu.sales.ventas.venta.dto.VentaRequest;
@@ -24,7 +25,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -139,5 +142,47 @@ class VentaControllerTest {
                 .andExpect(jsonPath("$.error").value("Conflict"))
                 .andExpect(jsonPath("$.message")
                         .value("Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100"));
+    }
+
+    @Test
+    void anular_registrada_devuelve200ConEstadoAnulada() throws Exception {
+        VentaResponse anulada = new VentaResponse(venta.id(), venta.fecha(), EstadoVenta.ANULADA, venta.total(),
+                venta.detalles());
+        when(ventaService.anular(1L)).thenReturn(anulada);
+
+        mockMvc.perform(patch("/api/v1/ventas/1/anular"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.estado").value("ANULADA"));
+    }
+
+    @Test
+    void anular_yaAnulada_devuelve409() throws Exception {
+        when(ventaService.anular(3L)).thenThrow(new VentaYaAnuladaException("La venta 3 ya está anulada"));
+
+        mockMvc.perform(patch("/api/v1/ventas/3/anular"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("La venta 3 ya está anulada"))
+                .andExpect(jsonPath("$.path").value("/api/v1/ventas/3/anular"));
+    }
+
+    @Test
+    void anular_inexistente_devuelve404() throws Exception {
+        when(ventaService.anular(99L)).thenThrow(new ResourceNotFoundException("Venta no encontrada: 99"));
+
+        mockMvc.perform(patch("/api/v1/ventas/99/anular"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Venta no encontrada: 99"));
+    }
+
+    @Test
+    void anular_conPost_devuelve405SinStackTrace() throws Exception {
+        mockMvc.perform(post("/api/v1/ventas/1/anular"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", "PATCH"))
+                .andExpect(jsonPath("$.message").value("El método POST no está permitido en esta ruta; usa PATCH"))
+                .andExpect(jsonPath("$.trace").doesNotExist());
+
+        verifyNoInteractions(ventaService);
     }
 }

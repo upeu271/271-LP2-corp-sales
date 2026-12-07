@@ -10,6 +10,7 @@ import pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse;
 import pe.edu.upeu.sales.catalogo.producto.service.ProductoService;
 import pe.edu.upeu.sales.exception.ResourceNotFoundException;
 import pe.edu.upeu.sales.exception.SolicitudInvalidaException;
+import pe.edu.upeu.sales.exception.VentaYaAnuladaException;
 import pe.edu.upeu.sales.ventas.venta.dto.DetalleVentaRequest;
 import pe.edu.upeu.sales.ventas.venta.dto.ProductoVendido;
 import pe.edu.upeu.sales.ventas.venta.dto.VentaAgregado;
@@ -108,6 +109,27 @@ public class VentaServiceImpl implements VentaService {
 
         venta = ventaRepository.save(venta);   // cascade = ALL: INSERT de VENTAS y de cada DETALLE_VENTAS
         log.info("Venta registrada id={} lineas={} total={}", venta.getId(), venta.getDetalles().size(), total);
+        return ventaMapper.toResponse(venta);
+    }
+
+    /**
+     * La venta NO se borra: cambia de estado (queda como historial) y cada producto recupera las
+     * unidades que se vendieron. Si reponer una línea falla, el ROLLBACK deshace también las
+     * líneas anteriores y el cambio de estado. Sin save(): la venta está "managed" (dirty checking).
+     */
+    @Override
+    @Transactional
+    public VentaResponse anular(Long id) {
+        Venta venta = ventaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Venta no encontrada: " + id));
+        if (venta.getEstado() == EstadoVenta.ANULADA) {
+            throw new VentaYaAnuladaException("La venta " + id + " ya está anulada");
+        }
+        for (DetalleVenta detalle : venta.getDetalles()) {
+            productoService.reponerStock(detalle.getProductoId(), detalle.getCantidad());
+        }
+        venta.setEstado(EstadoVenta.ANULADA);
+        log.info("Venta anulada id={} lineas={} total={}", id, venta.getDetalles().size(), venta.getTotal());
         return ventaMapper.toResponse(venta);
     }
 

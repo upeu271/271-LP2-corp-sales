@@ -4,9 +4,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -19,6 +21,8 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Traduce las excepciones de todos los controllers a un cuerpo JSON uniforme:
@@ -127,6 +131,23 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleNotReadable(HttpMessageNotReadableException ex,
                                                                  HttpServletRequest request) {
         return construir(HttpStatus.BAD_REQUEST, "El cuerpo de la petición no es un JSON válido", request);
+    }
+
+    /**
+     * Método HTTP equivocado (p. ej. POST /ventas/1/anular, que es PATCH). Sin este handler responde
+     * el /error de Spring Boot y, con DevTools en dev, incluye el stack trace completo en "trace".
+     * Se agrega la cabecera Allow con los métodos que sí acepta la ruta.
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
+                                                                        HttpServletRequest request) {
+        Set<HttpMethod> permitidos = ex.getSupportedHttpMethods() == null ? Set.of() : ex.getSupportedHttpMethods();
+        String lista = permitidos.stream().map(HttpMethod::name).collect(Collectors.joining(", "));
+        Map<String, Object> body = construir(HttpStatus.METHOD_NOT_ALLOWED,
+                "El método " + ex.getMethod() + " no está permitido en esta ruta; usa " + lista, request).getBody();
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .allow(permitidos.toArray(HttpMethod[]::new))
+                .body(body);
     }
 
     private ResponseEntity<Map<String, Object>> construir(HttpStatus status, String mensaje,

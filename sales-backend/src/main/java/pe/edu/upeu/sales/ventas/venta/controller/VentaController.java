@@ -12,6 +12,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -94,5 +95,18 @@ public class VentaController {
     @ResponseStatus(HttpStatus.CREATED)
     public VentaResponse crear(@Valid @RequestBody VentaRequest request) {
         return ventaService.crear(request);
+    }
+
+    /**
+     * PATCH porque es un cambio parcial del recurso (solo el estado), no un reemplazo (PUT) ni un
+     * borrado (DELETE): la venta anulada sigue existiendo como historial. Sin cuerpo.
+     */
+    @Operation(summary = "Anula una venta registrada y repone el stock de sus productos (todo o nada)")
+    @ApiResponse(responseCode = "200", description = "Venta anulada (estado ANULADA)")
+    @ApiResponse(responseCode = "404", description = "No existe una venta con ese id")
+    @ApiResponse(responseCode = "409", description = "La venta ya estaba anulada; no se repone nada")
+    @PatchMapping("/{id}/anular")
+    public ResponseEntity<VentaResponse> anular(@PathVariable Long id) {
+        return ResponseEntity.ok(ventaService.anular(id));
     }
 }

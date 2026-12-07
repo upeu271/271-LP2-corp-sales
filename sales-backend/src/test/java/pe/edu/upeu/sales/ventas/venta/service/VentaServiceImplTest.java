@@ -11,11 +11,14 @@ import org.mapstruct.factory.Mappers;
 import pe.edu.upeu.sales.catalogo.categoria.dto.CategoriaResumen;
 import pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse;
 import pe.edu.upeu.sales.catalogo.producto.service.ProductoService;
+import pe.edu.upeu.sales.exception.ResourceNotFoundException;
 import pe.edu.upeu.sales.exception.SolicitudInvalidaException;
 import pe.edu.upeu.sales.exception.StockInsuficienteException;
+import pe.edu.upeu.sales.exception.VentaYaAnuladaException;
 import pe.edu.upeu.sales.ventas.venta.dto.DetalleVentaRequest;
 import pe.edu.upeu.sales.ventas.venta.dto.VentaRequest;
 import pe.edu.upeu.sales.ventas.venta.dto.VentaResponse;
+import pe.edu.upeu.sales.ventas.venta.entity.DetalleVenta;
 import pe.edu.upeu.sales.ventas.venta.entity.EstadoVenta;
 import pe.edu.upeu.sales.ventas.venta.entity.Venta;
 import pe.edu.upeu.sales.ventas.venta.mapper.VentaMapper;
@@ -25,10 +28,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.doThrow;
@@ -107,5 +113,66 @@ class VentaServiceImplTest {
                 .hasMessage("La fecha 'desde' (2026-11-30) no puede ser posterior a la fecha 'hasta' (2026-11-01)");
 
         verifyNoInteractions(ventaRepository);
+    }
+
+    // ---------- anular (semana 9) ----------
+
+    private Venta ventaRegistrada() {
+        Venta venta = new Venta();
+        venta.setId(7L);
+        venta.setFecha(LocalDateTime.of(2026, 12, 7, 10, 30));
+        venta.setEstado(EstadoVenta.REGISTRADA);
+        venta.setTotal(new BigDecimal("23.70"));
+        venta.agregarDetalle(detalle(1L, "Agua mineral 625 ml", 2, "1.50"));
+        venta.agregarDetalle(detalle(2L, "Gaseosa 1.5 L", 3, "6.90"));
+        return venta;
+    }
+
+    private static DetalleVenta detalle(Long productoId, String nombre, int cantidad, String precio) {
+        DetalleVenta d = new DetalleVenta();
+        d.setProductoId(productoId);
+        d.setNombreProducto(nombre);
+        d.setCantidad(cantidad);
+        d.setPrecioUnitario(new BigDecimal(precio));
+        d.setSubtotal(new BigDecimal(precio).multiply(BigDecimal.valueOf(cantidad)));
+        return d;
+    }
+
+    @Test
+    void anular_reponeElStockDeCadaLineaYCambiaElEstado() {
+        Venta venta = ventaRegistrada();
+        when(ventaRepository.findById(7L)).thenReturn(Optional.of(venta));
+
+        VentaResponse respuesta = ventaService.anular(7L);
+
+        assertThat(respuesta.estado()).isEqualTo(EstadoVenta.ANULADA);
+        assertThat(venta.getEstado()).isEqualTo(EstadoVenta.ANULADA);
+        verify(productoService).reponerStock(1L, 2);
+        verify(productoService).reponerStock(2L, 3);
+        verify(ventaRepository, never()).save(any());   // dirty checking: sin save()
+    }
+
+    @Test
+    void anular_ventaYaAnulada_lanza409YNoReponeNada() {
+        Venta venta = ventaRegistrada();
+        venta.setEstado(EstadoVenta.ANULADA);
+        when(ventaRepository.findById(7L)).thenReturn(Optional.of(venta));
+
+        assertThatThrownBy(() -> ventaService.anular(7L))
+                .isInstanceOf(VentaYaAnuladaException.class)
+                .hasMessage("La venta 7 ya está anulada");
+
+        verify(productoService, never()).reponerStock(anyLong(), anyInt());
+    }
+
+    @Test
+    void anular_ventaInexistente_lanza404() {
+        when(ventaRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> ventaService.anular(99L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Venta no encontrada: 99");
+
+        verifyNoInteractions(productoService);
     }
 }

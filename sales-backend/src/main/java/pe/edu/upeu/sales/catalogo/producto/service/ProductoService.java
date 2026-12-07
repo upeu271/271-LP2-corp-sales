@@ -29,4 +29,10 @@ public interface ProductoService {
      * @throws pe.edu.upeu.sales.exception.StockInsuficienteException si no alcanza el stock (409)
      */
     void descontarStock(Long id, Integer cantidad);
+
+    /**
+     * Devuelve unidades al stock (semana 9). Lo usa el módulo ventas al anular una venta.
+     * @throws pe.edu.upeu.sales.exception.ResourceNotFoundException si el producto no existe (404)
+     */
+    void reponerStock(Long id, Integer cantidad);
 }
