@@ -36,6 +36,13 @@ La URL de la API sale de `src/environments/`:
 Si tu backend corre en `8081`, cambia `apiBaseUrl` en `environment.development.ts` **solo en tu máquina**
 (no lo subas al repositorio).
 
+### Todas las pantallas muestran "Debes iniciar sesión" (semana 10)
+
+Desde la semana 10 el backend exige un JWT en `Authorization: Bearer ...` y responde **401** a cada
+petición de esta SPA, que todavía no inicia sesión. Es lo esperado: la semana 11 agrega la pantalla de
+login, el interceptor que envía el token y la renovación con el `refreshToken`. Mientras tanto la API se
+prueba con `curl` o con Swagger UI (ver `sales-backend/README.md`, sección Seguridad).
+
 ## Compilar y probar
 
 ```bash

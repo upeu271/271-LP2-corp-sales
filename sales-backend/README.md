@@ -13,7 +13,8 @@ Spring Modulith. Es un único proyecto Maven organizado por paquetes de módulo
 ## Levantar el ambiente DEV
 
 1. Base de datos (la primera vez descarga la imagen y ejecuta los scripts de `db/` en orden:
-   `01_catalogo.sql`, `02_producto_categoria.sql`, `03_ventas.sql`, `04_ventas_ejemplo.sql`):
+   `01_catalogo.sql`, `02_producto_categoria.sql`, `03_ventas.sql`, `04_ventas_ejemplo.sql`,
+   `05_seguridad.sql`, `06_ventas_vendedor.sql`):
 
    ```bash
    docker compose -f compose-dev.yml up -d
@@ -28,6 +29,9 @@ Spring Modulith. Es un único proyecto Maven organizado por paquetes de módulo
    ```
 
 ## Verificar
+
+Desde la semana 10 casi todo exige un token (ver [Seguridad](#seguridad-jwt-y-roles-semana-10)): sin él,
+el navegador recibe **401**. Públicos: salud, login/refresh, JWKS y Swagger.
 
 | Qué | URL |
 |---|---|
@@ -249,6 +253,89 @@ curl -i -X PATCH http://localhost:8080/api/v1/ventas/7/anular
 - Un método equivocado (p. ej. `POST /ventas/7/anular`) ahora responde 405 con el cuerpo de error
   habitual y la cabecera `Allow: PATCH` (antes, con DevTools, el 405 incluía el stack trace completo).
 
+## Seguridad: JWT y roles (semana 10)
+
+El backend **emite** sus propios JWT (firmados con RS256 por `NimbusJwtEncoder`) y los **valida** en
+cada petición como *resource server* (`spring-boot-starter-security-oauth2-resource-server`).
+Todo vive en el módulo `seguridad` (`pe.edu.upeu.sales.seguridad`).
+
+### Usuarios de prueba (solo desarrollo, `db/05_seguridad.sql`)
+
+| Usuario | Contraseña | Correo | Roles |
+|---|---|---|---|
+| `admin` | `admin123` | admin@minimarket.pe | ADMIN, SUPERVISOR, VENDEDOR |
+| `supervisor` | `super123` | supervisor@minimarket.pe | SUPERVISOR, VENDEDOR |
+| `vendedor` | `vende123` | vendedor@minimarket.pe | VENDEDOR |
+
+En la tabla `USUARIOS` solo está el **hash BCrypt** (`$2a$10$...`), nunca la contraseña.
+Se puede iniciar sesión con el username o con el correo.
+
+### Endpoints
+
+| Método | Ruta | Acceso | Respuesta |
+|---|---|---|---|
+| POST | `/api/v1/auth/login` | público | `{accessToken, tokenType:"Bearer", expiresIn, refreshToken, usuario{..., roles}}`; 401 si falla |
+| POST | `/api/v1/auth/refresh` | público | tokens nuevos a cambio de `{"refreshToken": "..."}`; 401 si no sirve |
+| GET | `/api/v1/auth/me` | con token | el usuario del token |
+| POST | `/api/v1/auth/registro` | ADMIN | 201 con el usuario; 409 si el username/correo existe; 400 si el rol no existe |
+| GET | `/.well-known/jwks.json` | público | la clave **pública** (JWK Set) |
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"username":"vendedor","password":"vende123"}' | jq -r .accessToken)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/productos
+```
+
+En Swagger UI: ejecuta el login, copia `accessToken` y pégalo en **Authorize** (esquema `bearerAuth`).
+
+### Quién puede qué (`SecurityConfig`)
+
+| Operación | Roles |
+|---|---|
+| Leer catálogo (`GET /productos/**`, `/categorias/**`), listar y ver ventas, `/auth/me` | cualquiera con token |
+| Crear, editar o eliminar productos y categorías | ADMIN |
+| Registrar una venta (`POST /ventas`) | VENDEDOR, SUPERVISOR, ADMIN |
+| Anular una venta (`PATCH /ventas/{id}/anular`) | SUPERVISOR, ADMIN |
+| Reportes (`/ventas/reporte`, `/ventas/top-productos`) | SUPERVISOR, ADMIN |
+| Registrar usuarios, `/actuator/**` (salvo `health`) | ADMIN |
+
+- **401** (sin token, firma alterada, vencido, emisor distinto o un refreshToken usado como accessToken):
+  cabecera `WWW-Authenticate: Bearer error="invalid_token", error_description="..."` y el cuerpo JSON
+  habitual `{timestamp, status, error, message, path}`.
+- **403** (token válido, rol insuficiente): `WWW-Authenticate: Bearer error="insufficient_scope"` y
+  `{"message":"El usuario 'vendedor' no tiene permiso para esta operación"}`.
+
+### Tokens
+
+- **accessToken** (15 min, `sales.jwt.expiracion-minutos`): claims `iss=sales-backend`, `sub`=username,
+  `iat`, `exp`, `email`, `nombre`, `realm_access.roles` (formato Keycloak) y `tipo=access`. Los roles se
+  convierten en `ROLE_*` con un `JwtAuthenticationConverter`.
+- **refreshToken** (8 h, `sales.jwt.refresh-expiracion-minutos`): solo `sub`, `jti` y `tipo=refresh`.
+  La API lo rechaza como accessToken; al renovar, los roles se vuelven a leer de la base de datos.
+- `/auth/login` y `/auth/refresh` **ignoran** la cabecera `Authorization` (un Bearer vencido no los bloquea).
+- Cada venta guarda quién la registró (`VENTAS.VENDEDOR`, el `sub` del token, nunca el cuerpo) y la
+  respuesta lo incluye: `{"id":7, ..., "vendedor":"vendedor", ...}`.
+
+### Claves
+
+`src/main/resources/keys/dev-private.pem` y `dev-public.pem` son **solo para desarrollo** (están en el
+repositorio para que los tokens sobrevivan a los reinicios de DevTools). En producción usa otro par,
+fuera del repositorio:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem
+openssl pkey -in private.pem -pubout -out public.pem
+SALES_JWT_CLAVEPRIVADA=file:/ruta/private.pem SALES_JWT_CLAVEPUBLICA=file:/ruta/public.pem java -jar ...
+```
+
+Si no se configuran claves, se genera un par en memoria (advertencia en el log): los tokens dejan de
+servir al reiniciar.
+
+### El frontend de la semana 9
+
+`sales-frontend` todavía no inicia sesión ni envía el token: **todas sus pantallas reciben 401** y
+muestran "Debes iniciar sesión...". Es lo esperado; la semana 11 agrega el login y el interceptor.
+
 ## Pruebas
 
 
@@ -261,6 +348,11 @@ necesitan Oracle; `SalesBackendApplicationTests`, `VentaRollbackTest` (rollback 
 stock), `VentaRepositoryReporteTest` (`@DataJpaTest` de las consultas de reporte) y
 `ProductoEliminarTest` (409 al eliminar un producto con ventas) y `VentaAnularTest` (anular repone el
 stock real y no se puede anular dos veces; borra su venta de prueba al terminar) sí lo necesitan.
+
+Semana 10: los `@WebMvcTest` importan `SecurityConfig` (`@Import`) y simulan al usuario con
+`.with(vendedor())`, `.with(supervisor())` o `.with(admin())` (`TokensDePrueba`, basado en
+`jwt()` de `spring-security-test`); sin eso responden 401. `JwtServiceTest` (sin Spring) firma y valida
+tokens reales; `AuthIntegracionTest` (Oracle) hace login -> token -> endpoint protegido.
 
 ## Reiniciar la base de datos
 
