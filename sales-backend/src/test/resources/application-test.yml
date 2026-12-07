@@ -1,0 +1,10 @@
+# Perfil "test" (semana 13): se suma a "dev" en las pruebas (ver config/application.yml).
+spring:
+  cache:
+    # ConcurrentMapCacheManager: @Cacheable/@CacheEvict funcionan igual, pero en un mapa en memoria.
+    # Con "none" las anotaciones se ignoran (útil si una prueba no debe ver datos cacheados).
+    type: simple
+management:
+  health:
+    redis:
+      enabled: false   # sin Redis en las pruebas: /actuator/health no debe quedar DOWN por él

@@ -22,5 +22,19 @@ services:
       retries: 10
       start_period: 60s
 
+  # Semana 13: caché de categorías y del reporte (@Cacheable). Sin volumen: si se reinicia, la caché
+  # empieza vacía y se vuelve a llenar desde Oracle (es una copia, no la fuente de verdad).
+  redis:
+    image: redis:7.4-alpine
+    container_name: sales-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
 volumes:
   oracle-data:

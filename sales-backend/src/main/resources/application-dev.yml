@@ -7,6 +7,14 @@ spring:
     username: SALES_APP
     password: 123456
     driver-class-name: oracle.jdbc.OracleDriver
+  data:
+    redis:
+      # Semana 13: contenedor sales-redis de compose-dev.yml.
+      host: localhost
+      port: 6379
+      # Si Redis no responde, se espera poco y se consulta la base (CacheConfig.errorHandler).
+      connect-timeout: 1s
+      timeout: 500ms
   jpa:
     open-in-view: false
     hibernate:

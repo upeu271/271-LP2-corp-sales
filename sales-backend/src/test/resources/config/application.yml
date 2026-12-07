@@ -1,0 +1,5 @@
+# Solo para las pruebas (src/test/resources gana a src/main/resources por estar en config/).
+# Activa "dev" (Oracle de compose-dev.yml) + "test" (caché en memoria: las pruebas NO necesitan Redis).
+spring:
+  profiles:
+    active: dev,test

@@ -2,6 +2,8 @@ package pe.edu.upeu.sales.ventas.venta.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -32,6 +34,8 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class VentaServiceImpl implements VentaService {
+    /** Caché del reporte: su TTL y su serializador están en VentaCacheConfig. */
+    static final String REPORTE = "reporte-ventas";
     /** La más reciente primero; a igual fecha, la de id mayor. */
     private static final Sort RECIENTES_PRIMERO = Sort.by(Sort.Direction.DESC, "fecha", "id");
 
@@ -48,10 +52,17 @@ public class VentaServiceImpl implements VentaService {
                 .stream().map(ventaMapper::toResponse).toList();
     }
 
+    /**
+     * Semana 13: el reporte hace 2 consultas de agregación sobre VENTAS/DETALLE_VENTAS; un supervisor
+     * lo abre y recarga varias veces con el mismo rango. Se cachea por (desde, hasta) con TTL corto
+     * (sales.cache.ttl.reporte-ventas) y se vacía al registrar o anular una venta.
+     */
     @Override
+    @Cacheable(REPORTE)
     @Transactional(readOnly = true)
     public VentaReporte reporte(LocalDate desde, LocalDate hasta) {
         validarRango(desde, hasta);
+        log.info("Reporte de ventas {}..{} - consulta real a la base", desde, hasta);
         LocalDateTime inicio = inicioDe(desde);
         LocalDateTime fin = finDe(hasta);
         VentaAgregado agregado = ventaRepository.agregar(EstadoVenta.REGISTRADA, inicio, fin);
@@ -82,6 +93,7 @@ public class VentaServiceImpl implements VentaService {
      * a esta misma transacción en vez de abrir una propia.
      */
     @Override
+    @CacheEvict(value = REPORTE, allEntries = true)
     @Transactional
     public VentaResponse crear(VentaRequest request, String vendedor) {
         Venta venta = new Venta();
@@ -120,6 +132,7 @@ public class VentaServiceImpl implements VentaService {
      * líneas anteriores y el cambio de estado. Sin save(): la venta está "managed" (dirty checking).
      */
     @Override
+    @CacheEvict(value = REPORTE, allEntries = true)
     @Transactional
     public VentaResponse anular(Long id) {
         Venta venta = ventaRepository.findById(id)

@@ -8,11 +8,19 @@ spring:
       pageable:
         # Nadie puede pedir ?size=100000: el tamaño de página se recorta a 50 (semana 5).
         max-page-size: 50
+    redis:
+      repositories:
+        # Semana 13: Redis solo se usa como caché. Sin esto, Spring Data Redis revisa cada JpaRepository
+        # al arrancar ("Could not safely identify store assignment...").
+        enabled: false
   jackson:
     deserialization:
       # Sin esto Jackson TRUNCA {"stock": 2.5} a 2 en un Integer y guarda un valor que nadie envió
       # (semana 8, lo descubrió el formulario de productos). Ahora responde 400.
       accept-float-as-int: false
+  cache:
+    # Semana 13: @Cacheable guarda en Redis (dev y prod). Las pruebas usan "simple" (application-test.yml).
+    type: redis
 
 # Propiedades propias del sistema de ventas (semana 5)
 sales:
@@ -29,3 +37,10 @@ sales:
     expiracion-minutos: 15
     refresh-expiracion-minutos: 480
     # clave-privada / clave-publica: ver application-dev.yml. Sin ellas se genera un par en memoria.
+  cache:
+    # Semana 13. Vida de cada entrada en Redis (CategoriaCacheConfig, VentaCacheConfig). Lo que no aparece en "ttl" usa el valor por defecto.
+    ttl-por-defecto: 10m
+    ttl:
+      categorias: 30m       # cambia poco
+      categoria: 30m
+      reporte-ventas: 2m    # cambia con cada venta (además se invalida al registrar/anular)
