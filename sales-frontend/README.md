@@ -18,7 +18,9 @@ npx ng serve           # http://localhost:4200 (recarga al guardar)
 ```
 
 Abre <http://localhost:4200>: verás la barra superior, el menú lateral y la página de inicio.
-En **Categorías** se listan, crean, editan y eliminan las categorías del backend.
+En **Categorías** se listan, crean, editan y eliminan las categorías del backend. En **Productos** la
+tabla se pagina, ordena y filtra **en el servidor** (búsqueda por nombre, filtro por categoría, aviso de
+stock bajo) y el formulario elige la categoría con un `mat-select`.
 
 ### ¿El backend corre en otro puerto?
 
@@ -51,14 +53,18 @@ src/
     │   ├── services/api-service.ts                arma las URL con environment.apiBaseUrl
     │   ├── interceptors/trace-id-interceptor.ts   agrega X-Trace-ID a cada petición
     │   ├── interceptors/error-interceptor.ts      avisa errores 0 (sin conexión/CORS) y 5xx
-    │   └── http/api-error.ts                      modelo del error del backend y mensajeDeError()
+    │   ├── http/api-error.ts                      modelo del error del backend y mensajeDeError()
+    │   └── i18n/paginador-es.ts                   textos de mat-paginator en español
     ├── shared/                   piezas reutilizables por cualquier feature
     │   ├── confirm-dialog/                        diálogo Sí/No (MatDialog)
     │   └── notificacion/                          MatSnackBar (éxito / error)
     ├── layout/                   mat-toolbar + mat-sidenav + <router-outlet>
     └── features/
         ├── inicio/
-        └── catalogo/categoria/   modelo, servicio, lista (mat-table) y formulario (crear/editar)
+        └── catalogo/
+            ├── categoria/        modelo, servicio, lista (mat-table) y formulario (crear/editar)
+            └── producto/         modelo (Producto, ProductoRequest, Pagina<T>), servicio con filtros,
+                                  lista (mat-table + mat-paginator + mat-sort) y formulario con mat-select
 ```
 
 ## Rutas
@@ -69,8 +75,24 @@ src/
 | `/catalogo/categorias` | Lista de categorías |
 | `/catalogo/categorias/nueva` | Formulario de creación |
 | `/catalogo/categorias/:id/editar` | Formulario de edición |
+| `/catalogo/productos` | Lista de productos (paginada en el servidor) |
+| `/catalogo/productos/nuevo` | Formulario de creación |
+| `/catalogo/productos/:id/editar` | Formulario de edición |
 
 Todas se cargan de forma diferida (`loadComponent`): cada página es un chunk JS aparte.
+
+## Paginación en el servidor (productos)
+
+La lista no descarga todos los productos: cada cambio de página, tamaño, orden, búsqueda o categoría
+arma una petición como
+
+```text
+GET /api/v1/productos?page=1&size=5&q=agua&categoriaId=1&sort=precio,desc
+```
+
+y el backend responde `{ content, page, size, totalElements, totalPages, first, last }`. El
+`mat-paginator` usa `totalElements` como `length`; la búsqueda espera 300 ms sin teclear (`debounceTime`)
+antes de consultar, y `switchMap` descarta la respuesta de una consulta vieja si llega una nueva.
 
 ## Desplegar
 
