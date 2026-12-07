@@ -36,12 +36,18 @@ La URL de la API sale de `src/environments/`:
 Si tu backend corre en `8081`, cambia `apiBaseUrl` en `environment.development.ts` **solo en tu máquina**
 (no lo subas al repositorio).
 
-### Todas las pantallas muestran "Debes iniciar sesión" (semana 10)
+### Iniciar sesión (semana 11)
 
-Desde la semana 10 el backend exige un JWT en `Authorization: Bearer ...` y responde **401** a cada
-petición de esta SPA, que todavía no inicia sesión. Es lo esperado: la semana 11 agrega la pantalla de
-login, el interceptor que envía el token y la renovación con el `refreshToken`. Mientras tanto la API se
-prueba con `curl` o con Swagger UI (ver `sales-backend/README.md`, sección Seguridad).
+Desde la semana 10 el backend exige un JWT; desde la semana 11 la SPA abre en `/login`. Usuarios de
+prueba (los crea `sales-backend/db/05_seguridad.sql`):
+
+| Usuario | Contraseña | Roles | Qué ve |
+|---|---|---|---|
+| `admin` | `admin123` | ADMIN, SUPERVISOR, VENDEDOR | todo, incluido crear/editar/eliminar en el catálogo |
+| `supervisor` | `super123` | SUPERVISOR, VENDEDOR | ventas, anular y reporte; catálogo solo lectura |
+| `vendedor` | `vende123` | VENDEDOR | registrar y consultar ventas; catálogo solo lectura |
+
+"Salir" (barra superior) borra los tokens de esta pestaña. Ver la sección **Seguridad** más abajo.
 
 ## Compilar y probar
 
@@ -60,7 +66,13 @@ src/
     ├── app.ts · app.config.ts · app.routes.ts   raíz, providers (HttpClient + interceptores) y rutas lazy
     ├── core/                     infraestructura (una sola instancia, providedIn: 'root')
     │   ├── services/api-service.ts                arma las URL con environment.apiBaseUrl
+    │   ├── auth/auth-service.ts                   sesión con signals: login, logout, refrescar, roles
+    │   ├── auth/jwt.ts                            lee el payload del JWT (exp, sub, roles) sin verificar firma
+    │   ├── auth/si-tiene-rol.ts                   directiva estructural *siTieneRol
+    │   ├── auth/testing/auth-falso.ts             AuthFalso y jwtDePrueba() para las pruebas
+    │   ├── guards/auth-guard.ts · rol-guard.ts     exige sesión (/login?returnUrl=…) y data.roles (/sin-permiso)
     │   ├── interceptors/trace-id-interceptor.ts   agrega X-Trace-ID a cada petición
+    │   ├── interceptors/auth-interceptor.ts       Bearer, refresh ante vencimiento/401, aviso de 403
     │   ├── interceptors/error-interceptor.ts      avisa errores 0 (sin conexión/CORS) y 5xx
     │   ├── http/api-error.ts                      modelo del error del backend y mensajeDeError()
     │   ├── i18n/paginador-es.ts                   textos de mat-paginator en español
@@ -73,6 +85,8 @@ src/
     ├── layout/                   mat-toolbar + mat-sidenav + <router-outlet>
     └── features/
         ├── inicio/
+        ├── login/                formulario reactivo de inicio de sesión
+        ├── sin-permiso/          destino del rolGuard
         └── catalogo/
             ├── categoria/        modelo, servicio, lista (mat-table) y formulario (crear/editar)
             └── producto/         modelo (Producto, ProductoRequest, Pagina<T>), servicio con filtros,
@@ -83,21 +97,52 @@ src/
 
 ## Rutas
 
-| Ruta | Página |
-|---|---|
-| `/inicio` | Bienvenida |
-| `/catalogo/categorias` | Lista de categorías |
-| `/catalogo/categorias/nueva` | Formulario de creación |
-| `/catalogo/categorias/:id/editar` | Formulario de edición |
-| `/catalogo/productos` | Lista de productos (paginada en el servidor) |
-| `/catalogo/productos/nuevo` | Formulario de creación |
-| `/catalogo/productos/:id/editar` | Formulario de edición |
-| `/ventas` | Lista de ventas con filtro por rango de fechas y estado; anular |
-| `/ventas/nueva` | Formulario cabecera–detalle |
-| `/ventas/reporte` | Reporte de un rango: agregados, top 5 productos y ventas incluidas |
-| `/ventas/:id` | Detalle de una venta; anular |
+| Ruta | Página | Roles (`data.roles`) |
+|---|---|---|
+| `/login` | Inicio de sesión (pública) | — |
+| `/inicio` | Bienvenida | con sesión |
+| `/catalogo/categorias` | Lista de categorías | con sesión |
+| `/catalogo/categorias/nueva` | Formulario de creación | ADMIN |
+| `/catalogo/categorias/:id/editar` | Formulario de edición | ADMIN |
+| `/catalogo/productos` | Lista de productos (paginada en el servidor) | con sesión |
+| `/catalogo/productos/nuevo` | Formulario de creación | ADMIN |
+| `/catalogo/productos/:id/editar` | Formulario de edición | ADMIN |
+| `/ventas` | Lista de ventas con filtro por rango de fechas y estado; anular (SUPERVISOR/ADMIN) | con sesión |
+| `/ventas/nueva` | Formulario cabecera–detalle | con sesión |
+| `/ventas/reporte` | Reporte de un rango: agregados, top 5 productos y ventas incluidas | SUPERVISOR, ADMIN |
+| `/ventas/:id` | Detalle de una venta; anular (SUPERVISOR/ADMIN) | con sesión |
+| `/sin-permiso` | "No tienes permiso" | con sesión |
 
 Todas se cargan de forma diferida (`loadComponent`): cada página es un chunk JS aparte.
+
+## Seguridad (semana 11)
+
+- **`AuthService`** (`core/auth/`): guarda `accessToken` en un `signal`; `usuario`, `roles` y
+  `autenticado` son `computed` sobre los claims del token (`sub`, `nombre`, `realm_access.roles`).
+  `login()` → `POST /api/v1/auth/login`; `refrescar()` → `POST /api/v1/auth/refresh` con el `refreshToken`
+  (si ya hay una renovación en curso, todas las peticiones esperan **la misma**: `shareReplay(1)`);
+  `logout()` borra todo y va a `/login`.
+- **Almacenamiento: `sessionStorage`** (por pestaña, se borra al cerrarla) para sobrevivir a F5. Ante un
+  XSS, `sessionStorage` y `localStorage` se pueden leer igual; la diferencia es cuánto tiempo queda
+  expuesto el `refreshToken` (8 h) y si se comparte entre pestañas. Lo más seguro sería una cookie
+  `HttpOnly` para el refresh (requiere cambios en el backend).
+- **`authInterceptor`** (orden: `traceId` → `auth` → `error`): pone `Authorization: Bearer` solo en
+  peticiones a `environment.apiBaseUrl` y nunca en `/auth/login` ni `/auth/refresh`; si el token ya venció
+  (claim `exp`, con 10 s de margen) lo renueva **antes** de enviar; ante un 401 renueva **una vez** y
+  reintenta; si la renovación falla, avisa "Tu sesión expiró…" y manda a `/login?returnUrl=<pantalla>`.
+  Ante un 403 avisa "No tienes permiso para realizar esta operación." (la pantalla muestra además el
+  mensaje del backend).
+- **Guards**: la ruta del layout tiene `canActivate: [authGuard]` y `canActivateChild: [rolGuard]`; cada
+  página declara `data: { roles: [...] }` si lo necesita.
+- **Menú y botones por rol**: el menú es un `computed` (`opcionesVisibles`); los botones usan la directiva
+  `*siTieneRol="'ADMIN'"` o un `@if (puedeAnular())`.
+- Ocultar un botón **no** es seguridad: el backend vuelve a validar el rol en cada petición (un VENDEDOR
+  que llame a `PATCH /ventas/1/anular` con `curl` recibe 403 igual).
+
+Para ver la renovación automática, arranca el backend con
+`./mvnw spring-boot:run -Dspring-boot.run.arguments="--sales.jwt.expiracion-minutos=1"`, inicia sesión,
+espera más de 2 minutos (60 s de vida + 60 s de tolerancia de reloj del backend) y navega: en DevTools →
+Network verás `refresh` y luego las peticiones con el token nuevo.
 
 ## Paginación en el servidor (productos)
 

@@ -63,7 +63,7 @@ describe('Login', () => {
     expect(navegar).toHaveBeenCalledWith('/inicio');
   });
 
-  it('401: muestra el mensaje del backend y limpia la contraseña', async () => {
+  it('401: muestra el mensaje del backend y no navega', async () => {
     auth.login.mockReturnValue(
       throwError(
         () =>
@@ -78,7 +78,6 @@ describe('Login', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
       'Usuario o contraseña incorrectos',
     );
-    expect(el.querySelectorAll('input')[1].value).toBe('');
     expect(navegar).not.toHaveBeenCalled();
   });
 

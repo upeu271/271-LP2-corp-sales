@@ -331,10 +331,13 @@ SALES_JWT_CLAVEPRIVADA=file:/ruta/private.pem SALES_JWT_CLAVEPUBLICA=file:/ruta/
 Si no se configuran claves, se genera un par en memoria (advertencia en el log): los tokens dejan de
 servir al reiniciar.
 
-### El frontend de la semana 9
+### El frontend (semana 11)
 
-`sales-frontend` todavía no inicia sesión ni envía el token: **todas sus pantallas reciben 401** y
-muestran "Debes iniciar sesión...". Es lo esperado; la semana 11 agrega el login y el interceptor.
+Desde la semana 11 `sales-frontend` inicia sesión con `/auth/login`, envía el `accessToken` en
+`Authorization: Bearer` (nunca en `/auth/login` ni `/auth/refresh`: ver el `BearerTokenResolver`), lo
+renueva con `/auth/refresh` cuando vence y oculta menú y botones según el rol. Las reglas de esta tabla
+siguen siendo las que valen: el frontend solo las refleja. Con `--sales.jwt.expiracion-minutos=1` se puede
+ver la renovación en el navegador (ver `sales-frontend/README.md`, sección Seguridad).
 
 ## Pruebas
 

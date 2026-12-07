@@ -61,7 +61,6 @@ export class Login {
         // 401 -> "Usuario o contraseña incorrectos" (mensaje del backend); 0 -> sin conexión.
         this.error.set(mensajeDeError(err, 'No se pudo iniciar sesión.'));
         this.cargando.set(false);
-        this.form.controls.password.reset();
       },
     });
   }
