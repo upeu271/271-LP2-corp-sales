@@ -13,9 +13,10 @@ spring:
       # pocas sesiones y cada conexión ocupa memoria en ambos lados. 10 basta para un minimarket.
       maximum-pool-size: ${DB_POOL_MAX:10}
       minimum-idle: ${DB_POOL_MIN:2}
-      connection-timeout: 5s     # si no hay conexión libre en 5 s, error (no colgar la petición)
-      idle-timeout: 5m
-      max-lifetime: 25m          # menor que cualquier corte de conexiones inactivas de la red/BD
+      # Hikari recibe MILISEGUNDOS (long): "5s" aquí no arranca (NumberFormatException).
+      connection-timeout: 5000   # si no hay conexión libre en 5 s, error (no colgar la petición)
+      idle-timeout: 300000       # 5 min
+      max-lifetime: 1500000      # 25 min: menor que cualquier corte de conexiones inactivas de la red/BD
   jpa:
     open-in-view: false
     show-sql: false
@@ -68,7 +69,6 @@ management:
       show-details: never        # al público solo {"status":"UP"}; el detalle revela hosts y versiones
       probes:
         enabled: true            # /actuator/health/liveness y /readiness (para healthchecks/orquestadores)
-    health:
       group:
         readiness:
           # "Listo para recibir tráfico" = la app arrancó y Oracle responde. Redis NO está: si cae, la API
@@ -87,7 +87,7 @@ info:
 
 logging:
   # Una línea JSON por evento (formato ECS): sin colores ni saltos, fácil de filtrar con jq o de enviar a
-  # un recolector de logs. En desarrollo seguimos con el formato legible.
+  # un recolector de logs. logback-spring.xml usa este formato solo con el perfil prod.
   structured:
     format:
       console: ecs
