@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -44,8 +45,11 @@ public class Venta {
      * mappedBy = "venta": la FK (ID_VENTA) la maneja DetalleVenta.venta; este lado es el inverso.
      * cascade = ALL: al guardar la venta se guardan sus detalles (un solo save).
      * orphanRemoval = true: un detalle que se quita de la lista se borra de la BD.
+     * @OrderBy("id"): las líneas salen en el orden en que se registraron (sin esto, al filtrar ventas
+     * con JOIN el orden de los detalles queda a criterio de Oracle).
      */
     @OneToMany(mappedBy = "venta", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id")
     private List<DetalleVenta> detalles = new ArrayList<>();
 
     /** Mantiene sincronizados los dos lados de la relación (lista y referencia a la cabecera). */

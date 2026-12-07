@@ -1,11 +1,28 @@
 package pe.edu.upeu.sales.ventas.venta.service;
 
+import pe.edu.upeu.sales.ventas.venta.dto.ProductoVendido;
+import pe.edu.upeu.sales.ventas.venta.dto.VentaReporte;
 import pe.edu.upeu.sales.ventas.venta.dto.VentaRequest;
 import pe.edu.upeu.sales.ventas.venta.dto.VentaResponse;
+import pe.edu.upeu.sales.ventas.venta.entity.EstadoVenta;
+import java.time.LocalDate;
 import java.util.List;
 
 public interface VentaService {
-    List<VentaResponse> listar();
+    /**
+     * Ventas con filtros opcionales (null = sin filtro), de la más reciente a la más antigua.
+     * Las fechas son días completos: desde 00:00 del día 'desde' hasta 23:59:59.999 del día 'hasta'.
+     * @throws pe.edu.upeu.sales.exception.SolicitudInvalidaException si desde es posterior a hasta (400)
+     */
+    List<VentaResponse> buscar(EstadoVenta estado, LocalDate desde, LocalDate hasta);
+
     VentaResponse obtener(Long id);
+
     VentaResponse crear(VentaRequest request);
+
+    /** Total vendido, cantidad de ventas y ticket promedio de las ventas REGISTRADAS del rango. */
+    VentaReporte reporte(LocalDate desde, LocalDate hasta);
+
+    /** Los productos más vendidos (en unidades) de las ventas REGISTRADAS; el rango es opcional. */
+    List<ProductoVendido> topProductos(LocalDate desde, LocalDate hasta, int limite);
 }

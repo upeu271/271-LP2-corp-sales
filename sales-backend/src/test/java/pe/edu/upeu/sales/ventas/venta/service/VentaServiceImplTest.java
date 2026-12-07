@@ -11,6 +11,7 @@ import org.mapstruct.factory.Mappers;
 import pe.edu.upeu.sales.catalogo.categoria.dto.CategoriaResumen;
 import pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse;
 import pe.edu.upeu.sales.catalogo.producto.service.ProductoService;
+import pe.edu.upeu.sales.exception.SolicitudInvalidaException;
 import pe.edu.upeu.sales.exception.StockInsuficienteException;
 import pe.edu.upeu.sales.ventas.venta.dto.DetalleVentaRequest;
 import pe.edu.upeu.sales.ventas.venta.dto.VentaRequest;
@@ -21,11 +22,15 @@ import pe.edu.upeu.sales.ventas.venta.mapper.VentaMapper;
 import pe.edu.upeu.sales.ventas.venta.repository.VentaRepository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -81,5 +86,26 @@ class VentaServiceImplTest {
                 .isInstanceOf(StockInsuficienteException.class);
 
         verify(ventaRepository, never()).save(any());
+    }
+
+    @Test
+    void buscar_conviertePorDiasCompletos_hastaEsExclusivoAlDiaSiguiente() {
+        when(ventaRepository.buscar(eq(EstadoVenta.REGISTRADA), any(), any(), any())).thenReturn(List.of());
+
+        ventaService.buscar(EstadoVenta.REGISTRADA, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30));
+
+        verify(ventaRepository).buscar(eq(EstadoVenta.REGISTRADA),
+                eq(LocalDateTime.of(2026, 11, 1, 0, 0)),   // desde 00:00 (inclusive)
+                eq(LocalDateTime.of(2026, 12, 1, 0, 0)),   // < 1 de diciembre: todo el 30 entra
+                any());
+    }
+
+    @Test
+    void reporte_conDesdePosteriorAHasta_lanza400YNoConsulta() {
+        assertThatThrownBy(() -> ventaService.reporte(LocalDate.of(2026, 11, 30), LocalDate.of(2026, 11, 1)))
+                .isInstanceOf(SolicitudInvalidaException.class)
+                .hasMessage("La fecha 'desde' (2026-11-30) no puede ser posterior a la fecha 'hasta' (2026-11-01)");
+
+        verifyNoInteractions(ventaRepository);
     }
 }

@@ -53,7 +53,7 @@ class VentaControllerTest {
 
     @Test
     void listar_devuelve200ConDetalles() throws Exception {
-        when(ventaService.listar()).thenReturn(List.of(venta));
+        when(ventaService.buscar(null, null, null)).thenReturn(List.of(venta));
 
         mockMvc.perform(get("/api/v1/ventas"))
                 .andExpect(status().isOk())

@@ -1,10 +1,14 @@
 package pe.edu.upeu.sales.ventas.venta.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,11 +16,16 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import pe.edu.upeu.sales.ventas.venta.dto.ProductoVendido;
+import pe.edu.upeu.sales.ventas.venta.dto.VentaReporte;
 import pe.edu.upeu.sales.ventas.venta.dto.VentaRequest;
 import pe.edu.upeu.sales.ventas.venta.dto.VentaResponse;
+import pe.edu.upeu.sales.ventas.venta.entity.EstadoVenta;
 import pe.edu.upeu.sales.ventas.venta.service.VentaService;
+import java.time.LocalDate;
 import java.util.List;
 
 @Tag(name = "Ventas", description = "Registro y consulta de ventas (cabecera y detalle)")
@@ -26,11 +35,46 @@ import java.util.List;
 public class VentaController {
     private final VentaService ventaService;
 
-    @Operation(summary = "Lista las ventas registradas con sus detalles")
+    /**
+     * Ejemplo: ?desde=2026-11-01&hasta=2026-11-30&estado=REGISTRADA (todos opcionales).
+     * @DateTimeFormat(iso = DATE) exige yyyy-MM-dd; "2026-13-45" o "01/11/2026" responden 400.
+     */
+    @Operation(summary = "Lista las ventas (más recientes primero), con filtros opcionales por rango de fechas y estado")
     @ApiResponse(responseCode = "200", description = "Lista de ventas")
+    @ApiResponse(responseCode = "400", description = "Fecha mal formada, estado desconocido o desde > hasta")
     @GetMapping
-    public ResponseEntity<List<VentaResponse>> listar() {
-        return ResponseEntity.ok(ventaService.listar());
+    public ResponseEntity<List<VentaResponse>> listar(
+            @Parameter(description = "Estado de la venta: REGISTRADA o ANULADA")
+            @RequestParam(required = false) EstadoVenta estado,
+            @Parameter(description = "Primer día del rango (yyyy-MM-dd), inclusive")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @Parameter(description = "Último día del rango (yyyy-MM-dd), inclusive")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+        return ResponseEntity.ok(ventaService.buscar(estado, desde, hasta));
+    }
+
+    @Operation(summary = "Reporte de ventas REGISTRADAS en un rango: total vendido, cantidad y ticket promedio")
+    @ApiResponse(responseCode = "200", description = "Reporte del rango")
+    @ApiResponse(responseCode = "400", description = "Falta una fecha, está mal formada o desde > hasta")
+    @GetMapping("/reporte")
+    public ResponseEntity<VentaReporte> reporte(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+        return ResponseEntity.ok(ventaService.reporte(desde, hasta));
+    }
+
+    @Operation(summary = "Ranking de productos más vendidos (en unidades) de las ventas REGISTRADAS")
+    @ApiResponse(responseCode = "200", description = "Ranking, del más vendido al menos vendido")
+    @ApiResponse(responseCode = "400", description = "Fecha mal formada, desde > hasta o límite fuera de 1..50")
+    @GetMapping("/top-productos")
+    public ResponseEntity<List<ProductoVendido>> topProductos(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @Parameter(description = "Cuántos productos devolver (1 a 50)")
+            @RequestParam(defaultValue = "5")
+            @Min(value = 1, message = "El límite debe ser al menos 1")
+            @Max(value = 50, message = "El límite no puede ser mayor que 50") int limite) {
+        return ResponseEntity.ok(ventaService.topProductos(desde, hasta, limite));
     }
 
     @Operation(summary = "Consulta una venta por id, con sus detalles")
