@@ -1,0 +1,69 @@
+<mat-card appearance="outlined" class="tarjeta">
+  <mat-card-header>
+    <mat-card-title>{{ esEdicion() ? 'Editar producto' : 'Nuevo producto' }}</mat-card-title>
+  </mat-card-header>
+
+  @if (cargando() || guardando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <form [formGroup]="form" (ngSubmit)="guardar()">
+    <mat-card-content>
+      @if (error(); as mensaje) {
+        <p class="alerta-error" role="alert">{{ mensaje }}</p>
+      }
+
+      @if (categoriasCargadas() && categorias().length === 0) {
+        <p class="alerta-error" role="alert">
+          No hay categorías registradas. Un producto necesita una categoría:
+          <a routerLink="/catalogo/categorias/nueva">crea una primero</a>.
+        </p>
+      }
+
+      <mat-form-field appearance="outline">
+        <mat-label>Nombre</mat-label>
+        <input matInput formControlName="nombre" maxlength="120" autocomplete="off" />
+        <mat-hint align="end">{{ form.controls.nombre.value.length }}/120</mat-hint>
+        <mat-error>{{ mensajeValidacion('nombre') }}</mat-error>
+      </mat-form-field>
+
+      <!-- La tabla dependiente: el usuario elige el NOMBRE, el formulario guarda el ID. -->
+      <mat-form-field appearance="outline">
+        <mat-label>Categoría</mat-label>
+        <mat-select formControlName="categoriaId">
+          @for (categoria of categorias(); track categoria.id) {
+            <mat-option [value]="categoria.id">{{ categoria.nombre }}</mat-option>
+          }
+        </mat-select>
+        <mat-error>{{ mensajeValidacion('categoriaId') }}</mat-error>
+      </mat-form-field>
+
+      <div class="fila">
+        <mat-form-field appearance="outline">
+          <mat-label>Precio</mat-label>
+          <span matTextPrefix>S/&nbsp;</span>
+          <input matInput type="number" formControlName="precio" min="0" step="0.01" />
+          <mat-error>{{ mensajeValidacion('precio') }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Stock</mat-label>
+          <input matInput type="number" formControlName="stock" min="0" step="1" />
+          <mat-hint>Unidades disponibles</mat-hint>
+          <mat-error>{{ mensajeValidacion('stock') }}</mat-error>
+        </mat-form-field>
+      </div>
+    </mat-card-content>
+
+    <mat-card-actions align="end">
+      <a matButton routerLink="/catalogo/productos">Cancelar</a>
+      <button
+        matButton="filled"
+        type="submit"
+        [disabled]="cargando() || guardando() || form.disabled"
+      >
+        Guardar
+      </button>
+    </mat-card-actions>
+  </form>
+</mat-card>

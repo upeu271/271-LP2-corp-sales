@@ -1,0 +1,17 @@
+.tarjeta {
+  max-width: 560px;
+}
+
+mat-form-field {
+  display: block;
+  margin-top: 8px;
+}
+
+.fila {
+  display: flex;
+  gap: 16px;
+}
+
+.fila mat-form-field {
+  flex: 1;
+}

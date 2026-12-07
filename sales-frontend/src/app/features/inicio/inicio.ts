@@ -13,13 +13,14 @@ import { MatCardModule } from '@angular/material/card';
     <mat-card appearance="outlined" class="tarjeta">
       <mat-card-header>
         <mat-card-title>Catálogo</mat-card-title>
-        <mat-card-subtitle>Categorías de productos</mat-card-subtitle>
+        <mat-card-subtitle>Categorías y productos</mat-card-subtitle>
       </mat-card-header>
       <mat-card-content>
-        <p>Registra, edita y elimina las categorías que agrupan los productos del minimarket.</p>
+        <p>Registra las categorías y los productos del minimarket (precio, stock y categoría).</p>
       </mat-card-content>
       <mat-card-actions>
         <a matButton routerLink="/catalogo/categorias">Ir a categorías</a>
+        <a matButton routerLink="/catalogo/productos">Ir a productos</a>
       </mat-card-actions>
     </mat-card>
   `,

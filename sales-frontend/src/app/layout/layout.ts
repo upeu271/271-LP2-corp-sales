@@ -34,6 +34,7 @@ export class Layout {
   protected readonly opciones: OpcionMenu[] = [
     { ruta: '/inicio', icono: 'home', texto: 'Inicio' },
     { ruta: '/catalogo/categorias', icono: 'category', texto: 'Categorías' },
+    { ruta: '/catalogo/productos', icono: 'inventory_2', texto: 'Productos' },
   ];
 
   protected alternarMenu(): void {

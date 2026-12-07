@@ -1,0 +1,65 @@
+.encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.encabezado h1 {
+  margin: 0;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.campo-busqueda {
+  flex: 1 1 280px;
+}
+
+.alerta-stock {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.tabla {
+  position: relative;
+}
+
+.tabla mat-progress-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+}
+
+table {
+  width: 100%;
+}
+
+.num {
+  text-align: right;
+}
+
+.stock-bajo {
+  color: var(--mat-sys-error);
+  font-weight: 500;
+}
+
+.acciones {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sin-datos {
+  padding: 16px;
+}

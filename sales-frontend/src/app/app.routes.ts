@@ -33,6 +33,24 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/catalogo/categoria/categoria-form').then((m) => m.CategoriaForm),
       },
+      {
+        path: 'catalogo/productos',
+        title: 'Productos · Sistema de Ventas',
+        loadComponent: () =>
+          import('./features/catalogo/producto/producto-list').then((m) => m.ProductoList),
+      },
+      {
+        path: 'catalogo/productos/nuevo',
+        title: 'Nuevo producto · Sistema de Ventas',
+        loadComponent: () =>
+          import('./features/catalogo/producto/producto-form').then((m) => m.ProductoForm),
+      },
+      {
+        path: 'catalogo/productos/:id/editar',
+        title: 'Editar producto · Sistema de Ventas',
+        loadComponent: () =>
+          import('./features/catalogo/producto/producto-form').then((m) => m.ProductoForm),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

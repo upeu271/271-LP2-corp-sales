@@ -10,3 +10,9 @@ export interface CategoriaRequest {
   nombre: string;
   descripcion: string | null;
 }
+
+/** Versión corta que viaja dentro de otros recursos, p. ej. producto.categoria (CategoriaResumen). */
+export interface CategoriaResumen {
+  id: number;
+  nombre: string;
+}
