@@ -1,0 +1,48 @@
+{
+  "curso": "Lenguaje de Programación II",
+  "proyecto": "Sistema de Ventas",
+  "semestre": "2027-1",
+  "repositorio": "upeu271/271-LP2-corp-sales",
+  "urlPages": "https://upeu271.github.io/271-LP2-corp-sales/interactivo/",
+  "duracionSesionHoras": 4,
+  "horasTeoria": 2,
+  "horasPractica": 2,
+  "horasAutonomas": 1.5,
+  "ruta": [
+    { "bloque": "Reto de arranque", "peso": 10 },
+    { "bloque": "Teoría en corto + explicación interactiva", "peso": 70 },
+    { "bloque": "Práctica guiada paso a paso", "peso": 105 },
+    { "bloque": "Retos por niveles", "peso": 35 },
+    { "bloque": "Autoevaluación y cierre", "peso": 20 }
+  ],
+  "rutaEvaluacion": [
+    { "bloque": "Repaso integrador", "peso": 30 },
+    { "bloque": "Verificación del producto", "peso": 30 },
+    { "bloque": "Evaluación teórico-práctica", "peso": 90 },
+    { "bloque": "Sustentaciones", "peso": 80 },
+    { "bloque": "Retroalimentación y cierre", "peso": 10 }
+  ],
+  "unidades": [
+    { "numero": 1, "nombre": "Backend REST empresarial" },
+    { "numero": 2, "nombre": "Frontend SPA empresarial seguro" },
+    { "numero": 3, "nombre": "Proyecto Integrador Full-Stack" }
+  ],
+  "semanas": [
+    { "numero": 1, "unidad": 1, "fecha": "2027-03-15", "slug": "arquitectura-backend-rest", "tema": "Arquitectura backend REST profesional", "evaluacion": false },
+    { "numero": 2, "unidad": 1, "fecha": "2027-03-22", "slug": "crud-rest-producto", "tema": "CRUD REST completo de Producto", "evaluacion": false },
+    { "numero": 3, "unidad": 1, "fecha": "2027-03-29", "slug": "objetos-relacionados", "tema": "Objetos relacionados: Categoría–Producto", "evaluacion": false },
+    { "numero": 4, "unidad": 1, "fecha": "2027-04-05", "slug": "venta-cabecera-detalle", "tema": "Operación cabecera–detalle: Venta y DetalleVenta", "evaluacion": false },
+    { "numero": 5, "unidad": 1, "fecha": "2027-04-12", "slug": "consultas-reportes-cors", "tema": "Consultas, reportes REST y CORS", "evaluacion": false },
+    { "numero": 6, "unidad": 1, "fecha": "2027-04-19", "slug": "evaluacion-unidad-1", "tema": "Evaluación U1: integración del backend REST", "evaluacion": true },
+    { "numero": 7, "unidad": 2, "fecha": "2027-04-26", "slug": "arquitectura-spa", "tema": "Creación y arquitectura de la SPA", "evaluacion": false },
+    { "numero": 8, "unidad": 2, "fecha": "2027-05-03", "slug": "crud-tablas-dependientes", "tema": "CRUD de tablas dependientes", "evaluacion": false },
+    { "numero": 9, "unidad": 2, "fecha": "2027-05-10", "slug": "formulario-cabecera-detalle", "tema": "Formularios transaccionales cabecera–detalle", "evaluacion": false },
+    { "numero": 10, "unidad": 2, "fecha": "2027-05-17", "slug": "seguridad-backend-jwt", "tema": "Seguridad backend: JWT y roles", "evaluacion": false },
+    { "numero": 11, "unidad": 2, "fecha": "2027-05-24", "slug": "seguridad-frontend", "tema": "Seguridad frontend: login, guards e interceptores", "evaluacion": false },
+    { "numero": 12, "unidad": 2, "fecha": "2027-05-31", "slug": "evaluacion-unidad-2", "tema": "Evaluación U2: integración de la SPA segura", "evaluacion": true },
+    { "numero": 13, "unidad": 3, "fecha": "2027-06-07", "slug": "optimizacion-produccion", "tema": "Optimización y preparación para producción", "evaluacion": false },
+    { "numero": 14, "unidad": 3, "fecha": "2027-06-14", "slug": "integracion-estabilizacion", "tema": "Integración y estabilización", "evaluacion": false },
+    { "numero": 15, "unidad": 3, "fecha": "2027-06-21", "slug": "evaluacion-unidad-3", "tema": "Evaluación U3: demostración del Proyecto Integrador", "evaluacion": true },
+    { "numero": 16, "unidad": 3, "fecha": "2027-06-28", "slug": "evaluacion-final", "tema": "Evaluación final individual y sustentaciones", "evaluacion": true }
+  ]
+}
