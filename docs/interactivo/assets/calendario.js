@@ -78,7 +78,7 @@ window.CURSO = {
       "fecha": "12-04-2027",
       "tema": "Consultas, reportes REST y CORS",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
       "tieneGuia": true,
       "rama": "semana-05",
       "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-05-consultas-reportes-cors.md",

@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 5 · Consultas, reportes REST y CORS · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Sigue una página de productos, un reporte de ventas y un preflight CORS de punta a punta; juega con la paginación y el orden, simula el preflight del navegador y revisa las respuestas reales de la rama semana-05.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .flecha.error.activa { stroke: var(--error); }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 11px; font-family: var(--fuente); }
+
+    .lab input[type="number"], .lab input[type="text"] {
+      font: inherit; min-height: 40px; padding: .3rem .6rem; width: 100%; max-width: 100%;
+      border: 1px solid var(--borde); border-radius: 8px;
+      background: var(--superficie); color: var(--texto);
+    }
+    .lab select { width: 100%; max-width: 100%; }
+    .lab input:focus-visible, .lab select:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+    .lab .ayuda { font-size: .82rem; color: var(--texto-suave); margin: -.15rem 0 0; }
+    .fila-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; }
+    .fila-campos .campo { margin-bottom: .6rem; }
+    @media (max-width: 480px) { .fila-campos { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+    .orden { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: .6rem; }
+    .orden .campo { margin-bottom: .6rem; }
+    .lab .check { display: flex; gap: .5rem; align-items: center; font-weight: 500; font-size: .92rem; margin: .2rem 0 .8rem; }
+    .lab .check input { width: 18px; height: 18px; accent-color: var(--acento); }
+    .botonera { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 .9rem; }
+    .botonera .boton { font-size: .82rem; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+    .subtitulo { margin-top: 1.75rem; }
+    pre.compacto { white-space: pre-wrap; word-break: break-word; }
+    .insignia { display: inline-block; font-size: .75rem; font-weight: 700; padding: .15rem .55rem; border-radius: 999px; border: 1px solid var(--borde); color: var(--texto-suave); background: var(--superficie-2); margin-left: .4rem; vertical-align: middle; }
+    .insignia.real { border-color: var(--ok); color: var(--ok); background: var(--ok-suave); }
+    .insignia.sim { border-color: var(--aviso); color: var(--aviso); background: var(--aviso-suave); }
+    .tabla-marco { overflow-x: auto; }
+    table.datos { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    table.datos th, table.datos td { padding: .35rem .5rem; border-bottom: 1px solid var(--borde); text-align: left; }
+    table.datos th[scope="col"] { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--texto-suave); }
+    table.datos td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+    table.datos tr.fuera td, table.datos tr.fuera th { opacity: .45; }
+    table.datos tr.en-pagina { background: var(--acento-suave); }
+    table.datos .marca-pag { font-size: .72rem; font-weight: 700; color: var(--acento); }
+    .metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: .5rem; margin: .6rem 0 .8rem; }
+    .metrica { border: 1px solid var(--borde); border-radius: 8px; padding: .45rem .6rem; background: var(--superficie-2); }
+    .metrica span { display: block; font-size: .72rem; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .03em; }
+    .metrica strong { font-family: var(--mono); font-size: 1.05rem; }
+    ul.cabeceras { list-style: none; margin: .4rem 0 .8rem; padding: 0; font-family: var(--mono); font-size: .82rem; }
+    ul.cabeceras li { padding: .2rem .5rem; border-left: 3px solid var(--borde); margin-bottom: .2rem; word-break: break-all; }
+    ul.cabeceras li.cors { border-left-color: var(--ok); background: var(--ok-suave); }
+    ul.cabeceras li.falta { border-left-color: var(--error); background: var(--error-suave); }
+    ul.cabeceras li.vary { border-left-color: var(--acento); }
+    .navegador { margin-top: .6rem; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 1 · Semana 5 · <span data-dato="fecha"></span></span>
+      <h1>Consultas, reportes REST y CORS</h1>
+      <p>Una aplicación Angular en <code>http://localhost:4200</code> le pide datos a tu API en <code>http://localhost:8080</code>. Sigue el <strong>preflight</strong> CORS, una <strong>página</strong> de productos y el <strong>reporte</strong> de noviembre que calcula Oracle. Después juega con la paginación, simula preflights desde distintos orígenes y revisa las respuestas reales de la rama.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-05</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. De la página de Angular a Oracle, y de vuelta</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. El círculo muestra qué viaja en cada momento: <span style="color:var(--acento)">●</span> petición, <span style="color:#7c3aed">●</span> SQL, <span style="color:var(--ok)">●</span> respuesta y <span style="color:var(--error)">●</span> error.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama del flujo (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 900 300" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Flujo de una consulta desde el navegador hasta Oracle</title>
+          <desc id="svg-desc">Arriba, de izquierda a derecha: Navegador, filtro CORS de /api/** (CorsConfig), Controller, Service, Repository y Oracle. Abajo: el manejador global de excepciones bajo el controlador y los DTO de respuesta (PaginaResponse y los records del reporte) bajo el repositorio.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <g data-flechas></g>
+          <g data-nodos></g>
+          <g class="paquete" data-paquete>
+            <circle r="17" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>GET</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Laboratorio ===================== -->
+    <section id="laboratorio" aria-labelledby="t-lab">
+      <h2 id="t-lab">2. Laboratorio: pagina, simula, comprueba</h2>
+      <p class="bajada">Los datos son los reales de la rama <code>semana-05</code>: los 8 productos de los scripts 01/02 y las 6 ventas de <code>04_ventas_ejemplo.sql</code>. Cuando una combinación coincide con una petición capturada en la rama verás la insignia <span class="insignia real">real</span>; las demás se calculan con las mismas reglas del código y llevan <span class="insignia sim">simulada</span>.</p>
+
+      <!-- 2a. Paginación -->
+      <h3 class="subtitulo" id="t-pag">2a. Simulador de paginación, orden y búsqueda</h3>
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-pag onsubmit="return false" aria-labelledby="t-pag">
+          <p class="archivo">casos capturados en la rama</p>
+          <div class="botonera" data-pag-presets></div>
+          <div class="fila-campos">
+            <div class="campo">
+              <label for="pag-q">q (buscar en el nombre)</label>
+              <input type="text" id="pag-q" name="q" autocomplete="off" spellcheck="false" placeholder="vacío = sin filtro">
+            </div>
+            <div class="campo">
+              <label for="pag-cat">categoriaId</label>
+              <select id="pag-cat" name="categoriaId">
+                <option value="">(sin filtro)</option>
+                <option value="1">1 · Bebidas</option>
+                <option value="2">2 · Abarrotes</option>
+                <option value="3">3 · Limpieza</option>
+                <option value="99">99 · (no existe)</option>
+              </select>
+            </div>
+          </div>
+          <div class="fila-campos">
+            <div class="campo">
+              <label for="pag-page">page (empieza en 0)</label>
+              <input type="number" id="pag-page" name="page" min="0" max="99" step="1" inputmode="numeric" placeholder="vacío = 0">
+            </div>
+            <div class="campo">
+              <label for="pag-size">size</label>
+              <input type="number" id="pag-size" name="size" min="1" max="1000" step="1" inputmode="numeric" placeholder="vacío = 10">
+            </div>
+          </div>
+          <div class="orden">
+            <div class="campo">
+              <label for="pag-s1">sort (1.º criterio)</label>
+              <select id="pag-s1" name="s1">
+                <option value="">(por defecto: id)</option>
+                <option value="id">id</option>
+                <option value="nombre">nombre</option>
+                <option value="precio">precio</option>
+                <option value="stock">stock</option>
+                <option value="categoria.nombre">categoria.nombre</option>
+                <option value="precioo">precioo (no existe)</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="pag-d1">dirección</label>
+              <select id="pag-d1" name="d1"><option value="">asc</option><option value="desc">desc</option></select>
+            </div>
+          </div>
+          <div class="orden">
+            <div class="campo">
+              <label for="pag-s2">sort (2.º criterio)</label>
+              <select id="pag-s2" name="s2">
+                <option value="">(ninguno)</option>
+                <option value="id">id</option>
+                <option value="nombre">nombre</option>
+                <option value="precio">precio</option>
+                <option value="stock">stock</option>
+                <option value="categoria.nombre">categoria.nombre</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="pag-d2">dirección</label>
+              <select id="pag-d2" name="d2"><option value="">asc</option><option value="desc">desc</option></select>
+            </div>
+          </div>
+          <p class="ayuda"><code>@PageableDefault(size = 10, sort = "id")</code> · <code>max-page-size: 50</code></p>
+          <p class="archivo">terminal</p>
+          <pre class="compacto"><code data-pag-curl></code></pre>
+          <p class="archivo">Pageable que arma Spring MVC</p>
+          <pre class="compacto"><code data-pag-pageable></code></pre>
+          <h3 style="margin-top:1rem">Los 8 productos en el orden pedido</h3>
+          <div class="tabla-marco">
+            <table class="datos">
+              <caption class="sr-only" style="position:absolute;left:-9999px">Productos filtrados y ordenados; resaltados los de la página</caption>
+              <thead><tr><th scope="col">#</th><th scope="col">id</th><th scope="col">nombre</th><th scope="col">precio</th><th scope="col">stock</th><th scope="col">categoría</th></tr></thead>
+              <tbody data-pag-tabla></tbody>
+            </table>
+          </div>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <div data-pag-resumen></div>
+          <div class="metricas" data-pag-metricas></div>
+          <h3>Respuesta <span data-pag-insignia></span></h3>
+          <div class="http-linea" data-pag-estado></div>
+          <pre class="compacto" data-pag-cuerpo></pre>
+          <p class="archivo">SQL en la consola (show-sql)</p>
+          <pre class="compacto"><code data-pag-sql></code></pre>
+          <p class="bajada" style="margin-top:.75rem" data-pag-leccion></p>
+        </div>
+      </div>
+
+      <!-- 2b. CORS -->
+      <h3 class="subtitulo" id="t-cors">2b. Simulador de preflight CORS</h3>
+      <p class="bajada">Elige quién llama, a qué ruta y con qué método. El simulador aplica las reglas de <code>CorsConfig</code> y de <code>DefaultCorsProcessor</code> de Spring, y te muestra la respuesta tal como la imprime <code>curl -i</code>.</p>
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-cors onsubmit="return false" aria-labelledby="t-cors">
+          <p class="archivo">casos capturados en la rama</p>
+          <div class="botonera" data-cors-presets></div>
+          <div class="campo">
+            <label for="cors-origen">Origin (quién llama)</label>
+            <select id="cors-origen" name="origen">
+              <option value="http://localhost:4200">http://localhost:4200 · Angular (ng serve)</option>
+              <option value="http://127.0.0.1:4200">http://127.0.0.1:4200 · mismo equipo, otro host</option>
+              <option value="http://localhost:4201">http://localhost:4201 · otro puerto</option>
+              <option value="https://localhost:4200">https://localhost:4200 · otro esquema</option>
+              <option value="http://sitio-malicioso.com">http://sitio-malicioso.com · página ajena</option>
+              <option value="">(sin Origin) · curl, Postman u otro backend</option>
+            </select>
+          </div>
+          <fieldset class="campo">
+            <legend>Tipo de petición</legend>
+            <div class="opciones">
+              <label><input type="radio" name="tipo" value="preflight" checked> Preflight (OPTIONS)</label>
+              <label><input type="radio" name="tipo" value="real"> Petición real</label>
+            </div>
+          </fieldset>
+          <div class="fila-campos">
+            <div class="campo">
+              <label for="cors-ruta">Ruta</label>
+              <select id="cors-ruta" name="ruta">
+                <option value="/api/v1/productos">/api/v1/productos</option>
+                <option value="/api/v1/productos/1">/api/v1/productos/1</option>
+                <option value="/api/v1/productos/stock-bajo?umbral=30">/api/v1/productos/stock-bajo?umbral=30</option>
+                <option value="/api/v1/ventas">/api/v1/ventas</option>
+                <option value="/actuator/health">/actuator/health</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="cors-metodo">Método</label>
+              <select id="cors-metodo" name="metodo">
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="DELETE">DELETE</option>
+                <option value="TRACE">TRACE</option>
+              </select>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" name="json" checked> Envía <code>Content-Type: application/json</code></label>
+          <div class="campo">
+            <label for="cors-config">sales.cors.allowed-origins</label>
+            <select id="cors-config" name="config">
+              <option value="http://localhost:4200">http://localhost:4200 (la de la rama)</option>
+              <option value="http://localhost:4200/">http://localhost:4200/ (con barra final)</option>
+              <option value="http://localhost:4200,http://127.0.0.1:4200">http://localhost:4200,http://127.0.0.1:4200</option>
+            </select>
+          </div>
+          <p class="ayuda" data-cors-ayuda></p>
+          <p class="archivo">terminal</p>
+          <pre class="compacto"><code data-cors-curl></code></pre>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <div data-cors-resumen></div>
+          <h3>Respuesta <span data-cors-insignia></span></h3>
+          <div class="http-linea" data-cors-estado></div>
+          <ul class="cabeceras" data-cors-cabeceras></ul>
+          <pre class="compacto" data-cors-cuerpo></pre>
+          <div class="navegador" data-cors-navegador></div>
+          <p class="bajada" style="margin-top:.75rem" data-cors-leccion></p>
+        </div>
+      </div>
+
+      <!-- 2c. Reportes y errores reales -->
+      <h3 class="subtitulo" id="t-casos">2c. Reportes, filtros y errores 400 (respuestas reales)</h3>
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-casos onsubmit="return false" aria-labelledby="t-casos">
+          <div class="campo">
+            <label for="caso">Petición</label>
+            <select id="caso" name="caso">
+              <optgroup label="Reportes">
+                <option value="repNov" selected>GET /ventas/reporte noviembre</option>
+                <option value="repDic">GET /ventas/reporte diciembre</option>
+                <option value="repEne">GET /ventas/reporte enero 2027 (sin ventas)</option>
+                <option value="topTodo">GET /ventas/top-productos (sin rango)</option>
+                <option value="topNov">GET /ventas/top-productos noviembre, limite=3</option>
+              </optgroup>
+              <optgroup label="Filtros de ventas">
+                <option value="venNov">GET /ventas noviembre</option>
+                <option value="venAnu">GET /ventas noviembre, estado=ANULADA</option>
+                <option value="venDic">GET /ventas REGISTRADA desde 2026-12-01</option>
+                <option value="stock40">GET /productos/stock-bajo?umbral=40</option>
+              </optgroup>
+              <optgroup label="Errores 400">
+                <option value="faltaHasta">reporte sin hasta</option>
+                <option value="alReves">reporte con desde posterior a hasta</option>
+                <option value="fecha1345">ventas?desde=2026-13-45</option>
+                <option value="fechaBarras">ventas?desde=01/11/2026</option>
+                <option value="pagada">ventas?estado=PAGADA</option>
+                <option value="limite0">top-productos?limite=0</option>
+                <option value="limite100">top-productos?limite=100</option>
+                <option value="umbralNeg">stock-bajo?umbral=-5</option>
+                <option value="umbralDiez">stock-bajo?umbral=diez</option>
+              </optgroup>
+            </select>
+          </div>
+          <p class="archivo">terminal</p>
+          <pre class="compacto"><code data-caso-curl></code></pre>
+          <div data-caso-extra></div>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>Piezas que intervienen</h3>
+          <ul class="capas" data-caso-capas></ul>
+          <h3>Respuesta <span class="insignia real">real</span></h3>
+          <div class="http-linea" data-caso-estado></div>
+          <pre class="compacto" data-caso-cuerpo></pre>
+          <div data-caso-sql></div>
+          <p class="bajada" style="margin-top:.75rem" data-caso-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">3. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 5;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre class="compacto"><code>' + esc(texto) + '</code></pre>';
+    }
+    function estadoHtml(clase, icono, titulo, detalle) {
+      return '<div class="estado ' + clase + '"><span class="icono" aria-hidden="true">' + icono + '</span><div><strong>' + titulo + '</strong>' + detalle + '</div></div>';
+    }
+    var TEXTO_ESTADO = { 200: 'OK', 201: 'Created', 400: 'Bad Request', 403: 'Forbidden', 404: 'Not Found' };
+    // curl -i muestra la línea de estado sin el texto (Tomcat ya no lo envía): "HTTP/1.1 200"
+    function lineaCurl(cod) { return '<span class="c' + String(cod)[0] + '">HTTP/1.1 ' + cod + '</span> · <span>' + TEXTO_ESTADO[cod] + '</span>'; }
+    function lineaHttp(codigo, extra) {
+      return '<span class="c' + String(codigo)[0] + '">HTTP/1.1 ' + codigo + ' ' + TEXTO_ESTADO[codigo] + '</span>' + (extra ? ' · <span>' + esc(extra) + '</span>' : '');
+    }
+
+    // ================= Datos reales =================
+    var PRODUCTOS = [
+      { id: 1, nombre: 'Agua mineral 625 ml', precio: 1.5, stock: 120, categoria: { id: 1, nombre: 'Bebidas' } },
+      { id: 2, nombre: 'Gaseosa 1.5 L', precio: 6.9, stock: 60, categoria: { id: 1, nombre: 'Bebidas' } },
+      { id: 3, nombre: 'Arroz extra 5 kg', precio: 22.5, stock: 40, categoria: { id: 2, nombre: 'Abarrotes' } },
+      { id: 4, nombre: 'Aceite vegetal 1 L', precio: 9.8, stock: 35, categoria: { id: 2, nombre: 'Abarrotes' } },
+      { id: 5, nombre: 'Detergente 2 kg', precio: 18.9, stock: 25, categoria: { id: 3, nombre: 'Limpieza' } },
+      { id: 6, nombre: 'Jugo de naranja 1 L', precio: 5.4, stock: 45, categoria: { id: 1, nombre: 'Bebidas' } },
+      { id: 7, nombre: 'Azúcar rubia 1 kg', precio: 4.2, stock: 80, categoria: { id: 2, nombre: 'Abarrotes' } },
+      { id: 8, nombre: 'Lejía 1 L', precio: 3.5, stock: 50, categoria: { id: 3, nombre: 'Limpieza' } }
+    ];
+    var REPORTE_NOV = '{"desde":"2026-11-01","hasta":"2026-11-30","agregado":{"cantidadVentas":3,"totalVendido":172.8,"ticketPromedio":57.60},"ventas":[{"id":4,"fecha":"2026-11-25T19:30:00","estado":"REGISTRADA","total":58.8,"cantidadDetalles":3},{"id":2,"fecha":"2026-11-10T17:40:00","estado":"REGISTRADA","total":91.2,"cantidadDetalles":3},{"id":1,"fecha":"2026-11-03T09:15:00","estado":"REGISTRADA","total":22.8,"cantidadDetalles":2}]}';
+    var SQL_AGREGAR = 'select count(v1_0.id), coalesce(sum(v1_0.total), 0) from ventas v1_0\nwhere v1_0.estado=? and v1_0.fecha>=? and v1_0.fecha<?';
+    var SQL_RESUMIR = 'select v1_0.id, v1_0.fecha, v1_0.estado, v1_0.total,\n       (select count(*) from detalle_ventas d1_0 where v1_0.id=d1_0.id_venta)\nfrom ventas v1_0 where v1_0.estado=? and v1_0.fecha>=? and v1_0.fecha<? order by v1_0.fecha desc';
+    var SQL_TOP = 'select dv1_0.id_producto, dv1_0.nombre_producto, sum(dv1_0.cantidad), sum(dv1_0.subtotal)\nfrom detalle_ventas dv1_0 join ventas v1_0 on v1_0.id=dv1_0.id_venta\nwhere v1_0.estado=? and (? is null or v1_0.fecha>=?) and (? is null or v1_0.fecha<?)\ngroup by dv1_0.id_producto, dv1_0.nombre_producto\norder by sum(dv1_0.cantidad) desc, sum(dv1_0.subtotal) desc\nfetch first ? rows only';
+    var PREFLIGHT_OK = 'HTTP/1.1 200\nX-Trace-ID: bd56d9bb-d8ad-473b-98bb-87f41e01cd6b\nVary: Origin\nVary: Access-Control-Request-Method\nVary: Access-Control-Request-Headers\nAccess-Control-Allow-Origin: http://localhost:4200\nAccess-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE\nAccess-Control-Allow-Headers: content-type\nAccess-Control-Expose-Headers: X-Trace-ID\nAccess-Control-Max-Age: 3600\nAllow: GET, HEAD, POST, PUT, DELETE, OPTIONS, PATCH\nContent-Length: 0';
+
+    // ================= 1. Recorrido =================
+    var ANCHO = 124, ALTO = 64, X0 = 15, PASO = 148, Y_ARRIBA = 50, Y_ABAJO = 200;
+    function xIzq(col) { return X0 + col * PASO; }
+    function cx(col) { return xIzq(col) + ANCHO / 2; }
+    var nodos = [
+      { id: 'nav', titulo: 'Navegador', sub: 'página en :4200', col: 0, fila: 0 },
+      { id: 'cors', titulo: 'CORS /api/**', sub: 'CorsConfig', col: 1, fila: 0 },
+      { id: 'ctl', titulo: 'Controller', sub: '@RequestParam', col: 2, fila: 0 },
+      { id: 'srv', titulo: 'Service', sub: 'readOnly', col: 3, fila: 0 },
+      { id: 'rep', titulo: 'Repository', sub: 'JPQL · Pageable', col: 4, fila: 0 },
+      { id: 'bd', titulo: 'Oracle', sub: 'COUNT · SUM', col: 5, fila: 0 },
+      { id: 'hdl', titulo: 'Handler global', sub: '400 · 404', col: 2, fila: 1 },
+      { id: 'dto', titulo: 'DTO de salida', sub: 'PaginaResponse · records', col: 4, fila: 1 }
+    ];
+    var porId = {};
+    nodos.forEach(function (n) { porId[n.id] = n; });
+    function yNodo(n) { return n.fila === 0 ? Y_ARRIBA : Y_ABAJO; }
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = {}, refFlecha = {};
+    nodos.forEach(function (n) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo');
+      var y = yNodo(n);
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', xIzq(n.col)); r.setAttribute('y', y);
+      r.setAttribute('width', ANCHO); r.setAttribute('height', ALTO); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', cx(n.col)); t.setAttribute('y', y + ALTO / 2 - 4); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', cx(n.col)); s.setAttribute('y', y + ALTO / 2 + 15); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo[n.id] = g;
+    });
+    function flecha(id, d, dosPuntas) {
+      var p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', d);
+      p.setAttribute('class', 'flecha');
+      p.setAttribute('marker-end', 'url(#punta)');
+      if (dosPuntas) p.setAttribute('marker-start', 'url(#punta)');
+      gFlechas.appendChild(p);
+      refFlecha[id] = p;
+    }
+    var yMedio = Y_ARRIBA + ALTO / 2, yMedioAbajo = Y_ABAJO + ALTO / 2, yBajoArriba = Y_ARRIBA + ALTO;
+    [['nav', 'cors', 0], ['cors', 'ctl', 1], ['ctl', 'srv', 2], ['srv', 'rep', 3], ['rep', 'bd', 4]].forEach(function (f) {
+      flecha(f[0] + '-' + f[1], 'M' + (xIzq(f[2]) + ANCHO + 4) + ',' + yMedio + ' L' + (xIzq(f[2] + 1) - 4) + ',' + yMedio, true);
+    });
+    // CORS rechaza y devuelve al navegador (curva por debajo)
+    flecha('cors-nav', 'M' + (cx(1) - 15) + ',' + (yBajoArriba + 4) + ' C' + (cx(1) - 15) + ',' + (yBajoArriba + 55) + ' ' + (cx(0) + 15) + ',' + (yBajoArriba + 55) + ' ' + (cx(0) + 15) + ',' + (yBajoArriba + 4), false);
+    // el repositorio produce DTO (proyecciones / página)
+    flecha('rep-dto', 'M' + cx(4) + ',' + (yBajoArriba + 4) + ' L' + cx(4) + ',' + (Y_ABAJO - 4), false);
+    // el DTO vuelve al servicio
+    flecha('dto-srv', 'M' + (xIzq(4) + 6) + ',' + (Y_ABAJO - 4) + ' L' + (xIzq(3) + ANCHO - 6) + ',' + (yBajoArriba + 4), false);
+    // excepciones al manejador
+    flecha('ctl-hdl', 'M' + cx(2) + ',' + (yBajoArriba + 4) + ' L' + cx(2) + ',' + (Y_ABAJO - 4), false);
+    flecha('srv-hdl', 'M' + (xIzq(3) + 6) + ',' + (yBajoArriba + 4) + ' L' + (xIzq(2) + ANCHO - 6) + ',' + (Y_ABAJO - 4), false);
+    // manejador → navegador
+    flecha('hdl-nav', 'M' + (xIzq(2) - 4) + ',' + yMedioAbajo + ' L' + cx(0) + ',' + yMedioAbajo + ' L' + cx(0) + ',' + (yBajoArriba + 4), false);
+    [['403 Invalid CORS request', cx(0) + 74, yBajoArriba + 62], ['400 / 404', cx(1) - 40, yMedioAbajo - 8], ['new ...(COUNT, SUM)', cx(4) + 66, Y_ABAJO - 28]].forEach(function (e) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', e[1]); t.setAttribute('y', e[2]); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('class', 'rotulo');
+      t.textContent = e[0];
+      gFlechas.appendChild(t);
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var colores = { peticion: 'var(--acento)', dto: 'var(--ok)', sql: '#7c3aed', error: 'var(--error)' };
+    var IDA = ['nav-cors', 'cors-ctl'];
+
+    var pasos = [
+      { titulo: 'Dos orígenes distintos', nodo: 'nav', carga: 'peticion', etiqueta: '4200', ruta: ['nav'], activas: [],
+        html: '<p>La página de Angular vive en <code>http://localhost:4200</code> y tu API en <code>http://localhost:8080</code>. Un <strong>origen</strong> es <em>esquema + host + puerto</em>: basta que cambie el puerto para que sean orígenes distintos.</p><p>Por la <strong>política del mismo origen</strong>, el navegador no deja que el JavaScript de la página lea respuestas de otro origen… salvo que ese origen lo autorice con cabeceras <code>Access-Control-*</code>. Eso es CORS. Ojo: lo aplica el <strong>navegador</strong>; <code>curl</code> y Postman no envían <code>Origin</code> y CORS no les afecta.</p>' },
+      { titulo: 'Preflight: el navegador pregunta antes de enviar', nodo: 'cors', carga: 'peticion', etiqueta: 'OPT', ruta: ['nav', 'cors'], activas: ['nav-cors'],
+        html: '<p>Para un <code>POST</code> con <code>Content-Type: application/json</code>, el navegador primero envía un <code>OPTIONS</code> (el <em>preflight</em>) con <code>Origin</code>, <code>Access-Control-Request-Method</code> y <code>Access-Control-Request-Headers</code>.</p>' +
+          codigo('terminal (así lo simulas)', "curl -i -X OPTIONS http://localhost:8080/api/v1/productos \\\n  -H 'Origin: http://localhost:4200' \\\n  -H 'Access-Control-Request-Method: POST' \\\n  -H 'Access-Control-Request-Headers: content-type'") +
+          codigo('CorsConfig.java', 'registry.addMapping("/api/**")\n        .allowedOrigins(allowedOrigins)          // sales.cors.allowed-origins\n        .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE")\n        .allowedHeaders("*")\n        .exposedHeaders("X-Trace-ID")\n        .maxAge(3600);') },
+      { titulo: '200: origen y método permitidos', nodo: 'nav', carga: 'dto', etiqueta: '200', ruta: ['nav', 'cors'], activas: ['nav-cors'], vuelta: true,
+        html: '<p>Spring MVC responde el preflight <strong>sin llegar al controlador</strong> (en <code>CorsConfigTest</code> se verifica con <code>verifyNoInteractions</code>). Respuesta real:</p>' +
+          codigo('respuesta real', PREFLIGHT_OK) +
+          '<p><code>Max-Age: 3600</code>: el navegador recuerda esta autorización 1 hora. <code>Expose-Headers: X-Trace-ID</code>: sin ella, el JavaScript no podría leer el id de correlación.</p>' },
+      { titulo: '💥 403: un origen que no está en la lista', nodo: 'cors', carga: 'error', etiqueta: '403', ruta: ['nav', 'cors'], activas: ['nav-cors'], errores: ['cors-nav'], error: true,
+        html: '<p>Si la página es <code>http://sitio-malicioso.com</code> (o el método es <code>TRACE</code>), <code>DefaultCorsProcessor</code> rechaza el preflight con un <strong>403</strong> de texto plano. No pasa por <code>GlobalExceptionHandler</code>: por eso no es JSON.</p>' +
+          codigo('respuesta real', 'HTTP/1.1 403\nX-Trace-ID: 70f9c13b-f93c-40f0-a86c-cd7920465d79\nVary: Origin\nVary: Access-Control-Request-Method\nVary: Access-Control-Request-Headers\nTransfer-Encoding: chunked\n\nInvalid CORS request') +
+          '<p>El navegador <strong>no envía</strong> la petición real y muestra un error de CORS en la consola.</p>' },
+      { titulo: 'GET de una página: Spring arma el Pageable', nodo: 'ctl', carga: 'peticion', etiqueta: 'GET', ruta: ['nav', 'cors', 'ctl'], activas: IDA,
+        html: '<p>Ya autorizada, la página pide <code>GET /api/v1/productos?page=0&amp;size=5&amp;sort=precio,desc</code>. Spring convierte <code>page</code>, <code>size</code> y <code>sort</code> en un <code>Pageable</code> y lo inyecta en el controlador.</p>' +
+          codigo('ProductoController.java', '@GetMapping\npublic ResponseEntity<PaginaResponse<ProductoResponse>> listar(\n        @RequestParam(required = false) String q,\n        @RequestParam(required = false) Long categoriaId,\n        @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {\n    return ResponseEntity.ok(productoService.buscar(q, categoriaId, pageable));\n}') +
+          '<p>Sin parámetros, vale <code>page=0, size=10, sort=id</code>. Con <code>?size=1000</code>, <code>max-page-size: 50</code> lo recorta a 50.</p>' },
+      { titulo: 'El servicio elige la consulta', nodo: 'srv', carga: 'peticion', etiqueta: 'q?', ruta: ['nav', 'cors', 'ctl', 'srv'], activas: IDA.concat(['ctl-srv']),
+        html: '<p>Sin <code>q</code> ni <code>categoriaId</code> usa <code>findAll(pageable)</code>. Con texto, <code>findByNombreContainingIgnoreCase</code>; con categoría, primero verifica que exista (si no, 404).</p>' +
+          codigo('ProductoServiceImpl.java', 'boolean conTexto = StringUtils.hasText(q);   // null, "" y "   " = sin filtro\n...\npagina = conTexto\n        ? productoRepository.findByNombreContainingIgnoreCase(q.trim(), pageable)\n        : productoRepository.findAll(pageable);\nreturn PaginaResponse.de(pagina.map(productoMapper::toResponse));') },
+      { titulo: 'Dos SQL: la página y el conteo', nodo: 'bd', carga: 'sql', etiqueta: 'SQL', ruta: ['nav', 'cors', 'ctl', 'srv', 'rep', 'bd'], activas: IDA.concat(['ctl-srv', 'srv-rep', 'rep-bd']),
+        html: '<p>Con un <code>Pageable</code>, Spring Data envía la página y, para saber el total, un <code>COUNT</code>:</p>' +
+          codigo('consola (real)', 'select p1_0.id, ..., c1_0.nombre, ... from productos p1_0 join categorias c1_0 on c1_0.id=p1_0.id_categoria\norder by p1_0.precio desc offset ? rows fetch first ? rows only\nselect count(p1_0.id) from productos p1_0') +
+          '<p>En la página 0 Hibernate omite el <code>offset</code>. Y si la página llega <strong>incompleta</strong> (pediste 5, llegaron 3), Spring Data ya conoce el total y <strong>se salta el COUNT</strong>. Pruébalo en el laboratorio 2a.</p>' },
+      { titulo: 'PaginaResponse: un contrato propio y plano', nodo: 'dto', carga: 'dto', etiqueta: 'DTO', ruta: ['nav', 'cors', 'ctl', 'srv', 'rep', 'bd', 'dto'], activas: ['rep-dto', 'dto-srv'], vuelta: true,
+        html: '<p>¿Por qué no devolver el <code>Page</code> tal cual? Porque Spring Data lo desaconseja con este WARN real:</p>' +
+          codigo('consola (real)', 'WARN  o.s.d.w.c.SpringDataJackson3Configuration$PageModule$WarningLoggingModifier - Serializing PageImpl instances as-is is not supported, meaning that there is no guarantee about the stability of the resulting JSON structure!') +
+          codigo('PaginaResponse.java', 'public record PaginaResponse<T>(List<T> content, int page, int size, long totalElements,\n                                int totalPages, boolean first, boolean last) {\n    public static <T> PaginaResponse<T> de(Page<T> pagina) { ... }\n}') +
+          '<p>Respuesta real: <code>{"content":[arroz, detergente, aceite, gaseosa, jugo],"page":0,"size":5,"totalElements":8,"totalPages":2,"first":true,"last":false}</code>.</p>' },
+      { titulo: 'Reporte: el controlador convierte las fechas', nodo: 'ctl', carga: 'peticion', etiqueta: 'GET', ruta: ['nav', 'cors', 'ctl'], activas: IDA,
+        html: '<p>Ahora <code>GET /api/v1/ventas/reporte?desde=2026-11-01&amp;hasta=2026-11-30</code>. Ambas fechas son obligatorias y deben venir como <code>yyyy-MM-dd</code>:</p>' +
+          codigo('VentaController.java', '@GetMapping("/reporte")\npublic ResponseEntity<VentaReporte> reporte(\n        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,\n        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {\n    return ResponseEntity.ok(ventaService.reporte(desde, hasta));\n}') +
+          '<p>El servicio valida el rango y lo convierte en <strong>medio abierto</strong>: <code>[2026-11-01T00:00, 2026-12-01T00:00)</code>. Así entra todo el día 30, hasta las 23:59:59.</p>' },
+      { titulo: 'Oracle cuenta y suma: una sola fila', nodo: 'bd', carga: 'sql', etiqueta: 'Σ', ruta: ['nav', 'cors', 'ctl', 'srv', 'rep', 'bd'], activas: IDA.concat(['ctl-srv', 'srv-rep', 'rep-bd']),
+        html: '<p>La constructor expression le pide a Hibernate que arme el DTO con el resultado:</p>' +
+          codigo('VentaRepository.java', 'SELECT new pe.edu.upeu.sales.ventas.venta.dto.VentaAgregado(COUNT(v), COALESCE(SUM(v.total), 0))\nFROM Venta v\nWHERE v.estado = :estado AND v.fecha >= :desde AND v.fecha < :hasta') +
+          codigo('consola (real)', SQL_AGREGAR) +
+          '<p>Solo cuentan las <code>REGISTRADA</code>: la venta 3 (anulada, 37.80) queda fuera. Oracle devuelve <strong>3</strong> y <strong>172.8</strong>.</p>' },
+      { titulo: 'El constructor calcula el ticket promedio', nodo: 'dto', carga: 'dto', etiqueta: 'DTO', ruta: ['nav', 'cors', 'ctl', 'srv', 'rep', 'bd', 'dto'], activas: ['rep-dto', 'dto-srv'], vuelta: true,
+        html: codigo('VentaAgregado.java', 'public record VentaAgregado(long cantidadVentas, BigDecimal totalVendido, BigDecimal ticketPromedio) {\n    public VentaAgregado(long cantidadVentas, BigDecimal totalVendido) {   // el que usa JPQL\n        this(cantidadVentas, totalVendido, cantidadVentas == 0\n                ? BigDecimal.ZERO\n                : totalVendido.divide(BigDecimal.valueOf(cantidadVentas), 2, RoundingMode.HALF_UP));\n    }\n}') +
+          '<p>172.80 / 3 = <strong>57.60</strong>. <code>COUNT</code> devuelve <code>Long</code>: si el constructor recibiera <code>int</code>, la app <strong>no arrancaría</strong> (<code>Missing constructor for type \'VentaAgregado\'</code>). Luego <code>resumir</code> trae cada venta con <code>SIZE(v.detalles)</code> y se responde:</p>' +
+          codigo('respuesta real 200', REPORTE_NOV) },
+      { titulo: '💥 Un rango al revés: 400 claro', nodo: 'hdl', carga: 'error', etiqueta: '400', ruta: ['nav', 'cors', 'ctl', 'srv', 'hdl'], activas: IDA.concat(['ctl-srv']), errores: ['srv-hdl', 'hdl-nav'], error: true,
+        html: '<p><code>?desde=2026-12-31&amp;hasta=2026-12-01</code> no es un rango vacío: es un error del cliente. La regla vive en el servicio (la usan los 3 endpoints de ventas) y lanza <code>SolicitudInvalidaException</code>:</p>' +
+          codigo('respuesta real 400', '{"timestamp":"2026-12-07T21:54:26.934006Z","status":400,"error":"Bad Request",\n "message":"La fecha \'desde\' (2026-12-31) no puede ser posterior a la fecha \'hasta\' (2026-12-01)",\n "path":"/api/v1/ventas/reporte"}') +
+          '<p>Otros 400 de la semana salen del controlador sin llegar al servicio (flecha directa al manejador): falta <code>hasta</code>, fecha <code>2026-13-45</code>, <code>estado=PAGADA</code>, <code>limite=100</code>, <code>sort=precioo</code>. Revísalos en el laboratorio 2c.</p>' }
+    ];
+
+    function mostrar(i, paso) {
+      var enRuta = {};
+      (paso.ruta || []).forEach(function (id) { enRuta[id] = true; });
+      nodos.forEach(function (n) {
+        var g = refNodo[n.id];
+        var activo = n.id === paso.nodo;
+        g.classList.toggle('activo', activo && !paso.error);
+        g.classList.toggle('error', activo && !!paso.error);
+        g.classList.toggle('visitado', !activo && !!enRuta[n.id]);
+      });
+      Object.keys(refFlecha).forEach(function (k) {
+        var f = refFlecha[k];
+        f.classList.remove('activa', 'ida', 'vuelta', 'error');
+        if ((paso.errores || []).indexOf(k) >= 0) f.classList.add('activa', 'error');
+        else if (paso.activas.indexOf(k) >= 0) f.classList.add('activa', paso.vuelta ? 'vuelta' : 'ida');
+      });
+      var n = porId[paso.nodo];
+      var y = n.fila === 0 ? Y_ARRIBA - 22 : Y_ABAJO + ALTO + 22;
+      paquete.setAttribute('transform', 'translate(' + cx(n.col) + ',' + y + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+    }
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ================= 2a. Paginación =================
+    var formPag = document.querySelector('[data-pag]');
+    var sPag = {
+      presets: formPag.querySelector('[data-pag-presets]'),
+      curl: formPag.querySelector('[data-pag-curl]'),
+      pageable: formPag.querySelector('[data-pag-pageable]'),
+      tabla: formPag.querySelector('[data-pag-tabla]'),
+      resumen: document.querySelector('[data-pag-resumen]'),
+      metricas: document.querySelector('[data-pag-metricas]'),
+      insignia: document.querySelector('[data-pag-insignia]'),
+      estado: document.querySelector('[data-pag-estado]'),
+      cuerpo: document.querySelector('[data-pag-cuerpo]'),
+      sql: document.querySelector('[data-pag-sql]'),
+      leccion: document.querySelector('[data-pag-leccion]')
+    };
+    var CAMPOS_SQL = { id: 'p1_0.id', nombre: 'p1_0.nombre', precio: 'p1_0.precio', stock: 'p1_0.stock', 'categoria.nombre': 'c1_0.nombre' };
+    var VALIDOS = ['id', 'nombre', 'precio', 'stock', 'categoria.nombre'];
+    function valorDe(p, campo) { return campo === 'categoria.nombre' ? p.categoria.nombre : p[campo]; }
+    function comparar(a, b) { return a < b ? -1 : a > b ? 1 : 0; }   // orden binario, como Oracle por defecto
+
+    // Casos capturados en la rama (estado del formulario + cuerpo real).
+    var PRESETS = [
+      { etiqueta: 'page=0&size=5&sort=precio,desc', estado: { q: '', cat: '', page: '0', size: '5', s1: 'precio', d1: 'desc', s2: '', d2: '' },
+        real: '{"content":[{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25,"categoria":{"id":3,"nombre":"Limpieza"}},{"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":2,"nombre":"Gaseosa 1.5 L","precio":6.9,"stock":60,"categoria":{"id":1,"nombre":"Bebidas"}},{"id":6,"nombre":"Jugo de naranja 1 L","precio":5.4,"stock":45,"categoria":{"id":1,"nombre":"Bebidas"}}],"page":0,"size":5,"totalElements":8,"totalPages":2,"first":true,"last":false}' },
+      { etiqueta: 'page=1&size=5&sort=precio,desc', estado: { q: '', cat: '', page: '1', size: '5', s1: 'precio', d1: 'desc', s2: '', d2: '' },
+        real: '{"content":[{"id":7,"nombre":"Azúcar rubia 1 kg","precio":4.2,"stock":80,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":8,"nombre":"Lejía 1 L","precio":3.5,"stock":50,"categoria":{"id":3,"nombre":"Limpieza"}},{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120,"categoria":{"id":1,"nombre":"Bebidas"}}],"page":1,"size":5,"totalElements":8,"totalPages":2,"first":false,"last":true}' },
+      { etiqueta: '(sin parámetros)', estado: { q: '', cat: '', page: '', size: '', s1: '', d1: '', s2: '', d2: '' },
+        real: '{"content":[{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120,"categoria":{"id":1,"nombre":"Bebidas"}},{"id":2,"nombre":"Gaseosa 1.5 L","precio":6.9,"stock":60,"categoria":{"id":1,"nombre":"Bebidas"}},{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25,"categoria":{"id":3,"nombre":"Limpieza"}},{"id":6,"nombre":"Jugo de naranja 1 L","precio":5.4,"stock":45,"categoria":{"id":1,"nombre":"Bebidas"}},{"id":7,"nombre":"Azúcar rubia 1 kg","precio":4.2,"stock":80,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":8,"nombre":"Lejía 1 L","precio":3.5,"stock":50,"categoria":{"id":3,"nombre":"Limpieza"}}],"page":0,"size":10,"totalElements":8,"totalPages":1,"first":true,"last":true}' },
+      { etiqueta: 'q=AGUA', estado: { q: 'AGUA', cat: '', page: '', size: '', s1: '', d1: '', s2: '', d2: '' },
+        real: '{"content":[{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120,"categoria":{"id":1,"nombre":"Bebidas"}}],"page":0,"size":10,"totalElements":1,"totalPages":1,"first":true,"last":true}' },
+      { etiqueta: 'q=a&categoriaId=2&sort=nombre', estado: { q: 'a', cat: '2', page: '', size: '', s1: 'nombre', d1: '', s2: '', d2: '' },
+        real: '{"content":[{"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":7,"nombre":"Azúcar rubia 1 kg","precio":4.2,"stock":80,"categoria":{"id":2,"nombre":"Abarrotes"}}],"page":0,"size":10,"totalElements":3,"totalPages":1,"first":true,"last":true}' },
+      { etiqueta: 'q=xyz', estado: { q: 'xyz', cat: '', page: '', size: '', s1: '', d1: '', s2: '', d2: '' },
+        real: '{"content":[],"page":0,"size":10,"totalElements":0,"totalPages":0,"first":true,"last":true}' },
+      { etiqueta: 'sort=categoria.nombre,asc&sort=precio,desc&size=3', estado: { q: '', cat: '', page: '', size: '3', s1: 'categoria.nombre', d1: '', s2: 'precio', d2: 'desc' },
+        real: '{"content":[{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":7,"nombre":"Azúcar rubia 1 kg","precio":4.2,"stock":80,"categoria":{"id":2,"nombre":"Abarrotes"}}],"page":0,"size":3,"totalElements":8,"totalPages":3,"first":true,"last":false}' },
+      { etiqueta: 'size=1000', estado: { q: '', cat: '', page: '', size: '1000', s1: '', d1: '', s2: '', d2: '' },
+        real: '{"content":[{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120,"categoria":{"id":1,"nombre":"Bebidas"}},{"id":2,"nombre":"Gaseosa 1.5 L","precio":6.9,"stock":60,"categoria":{"id":1,"nombre":"Bebidas"}},{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25,"categoria":{"id":3,"nombre":"Limpieza"}},{"id":6,"nombre":"Jugo de naranja 1 L","precio":5.4,"stock":45,"categoria":{"id":1,"nombre":"Bebidas"}},{"id":7,"nombre":"Azúcar rubia 1 kg","precio":4.2,"stock":80,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":8,"nombre":"Lejía 1 L","precio":3.5,"stock":50,"categoria":{"id":3,"nombre":"Limpieza"}}],"page":0,"size":50,"totalElements":8,"totalPages":1,"first":true,"last":true}' },
+      { etiqueta: 'categoriaId=99', estado: { q: '', cat: '99', page: '', size: '', s1: '', d1: '', s2: '', d2: '' },
+        real: '{"timestamp":"2026-12-07T21:54:14.570304Z","status":404,"error":"Not Found","message":"Categoría no encontrada: 99","path":"/api/v1/productos"}' },
+      { etiqueta: 'sort=precioo,desc', estado: { q: '', cat: '', page: '', size: '', s1: 'precioo', d1: 'desc', s2: '', d2: '' },
+        real: '{"timestamp":"2026-12-07T21:54:14.583300Z","status":400,"error":"Bad Request","message":"No se puede ordenar ni filtrar por \'precioo\'","path":"/api/v1/productos"}' }
+    ];
+    var CLAVES = ['q', 'cat', 'page', 'size', 's1', 'd1', 's2', 'd2'];
+    var NOMBRES_FORM = { q: 'q', cat: 'categoriaId', page: 'page', size: 'size', s1: 's1', d1: 'd1', s2: 's2', d2: 'd2' };
+    function leerPag() {
+      var e = {};
+      CLAVES.forEach(function (k) { e[k] = formPag[NOMBRES_FORM[k]].value; });
+      e.page = e.page.trim(); e.size = e.size.trim();
+      return e;
+    }
+    function escribirPag(e) { CLAVES.forEach(function (k) { formPag[NOMBRES_FORM[k]].value = e[k]; }); }
+    function presetDe(e) {
+      return PRESETS.filter(function (p) { return CLAVES.every(function (k) { return p.estado[k] === e[k]; }); })[0];
+    }
+    PRESETS.forEach(function (p) {
+      var b = Curso.el('button', { type: 'button', class: 'boton', texto: p.etiqueta === '(sin parámetros)' ? 'sin parámetros' : '?' + p.etiqueta });
+      b.addEventListener('click', function () { escribirPag(p.estado); simularPag(); });
+      sPag.presets.appendChild(b);
+    });
+
+    function simularPag() {
+      var e = leerPag();
+      // URL en el orden en que se escriben los parámetros
+      var params = [];
+      if (e.q !== '') params.push('q=' + encodeURIComponent(e.q).replace(/%20/g, '+'));
+      if (e.cat !== '') params.push('categoriaId=' + e.cat);
+      if (e.page !== '') params.push('page=' + e.page);
+      if (e.size !== '') params.push('size=' + e.size);
+      if (e.s1 !== '') params.push('sort=' + e.s1 + (e.d1 ? ',' + e.d1 : ''));
+      if (e.s2 !== '') params.push('sort=' + e.s2 + (e.d2 ? ',' + e.d2 : ''));
+      var url = 'http://localhost:8080/api/v1/productos' + (params.length ? '?' + params.join('&') : '');
+      sPag.curl.textContent = "curl -s -w '\\nHTTP %{http_code}\\n' '" + url + "'";
+
+      var page = e.page === '' ? 0 : Math.max(0, parseInt(e.page, 10) || 0);
+      var pedido = e.size === '' ? 10 : Math.max(1, parseInt(e.size, 10) || 1);
+      var size = Math.min(pedido, 50);
+      var orden = [];
+      if (e.s1 === '') orden.push({ campo: 'id', dir: 'asc' });
+      else orden.push({ campo: e.s1, dir: e.d1 || 'asc' });
+      if (e.s2 !== '') orden.push({ campo: e.s2, dir: e.d2 || 'asc' });
+      sPag.pageable.textContent = 'PageRequest.of(' + page + ', ' + size + ', Sort.by(' +
+        orden.map(function (o) { return 'Sort.Order.' + o.dir + '("' + o.campo + '")'; }).join(', ') + '))' +
+        (pedido > 50 ? '   // pediste size=' + pedido + ', max-page-size lo recorta a 50' : '') +
+        (e.size === '' || e.page === '' || e.s1 === '' ? '\n// lo que no enviaste sale de @PageableDefault(size = 10, sort = "id")' : '');
+
+      var preset = presetDe(e);
+      var cuerpo, estadoHttp, sql = [], leccion, resumen;
+      var conTexto = e.q.trim() !== '';
+      var filtrados = PRODUCTOS.filter(function (p) {
+        if (e.cat !== '' && String(p.categoria.id) !== e.cat) return false;
+        if (conTexto && p.nombre.toUpperCase().indexOf(e.q.trim().toUpperCase()) < 0) return false;
+        return true;
+      });
+      var invalido = orden.filter(function (o) { return VALIDOS.indexOf(o.campo) < 0; })[0];
+      var empate = false;
+      var ordenados = filtrados.slice().sort(function (a, b) {
+        for (var i = 0; i < orden.length; i++) {
+          if (VALIDOS.indexOf(orden[i].campo) < 0) continue;
+          var c = comparar(valorDe(a, orden[i].campo), valorDe(b, orden[i].campo));
+          if (c !== 0) return orden[i].dir === 'desc' ? -c : c;
+        }
+        empate = true;
+        return a.id - b.id;
+      });
+      var offset = page * size;
+      var contenido = ordenados.slice(offset, offset + size);
+      var where = [];
+      if (e.cat !== '') where.push('p1_0.id_categoria=?');
+      if (conTexto) where.push("upper(p1_0.nombre) like upper(?) escape '\\'");
+      var whereSql = where.length ? '\nwhere ' + where.join(' and ') : '';
+
+      sPag.metricas.innerHTML = '';
+      if (e.cat === '99') {
+        estadoHttp = 404;
+        cuerpo = preset ? preset.real : '';
+        sql.push('select c1_0.id, c1_0.descripcion, c1_0.nombre from categorias c1_0 where c1_0.id=?   ← no hay fila');
+        resumen = estadoHtml('error', '🔍', '404: la categoría no existe.', ' El servicio la busca antes de paginar (<code>buscarCategoriaOFallar</code>) y lanza <code>ResourceNotFoundException</code>.');
+        leccion = 'Filtrar por una categoría inexistente es un 404, pero una búsqueda sin coincidencias (q=xyz) es un 200 con content vacío: la categoría es un recurso que pediste; el texto es solo un filtro.';
+        if (!preset) cuerpo = '{"timestamp":"…","status":404,"error":"Not Found","message":"Categoría no encontrada: 99","path":"/api/v1/productos"}';
+      } else if (invalido) {
+        estadoHttp = 400;
+        cuerpo = '{"timestamp":"' + (preset ? '2026-12-07T21:54:14.583300Z' : '…') + '","status":400,"error":"Bad Request","message":"No se puede ordenar ni filtrar por \'' + invalido.campo + '\'","path":"/api/v1/productos"}';
+        sql.push('(ninguna: Spring Data falla al traducir el Sort antes de consultar)');
+        sql.push("Resolved [org.springframework.data.core.PropertyReferenceException: No property 'precioo' found for type 'Producto'; Did you mean 'precio']");
+        resumen = estadoHtml('error', '⛔', '400: no existe el atributo <code>precioo</code>.', ' El handler de <code>PropertyReferenceException</code> (paquete <code>org.springframework.data.core</code> en Spring Data 4) lo convierte en un 400 claro.');
+        leccion = 'sort habla de atributos de la entidad (precio, categoria.nombre), no de columnas. Un nombre mal escrito ya no es un 500.';
+      } else {
+        estadoHttp = 200;
+        var total = filtrados.length;
+        var totalPages = Math.ceil(total / size);
+        var obj = { content: contenido, page: page, size: size, totalElements: total, totalPages: totalPages, first: page === 0, last: !(page + 1 < totalPages) };
+        cuerpo = JSON.stringify(obj);
+        if (e.cat !== '') sql.push('select c1_0.id, c1_0.descripcion, c1_0.nombre from categorias c1_0 where c1_0.id=?');
+        sql.push('select p1_0.id, ..., c1_0.nombre, ... from productos p1_0 join categorias c1_0 on c1_0.id=p1_0.id_categoria' + whereSql +
+          '\norder by ' + orden.map(function (o) { return CAMPOS_SQL[o.campo] + (o.dir === 'desc' ? ' desc' : ''); }).join(', ') +
+          (offset > 0 ? ' offset ? rows' : '') + ' fetch first ? rows only');
+        // PageableExecutionUtils.getPage: el COUNT se omite si ya se conoce el total
+        var sinCount = (offset === 0 && size > contenido.length) || (offset > 0 && contenido.length !== 0 && size > contenido.length);
+        if (sinCount) sql.push('-- sin select count: la página vino incompleta (' + contenido.length + ' de ' + size + ') y Spring Data deduce totalElements = ' + (offset + contenido.length));
+        else sql.push('select count(p1_0.id) from productos p1_0' + whereSql);
+        [['page', page], ['size', size], ['totalElements', total], ['totalPages', totalPages], ['first', obj.first], ['last', obj.last]].forEach(function (m) {
+          sPag.metricas.appendChild(Curso.el('div', { class: 'metrica' }, [Curso.el('span', { texto: m[0] }), Curso.el('strong', { texto: String(m[1]) })]));
+        });
+        if (total === 0) {
+          resumen = estadoHtml('aviso', '🔎', 'Sin coincidencias: 200 con content vacío.', ' Una búsqueda sin resultados no es un error.');
+          leccion = 'totalPages 0, first y last true. El frontend solo tiene que mostrar "no hay productos".';
+        } else if (contenido.length === 0) {
+          resumen = estadoHtml('aviso', '📭', 'Página fuera de rango: content vacío.', ' Hay ' + totalPages + ' página(s) (0 a ' + (totalPages - 1) + ') y pediste la ' + page + '.');
+          leccion = 'Spring no responde error por pedir una página que no existe: devuelve content vacío y los totales reales. Aquí sí se ejecutó el COUNT, porque la página vacía no dice nada del total.';
+        } else {
+          resumen = estadoHtml('ok', '📄', 'Página ' + page + ' de ' + totalPages + ' (0 a ' + (totalPages - 1) + '): ' + contenido.length + ' producto(s) de ' + total + '.', pedido > 50 ? ' Pediste ' + pedido + ', pero <code>max-page-size</code> lo dejó en 50.' : '');
+          leccion = sinCount
+            ? 'Fíjate en la SQL: no hubo COUNT. Como la página vino incompleta, el total es offset + elementos = ' + (offset + contenido.length) + '.'
+            : 'Dos SQL: la página y el COUNT para totalElements. ' + (offset === 0 ? 'En la página 0 Hibernate omite el offset.' : 'Con offset > 0 aparece "offset ? rows".');
+          if (empate && orden.length === 1 && orden[0].campo === 'categoria.nombre') leccion += ' ⚠️ Hay empates (varios productos por categoría): Oracle no garantiza su orden. Aquí se muestran por id, pero agrega un 2.º criterio (como hace el caso real con precio,desc).';
+        }
+      }
+      sPag.resumen.innerHTML = resumen;
+      sPag.estado.innerHTML = lineaHttp(estadoHttp, 'application/json');
+      sPag.cuerpo.textContent = cuerpo;
+      sPag.sql.textContent = sql.join('\n');
+      sPag.leccion.textContent = '💡 ' + leccion;
+      var coincide = preset && preset.real === cuerpo;
+      sPag.insignia.innerHTML = coincide ? '<span class="insignia real">real · igual a la capturada</span>' : '<span class="insignia sim">simulada</span>';
+
+      // Tabla de los 8 productos en el orden pedido
+      sPag.tabla.innerHTML = '';
+      var enPagina = {};
+      if (estadoHttp === 200) contenido.forEach(function (p) { enPagina[p.id] = true; });
+      var lista = estadoHttp === 200 ? ordenados.concat(PRODUCTOS.filter(function (p) { return filtrados.indexOf(p) < 0; })) : PRODUCTOS;
+      lista.forEach(function (p, i) {
+        var dentro = estadoHttp === 200 && filtrados.indexOf(p) >= 0;
+        var tr = document.createElement('tr');
+        if (!dentro) tr.className = 'fuera'; else if (enPagina[p.id]) tr.className = 'en-pagina';
+        var pos = dentro ? String(i) + (enPagina[p.id] ? ' ◀' : '') : '—';
+        tr.innerHTML = '<td class="num">' + esc(pos) + '</td><th scope="row">' + p.id + '</th><td>' + esc(p.nombre) + '</td><td class="num">' + p.precio.toFixed(2) + '</td><td class="num">' + p.stock + '</td><td>' + esc(p.categoria.nombre) + '</td>';
+        sPag.tabla.appendChild(tr);
+      });
+    }
+    formPag.addEventListener('input', simularPag);
+    formPag.addEventListener('change', simularPag);
+    escribirPag(PRESETS[0].estado);
+    simularPag();
+
+    // ================= 2b. CORS =================
+    var formCors = document.querySelector('[data-cors]');
+    var sCors = {
+      presets: formCors.querySelector('[data-cors-presets]'),
+      ayuda: formCors.querySelector('[data-cors-ayuda]'),
+      curl: formCors.querySelector('[data-cors-curl]'),
+      resumen: document.querySelector('[data-cors-resumen]'),
+      insignia: document.querySelector('[data-cors-insignia]'),
+      estado: document.querySelector('[data-cors-estado]'),
+      cabeceras: document.querySelector('[data-cors-cabeceras]'),
+      cuerpo: document.querySelector('[data-cors-cuerpo]'),
+      navegador: document.querySelector('[data-cors-navegador]'),
+      leccion: document.querySelector('[data-cors-leccion]')
+    };
+    // Métodos que de verdad tiene cada ruta en la rama
+    var METODOS_RUTA = {
+      '/api/v1/productos': ['GET', 'POST'],
+      '/api/v1/productos/1': ['GET', 'PUT', 'DELETE'],
+      '/api/v1/productos/stock-bajo?umbral=30': ['GET'],
+      '/api/v1/ventas': ['GET', 'POST'],
+      '/actuator/health': ['GET']
+    };
+    var PERMITIDOS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+    var STOCK30 = '[{"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25,"categoria":{"id":3,"nombre":"Limpieza"}}]';
+    // Respuestas capturadas: clave = origen|tipo|método|ruta|json
+    var CORS_REAL = {
+      'http://localhost:4200|preflight|POST|/api/v1/productos|true': 'bd56d9bb-d8ad-473b-98bb-87f41e01cd6b',
+      'http://sitio-malicioso.com|preflight|POST|/api/v1/productos|false': '70f9c13b-f93c-40f0-a86c-cd7920465d79',
+      'http://localhost:4200|preflight|TRACE|/api/v1/ventas|false': 'a31cfb21-8985-42a4-9aec-14793d0ca47e',
+      'http://localhost:4200|real|GET|/api/v1/productos/stock-bajo?umbral=30|false': '2809a7b2-4867-47d1-92e6-312c7e8ac74b',
+      'http://sitio-malicioso.com|real|GET|/api/v1/productos/stock-bajo?umbral=30|false': '25476df2-5b38-42a4-a083-3a6e308da81f',
+      '|real|GET|/api/v1/productos/stock-bajo?umbral=30|false': 'e84b4903-24aa-4a7b-8b8b-5012d974682d',
+      'http://localhost:4200|preflight|GET|/actuator/health|false': 'fa052a5b-4a79-4a4b-b21a-b90569e4e348'
+    };
+    var PRESETS_CORS = [
+      { texto: 'Preflight permitido', v: ['http://localhost:4200', 'preflight', '/api/v1/productos', 'POST', true] },
+      { texto: 'Origen malicioso', v: ['http://sitio-malicioso.com', 'preflight', '/api/v1/productos', 'POST', false] },
+      { texto: 'Método TRACE', v: ['http://localhost:4200', 'preflight', '/api/v1/ventas', 'TRACE', false] },
+      { texto: 'GET real desde :4200', v: ['http://localhost:4200', 'real', '/api/v1/productos/stock-bajo?umbral=30', 'GET', false] },
+      { texto: 'GET real malicioso', v: ['http://sitio-malicioso.com', 'real', '/api/v1/productos/stock-bajo?umbral=30', 'GET', false] },
+      { texto: 'GET sin Origin (curl)', v: ['', 'real', '/api/v1/productos/stock-bajo?umbral=30', 'GET', false] },
+      { texto: 'Preflight a Actuator', v: ['http://localhost:4200', 'preflight', '/actuator/health', 'GET', false] }
+    ];
+    function tipoCors() { return formCors.querySelector('input[name="tipo"]:checked').value; }
+    PRESETS_CORS.forEach(function (p) {
+      var b = Curso.el('button', { type: 'button', class: 'boton', texto: p.texto });
+      b.addEventListener('click', function () {
+        formCors.origen.value = p.v[0];
+        formCors.querySelector('input[name="tipo"][value="' + p.v[1] + '"]').checked = true;
+        formCors.ruta.value = p.v[2];
+        ajustarMetodos();
+        formCors.metodo.value = p.v[3];
+        formCors.json.checked = p.v[4];
+        formCors.config.value = 'http://localhost:4200';
+        simularCors();
+      });
+      sCors.presets.appendChild(b);
+    });
+    function ajustarMetodos() {
+      var ruta = formCors.ruta.value;
+      var tipo = tipoCors();
+      var validos = METODOS_RUTA[ruta].slice();
+      if (tipo === 'preflight' && ruta.indexOf('/api/') === 0) validos.push('TRACE');
+      Array.prototype.forEach.call(formCors.metodo.options, function (o) { o.disabled = validos.indexOf(o.value) < 0; });
+      if (validos.indexOf(formCors.metodo.value) < 0) formCors.metodo.value = validos[0];
+      sCors.ayuda.innerHTML = 'Métodos de <code>' + esc(ruta.split('?')[0]) + '</code> en la rama: ' + METODOS_RUTA[ruta].join(', ') +
+        (tipo === 'preflight' && ruta.indexOf('/api/') === 0 ? ' (y TRACE, para ver el rechazo).' : '.') +
+        (tipo === 'real' ? ' TRACE no se ofrece: <code>fetch</code> no permite enviarlo desde JavaScript.' : '');
+    }
+    function nuevoTraceId() {
+      if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+        var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+      });
+    }
+    function quitarBarra(s) { return s.charAt(s.length - 1) === '/' ? s.slice(0, -1) : s; }
+
+    function simularCors() {
+      ajustarMetodos();
+      var origen = formCors.origen.value;
+      var tipo = tipoCors();
+      var ruta = formCors.ruta.value;
+      var metodo = formCors.metodo.value;
+      var json = formCors.json.checked && (tipo === 'preflight' || metodo === 'POST' || metodo === 'PUT');
+      var config = formCors.config.value.split(',').map(function (s) { return quitarBarra(s.trim()); });
+      var enApi = ruta.indexOf('/api/') === 0;
+      var url = 'http://localhost:8080' + ruta;
+
+      // curl
+      var partes = ['curl -i'];
+      if (tipo === 'preflight') partes.push('-X OPTIONS');
+      else if (metodo !== 'GET') partes.push('-X ' + metodo);
+      partes.push(tipo === 'real' && ruta.indexOf('?') >= 0 ? "'" + url + "'" : url);
+      var lineas = [partes.join(' ')];
+      if (origen) lineas.push("-H 'Origin: " + origen + "'");
+      if (tipo === 'preflight') {
+        lineas.push("-H 'Access-Control-Request-Method: " + metodo + "'");
+        if (json) lineas.push("-H 'Access-Control-Request-Headers: content-type'");
+      } else if (json) {
+        lineas.push("-H 'Content-Type: application/json' -d '...'");
+      }
+      sCors.curl.textContent = lineas.join(' \\\n  ');
+
+      var clave = origen + '|' + tipo + '|' + metodo + '|' + ruta + '|' + json;
+      var traceReal = formCors.config.value === 'http://localhost:4200' ? CORS_REAL[clave] : undefined;
+      var trace = traceReal || nuevoTraceId();
+      var esPreflight = tipo === 'preflight' && !!origen;
+      var origenOk = !!origen && config.some(function (c) { return quitarBarra(origen).toLowerCase() === c.toLowerCase(); });
+      var metodoOk = PERMITIDOS.indexOf(metodo) >= 0;
+      var cab = [['X-Trace-ID: ' + trace, '']];
+      var VARY = [['Vary: Origin', 'vary'], ['Vary: Access-Control-Request-Method', 'vary'], ['Vary: Access-Control-Request-Headers', 'vary']];
+      var estadoHttp, cuerpo = '', resumen, navegador, leccion;
+
+      if (!enApi) {
+        estadoHttp = 200;
+        if (tipo === 'preflight') {
+          cab.push(['Allow: GET, HEAD, POST, PUT, DELETE, OPTIONS, PATCH', ''], ['Content-Length: 0', '']);
+        } else {
+          cab.push(['Content-Type: application/json (o la variante de Actuator)', '']);
+          cuerpo = '{"status":"UP", ...}';
+        }
+        if (origen) cab.push(['(sin Access-Control-Allow-Origin)', 'falta']);
+        resumen = estadoHtml('aviso', '🚧', '200, pero sin cabeceras CORS.', ' <code>/actuator/**</code> está fuera de <code>addMapping("/api/**")</code>: Spring no aplica la configuración.');
+        navegador = origen ? estadoHtml('error', '🛑', 'El navegador bloquea.', ' Sin <code>Access-Control-Allow-Origin</code>, el JavaScript de ' + esc(origen) + ' no puede leer la respuesta.') : estadoHtml('ok', '💻', 'Sin navegador de por medio.', ' Sin <code>Origin</code>, CORS no aplica.');
+        leccion = 'CORS se configura por rutas. Swagger y Actuator no lo necesitan porque no los consume el frontend.';
+      } else if (!origen) {
+        estadoHttp = 200;
+        cab = cab.concat(VARY);
+        if (tipo === 'preflight') { cab.push(['Allow: GET, HEAD, POST, PUT, DELETE, OPTIONS, PATCH', ''], ['Content-Length: 0', '']); }
+        else { cab.push(['Content-Type: application/json', '']); cuerpo = ruta.indexOf('stock-bajo') >= 0 ? STOCK30 : '(la respuesta normal del controlador)'; }
+        resumen = estadoHtml('ok', '💻', 'Sin Origin, CORS no aplica.', tipo === 'preflight' ? ' Sin <code>Origin</code> esto no es un preflight: es un OPTIONS cualquiera.' : ' El controlador responde como siempre; no hay ninguna cabecera <code>Access-Control-*</code>.');
+        navegador = estadoHtml('aviso', '🔓', 'CORS no es autenticación.', ' curl, Postman u otro backend llaman a tu API sin restricción. Proteger la API es trabajo de JWT y roles (semana 10).');
+        leccion = 'Las cabeceras Vary aparecen igual: avisan a los cachés que la respuesta depende del Origin.';
+      } else if (!origenOk || (!metodoOk)) {
+        estadoHttp = 403;
+        cab = cab.concat(VARY);
+        cab.push(['Transfer-Encoding: chunked', ''], ['(sin Access-Control-Allow-Origin)', 'falta']);
+        cuerpo = 'Invalid CORS request';
+        var motivo = !origenOk
+          ? 'el origen <code>' + esc(origen) + '</code> no está en <code>sales.cors.allowed-origins</code>'
+          : 'el método <code>' + esc(metodo) + '</code> no está en <code>allowedMethods</code>';
+        resumen = estadoHtml('error', '⛔', '403 Invalid CORS request.', ' Rechazado porque ' + motivo + '. Lo responde <code>DefaultCorsProcessor</code>, en texto plano.');
+        navegador = esPreflight
+          ? estadoHtml('error', '🛑', 'El navegador NO envía la petición real.', ' Muestra un error de CORS en la consola de DevTools y tu código recibe un error de red.')
+          : estadoHtml('error', '🛑', 'El servidor ya respondió 403.', ' Y aunque respondiera 200, sin <code>Access-Control-Allow-Origin</code> el JavaScript no podría leerlo.');
+        leccion = !origenOk && (origen.indexOf('localhost') >= 0 || origen.indexOf('127.0.0.1') >= 0)
+          ? 'Esquema, host y puerto deben coincidir exactamente: ' + origen + ' no es http://localhost:4200. Si tu frontend corre ahí, agrégalo a la lista separada por comas.'
+          : (!origenOk ? 'Una página ajena no puede usar el navegador de tu usuario contra tu API.' : 'TRACE no está permitido: solo GET, POST, PUT, PATCH y DELETE.');
+      } else {
+        estadoHttp = 200;
+        cab = cab.concat(VARY);
+        cab.push(['Access-Control-Allow-Origin: ' + origen, 'cors']);
+        if (esPreflight) {
+          cab.push(['Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE', 'cors']);
+          if (json) cab.push(['Access-Control-Allow-Headers: content-type', 'cors']);
+          cab.push(['Access-Control-Expose-Headers: X-Trace-ID', 'cors'], ['Access-Control-Max-Age: 3600', 'cors'],
+            ['Allow: GET, HEAD, POST, PUT, DELETE, OPTIONS, PATCH', ''], ['Content-Length: 0', '']);
+          resumen = estadoHtml('ok', '✅', '200: preflight autorizado.', ' Nunca llegó al controlador: lo resolvió Spring MVC con <code>CorsConfig</code>.');
+          navegador = estadoHtml('ok', '➡️', 'El navegador envía ahora el ' + esc(metodo) + ' real.', ' Y durante 1 hora (<code>Max-Age: 3600</code>) no vuelve a preguntar para esta combinación.');
+          leccion = metodo === 'GET' && !json
+            ? 'Ojo: un GET sin cabeceras especiales es una petición "simple" y el navegador ni siquiera envía preflight; va directo con Origin.'
+            : 'Allow-Methods lista todos los métodos de la configuración, no solo el que pediste.';
+        } else {
+          cab.push(['Access-Control-Expose-Headers: X-Trace-ID', 'cors'], ['Content-Type: application/json', '']);
+          if (ruta.indexOf('stock-bajo') >= 0) { cuerpo = STOCK30; estadoHttp = 200; }
+          else if (metodo === 'POST' && ruta === '/api/v1/ventas') { cuerpo = '(lo que decida VentaController: 201 si la venta es válida, 400, 404 o 409 si no)'; }
+          else cuerpo = '(la respuesta normal del controlador)';
+          resumen = estadoHtml('ok', '✅', 'Petición real con Origin permitido.', ' La respuesta lleva <code>Access-Control-Allow-Origin</code> y expone <code>X-Trace-ID</code>.');
+          navegador = estadoHtml('ok', '📖', 'El JavaScript puede leer la respuesta.', ' Y también <code>response.headers.get(\'X-Trace-ID\')</code>, gracias a Expose-Headers.');
+          leccion = 'En la petición real ya no van Allow-Methods ni Max-Age: esas son solo para el preflight.';
+        }
+        if (formCors.config.value.indexOf('4200/') >= 0) leccion += ' Y la barra final de la configuración no estorbó: Spring la recorta (trimTrailingSlash).';
+      }
+      sCors.resumen.innerHTML = resumen;
+      sCors.estado.innerHTML = lineaCurl(estadoHttp);
+      sCors.cabeceras.innerHTML = '';
+      cab.forEach(function (c) { sCors.cabeceras.appendChild(Curso.el('li', { class: c[1], texto: c[0] })); });
+      sCors.cuerpo.textContent = cuerpo || '(sin cuerpo)';
+      sCors.navegador.innerHTML = navegador;
+      sCors.leccion.textContent = '💡 ' + leccion;
+      sCors.insignia.innerHTML = traceReal ? '<span class="insignia real">real · capturada con curl -i</span>' : '<span class="insignia sim">simulada · X-Trace-ID inventado</span>';
+    }
+    formCors.addEventListener('change', simularCors);
+    sCors.presets.querySelector('button').click();   // arranca con el preflight real permitido
+
+    // ================= 2c. Casos reales =================
+    var PIEZAS = ['Navegador / curl', 'Conversión de parámetros', '@Min · @Max · @PositiveOrZero', 'Controller', 'Service', 'Repository', 'Oracle', 'GlobalExceptionHandler'];
+    var LECTURA = ['Navegador / curl', 'Conversión de parámetros', 'Controller', 'Service', 'Repository', 'Oracle'];
+    var LECTURA_V = LECTURA.concat(['@Min · @Max · @PositiveOrZero']);
+    var W = "-s -w '\\nHTTP %{http_code}\\n'";
+    function curl(ruta) { return 'curl ' + W + " 'http://localhost:8080/api/v1" + ruta + "'"; }
+    function err(ts, status, msg, path, errores) {
+      return '{"timestamp":"' + ts + '","status":' + status + ',"error":"' + TEXTO_ESTADO[status] + '","message":' + JSON.stringify(msg) + ',"path":"' + path + '"' + (errores ? ',"errores":' + errores : '') + '}';
+    }
+    var CASOS = {
+      repNov: { ruta: '/ventas/reporte?desde=2026-11-01&hasta=2026-11-30', usadas: LECTURA, codigo: 200, cuerpo: REPORTE_NOV,
+        tabla: { filas: [['1', '03/11 09:15', 'REGISTRADA', '22.80', true], ['2', '10/11 17:40', 'REGISTRADA', '91.20', true], ['3', '18/11 11:05', 'ANULADA', '37.80', false], ['4', '25/11 19:30', 'REGISTRADA', '58.80', true]], total: '172.80 / 3 = 57.60' },
+        sql: SQL_AGREGAR + '\n\n' + SQL_RESUMIR,
+        leccion: 'Dos consultas: el agregado (1 fila) y el resumen. La venta 3 está ANULADA: no es ingreso y no entra. ticketPromedio sale con 2 decimales (57.60) porque lo calcula divide(..., 2, HALF_UP); totalVendido sale como lo devuelve Oracle (172.8).' },
+      repDic: { ruta: '/ventas/reporte?desde=2026-12-01&hasta=2026-12-31', usadas: LECTURA, codigo: 200,
+        cuerpo: '{"desde":"2026-12-01","hasta":"2026-12-31","agregado":{"cantidadVentas":2,"totalVendido":87.1,"ticketPromedio":43.55},"ventas":[{"id":6,"fecha":"2026-12-05T16:20:00","estado":"REGISTRADA","total":44.7,"cantidadDetalles":3},{"id":5,"fecha":"2026-12-01T08:50:00","estado":"REGISTRADA","total":42.4,"cantidadDetalles":3}]}',
+        tabla: { filas: [['5', '01/12 08:50', 'REGISTRADA', '42.40', true], ['6', '05/12 16:20', 'REGISTRADA', '44.70', true]], total: '87.10 / 2 = 43.55' },
+        sql: SQL_AGREGAR, leccion: 'cantidadDetalles sale de SIZE(v.detalles), que Hibernate traduce a una subconsulta count(*): no se cargan los detalles.' },
+      repEne: { ruta: '/ventas/reporte?desde=2027-01-01&hasta=2027-01-31', usadas: LECTURA, codigo: 200,
+        cuerpo: '{"desde":"2027-01-01","hasta":"2027-01-31","agregado":{"cantidadVentas":0,"totalVendido":0,"ticketPromedio":0},"ventas":[]}',
+        sql: SQL_AGREGAR, leccion: 'Sin ventas: COALESCE(SUM(v.total), 0) evita un null y el if del constructor evita dividir entre cero. Un rango vacío es un 200, no un error.' },
+      topTodo: { ruta: '/ventas/top-productos', usadas: LECTURA_V, codigo: 200,
+        cuerpo: '[{"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidadVendida":20,"totalVendido":30},{"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidadVendida":8,"totalVendido":55.2},{"productoId":7,"nombreProducto":"Azúcar rubia 1 kg","cantidadVendida":6,"totalVendido":25.2},{"productoId":8,"nombreProducto":"Lejía 1 L","cantidadVendida":5,"totalVendido":17.5},{"productoId":3,"nombreProducto":"Arroz extra 5 kg","cantidadVendida":3,"totalVendido":67.5}]',
+        sql: SQL_TOP, leccion: 'GROUP BY por producto, ordenado por unidades. Arroz, aceite y jugo empatan con 3: gana el arroz por monto (67.5). El detergente solo suma 1: los 2 de la venta anulada no cuentan. limite por defecto = 5 → fetch first ? rows only, sin COUNT.' },
+      topNov: { ruta: '/ventas/top-productos?desde=2026-11-01&hasta=2026-11-30&limite=3', usadas: LECTURA_V, codigo: 200,
+        cuerpo: '[{"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidadVendida":16,"totalVendido":24},{"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidadVendida":6,"totalVendido":41.4},{"productoId":7,"nombreProducto":"Azúcar rubia 1 kg","cantidadVendida":4,"totalVendido":16.8}]',
+        sql: SQL_TOP, leccion: 'El mismo GROUP BY con rango: agua 6 + 10 = 16 en noviembre. PageRequest.of(0, 3) solo limita las filas.' },
+      venNov: { ruta: '/ventas?desde=2026-11-01&hasta=2026-11-30', usadas: LECTURA, codigo: 200,
+        cuerpo: '[{"id":4,"fecha":"2026-11-25T19:30:00","estado":"REGISTRADA","total":58.8,"detalles":[{"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidad":4,"precioUnitario":6.9,"subtotal":27.6},{"productoId":6,"nombreProducto":"Jugo de naranja 1 L","cantidad":3,"precioUnitario":5.4,"subtotal":16.2},{"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidad":10,"precioUnitario":1.5,"subtotal":15}]},{"id":3,"fecha":"2026-11-18T11:05:00","estado":"ANULADA","total":37.8,"detalles":[{"productoId":5,"nombreProducto":"Detergente 2 kg","cantidad":2,"precioUnitario":18.9,"subtotal":37.8}]},{"id":2,"fecha":"2026-11-10T17:40:00","estado":"REGISTRADA","total":91.2,"detalles":[{"productoId":3,"nombreProducto":"Arroz extra 5 kg","cantidad":2,"precioUnitario":22.5,"subtotal":45},{"productoId":4,"nombreProducto":"Aceite vegetal 1 L","cantidad":3,"precioUnitario":9.8,"subtotal":29.4},{"productoId":7,"nombreProducto":"Azúcar rubia 1 kg","cantidad":4,"precioUnitario":4.2,"subtotal":16.8}]},{"id":1,"fecha":"2026-11-03T09:15:00","estado":"REGISTRADA","total":22.8,"detalles":[{"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidad":6,"precioUnitario":1.5,"subtotal":9},{"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidad":2,"precioUnitario":6.9,"subtotal":13.8}]}]',
+        leccion: 'Más recientes primero (Sort.by(DESC, "fecha", "id")). Sin estado no se filtra: (:estado IS NULL OR ...). Las líneas de la venta 4 salen en orden de registro gracias a @OrderBy("id").' },
+      venAnu: { ruta: '/ventas?desde=2026-11-01&hasta=2026-11-30&estado=ANULADA', usadas: LECTURA, codigo: 200,
+        cuerpo: '[{"id":3,"fecha":"2026-11-18T11:05:00","estado":"ANULADA","total":37.8,"detalles":[{"productoId":5,"nombreProducto":"Detergente 2 kg","cantidad":2,"precioUnitario":18.9,"subtotal":37.8}]}]',
+        leccion: 'El texto "ANULADA" se convierte solo al enum EstadoVenta.' },
+      venDic: { ruta: '/ventas?estado=REGISTRADA&desde=2026-12-01', usadas: LECTURA, codigo: 200,
+        cuerpo: '[{"id":6,"fecha":"2026-12-05T16:20:00","estado":"REGISTRADA","total":44.7,"detalles":[{"productoId":7,"nombreProducto":"Azúcar rubia 1 kg","cantidad":2,"precioUnitario":4.2,"subtotal":8.4},{"productoId":3,"nombreProducto":"Arroz extra 5 kg","cantidad":1,"precioUnitario":22.5,"subtotal":22.5},{"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidad":2,"precioUnitario":6.9,"subtotal":13.8}]},{"id":5,"fecha":"2026-12-01T08:50:00","estado":"REGISTRADA","total":42.4,"detalles":[{"productoId":5,"nombreProducto":"Detergente 2 kg","cantidad":1,"precioUnitario":18.9,"subtotal":18.9},{"productoId":8,"nombreProducto":"Lejía 1 L","cantidad":5,"precioUnitario":3.5,"subtotal":17.5},{"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidad":4,"precioUnitario":1.5,"subtotal":6}]}]',
+        leccion: 'Sin hasta, el rango queda abierto por arriba: (:hasta IS NULL OR v.fecha < :hasta).' },
+      stock40: { ruta: '/productos/stock-bajo?umbral=40', usadas: LECTURA_V, codigo: 200,
+        cuerpo: '[{"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25,"categoria":{"id":3,"nombre":"Limpieza"}},{"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}}]',
+        sqlTitulo: 'ProductoRepository.java (JPQL)', sql: 'SELECT p FROM Producto p JOIN FETCH p.categoria\nWHERE p.stock <= :umbral\nORDER BY p.stock ASC, p.nombre ASC',
+        leccion: 'JPQL habla de entidades (Producto, p.stock). El 40 entra porque es <=. Sin ?umbral se usa 10 (application.yml) y la lista sale vacía.' },
+      faltaHasta: { ruta: '/ventas/reporte?desde=2026-11-01', usadas: ['Navegador / curl', 'GlobalExceptionHandler'], falla: 'Conversión de parámetros', codigo: 400,
+        cuerpo: err('2026-12-07T21:54:26.924673Z', 400, "Falta el parámetro obligatorio 'hasta'", '/api/v1/ventas/reporte'),
+        leccion: 'MissingServletRequestParameterException: en el reporte, desde y hasta son obligatorias (@RequestParam sin required = false).' },
+      alReves: { ruta: '/ventas/reporte?desde=2026-12-31&hasta=2026-12-01', usadas: ['Navegador / curl', 'Conversión de parámetros', 'Controller', 'GlobalExceptionHandler'], falla: 'Service', codigo: 400,
+        cuerpo: err('2026-12-07T21:54:26.934006Z', 400, "La fecha 'desde' (2026-12-31) no puede ser posterior a la fecha 'hasta' (2026-12-01)", '/api/v1/ventas/reporte'),
+        leccion: 'Las dos fechas son válidas por separado; juntas no tienen sentido. Es una regla de negocio: vive en el servicio (validarRango) y lanza SolicitudInvalidaException. No se consulta Oracle.' },
+      fecha1345: { ruta: '/ventas?desde=2026-13-45', usadas: ['Navegador / curl', 'GlobalExceptionHandler'], falla: 'Conversión de parámetros', codigo: 400,
+        cuerpo: err('2026-12-07T21:54:26.838315Z', 400, "El parámetro 'desde' tiene un valor inválido: 2026-13-45 (formato esperado: yyyy-MM-dd)", '/api/v1/ventas'),
+        leccion: 'Mes 13 no existe: MethodArgumentTypeMismatchException. El handler agrega la pista del formato porque el tipo requerido es LocalDate.' },
+      fechaBarras: { ruta: '/ventas?desde=01/11/2026', usadas: ['Navegador / curl', 'GlobalExceptionHandler'], falla: 'Conversión de parámetros', codigo: 400,
+        cuerpo: err('2026-12-07T21:54:26.846936Z', 400, "El parámetro 'desde' tiene un valor inválido: 01/11/2026 (formato esperado: yyyy-MM-dd)", '/api/v1/ventas'),
+        leccion: '@DateTimeFormat(iso = DATE) exige ISO 8601. El formato peruano dd/MM/yyyy es cosa de la interfaz, no del contrato.' },
+      pagada: { ruta: '/ventas?estado=PAGADA', usadas: ['Navegador / curl', 'GlobalExceptionHandler'], falla: 'Conversión de parámetros', codigo: 400,
+        cuerpo: err('2026-12-07T21:54:26.854611Z', 400, "El parámetro 'estado' tiene un valor inválido: PAGADA (valores permitidos: [REGISTRADA, ANULADA])", '/api/v1/ventas'),
+        leccion: 'Para enums, el handler lista los valores con Arrays.toString(tipo.getEnumConstants()).' },
+      limite0: { ruta: '/ventas/top-productos?limite=0', usadas: ['Navegador / curl', 'Conversión de parámetros', 'GlobalExceptionHandler'], falla: '@Min · @Max · @PositiveOrZero', codigo: 400,
+        cuerpo: err('2026-12-07T21:54:26.973933Z', 400, 'Error de validación en los parámetros', '/api/v1/ventas/top-productos', '{"limite":"El límite debe ser al menos 1"}'),
+        leccion: '0 sí es un int (se convierte), pero falla @Min(1): HandlerMethodValidationException, con el mismo formato errores que los cuerpos JSON.' },
+      limite100: { ruta: '/ventas/top-productos?limite=100', usadas: ['Navegador / curl', 'Conversión de parámetros', 'GlobalExceptionHandler'], falla: '@Min · @Max · @PositiveOrZero', codigo: 400,
+        cuerpo: err('2026-12-07T21:54:26.983583Z', 400, 'Error de validación en los parámetros', '/api/v1/ventas/top-productos', '{"limite":"El límite no puede ser mayor que 50"}'),
+        leccion: '@Max(50): nadie puede pedir un ranking de 100 000 filas.' },
+      umbralNeg: { ruta: '/productos/stock-bajo?umbral=-5', usadas: ['Navegador / curl', 'Conversión de parámetros', 'GlobalExceptionHandler'], falla: '@Min · @Max · @PositiveOrZero', codigo: 400,
+        cuerpo: err('2026-12-07T21:54:14.667256Z', 400, 'Error de validación en los parámetros', '/api/v1/productos/stock-bajo', '{"umbral":"El umbral no puede ser negativo"}'),
+        leccion: '@PositiveOrZero directamente sobre el parámetro: desde Spring 6.1 se valida sin @Validated en la clase.' },
+      umbralDiez: { ruta: '/productos/stock-bajo?umbral=diez', usadas: ['Navegador / curl', 'GlobalExceptionHandler'], falla: 'Conversión de parámetros', codigo: 400,
+        cuerpo: err('2026-12-07T21:54:14.679251Z', 400, "El parámetro 'umbral' tiene un valor inválido: diez", '/api/v1/productos/stock-bajo'),
+        leccion: 'Compáralo con umbral=-5: "diez" ni siquiera se convierte a int, así que falla antes de validar. Sin pista extra: no es fecha ni enum.' }
+    };
+    var formCasos = document.querySelector('[data-casos]');
+    var sCaso = {
+      curl: formCasos.querySelector('[data-caso-curl]'),
+      extra: formCasos.querySelector('[data-caso-extra]'),
+      capas: document.querySelector('[data-caso-capas]'),
+      estado: document.querySelector('[data-caso-estado]'),
+      cuerpo: document.querySelector('[data-caso-cuerpo]'),
+      sql: document.querySelector('[data-caso-sql]'),
+      leccion: document.querySelector('[data-caso-leccion]')
+    };
+    function pintarCapas(ul, usadas, falla) {
+      ul.innerHTML = '';
+      PIEZAS.forEach(function (c) {
+        var li = document.createElement('li');
+        li.textContent = c;
+        if (c === falla) li.className = 'falla';
+        else if (usadas.indexOf(c) >= 0) li.className = 'usada';
+        ul.appendChild(li);
+      });
+    }
+    function mostrarCaso() {
+      var c = CASOS[formCasos.caso.value];
+      sCaso.curl.textContent = curl(c.ruta);
+      pintarCapas(sCaso.capas, c.usadas, c.falla);
+      sCaso.estado.innerHTML = lineaHttp(c.codigo, 'application/json');
+      sCaso.cuerpo.textContent = c.cuerpo;
+      sCaso.sql.innerHTML = c.sql ? codigo(c.sqlTitulo || 'consola (show-sql, real)', c.sql) : '';
+      if (c.tabla) {
+        var filas = c.tabla.filas.map(function (f) {
+          return '<tr' + (f[4] ? '' : ' class="fuera"') + '><th scope="row">' + f[0] + '</th><td>' + f[1] + '</td><td>' + f[2] + (f[4] ? '' : ' ✘') + '</td><td class="num">' + f[3] + '</td></tr>';
+        }).join('');
+        sCaso.extra.innerHTML = '<h3 style="margin-top:1rem">Lo que calcula Oracle</h3><div class="tabla-marco"><table class="datos"><thead><tr><th scope="col">venta</th><th scope="col">fecha</th><th scope="col">estado</th><th scope="col">total</th></tr></thead><tbody>' + filas + '</tbody></table></div><p class="ayuda" style="margin-top:.5rem">Solo REGISTRADA: <strong>' + esc(c.tabla.total) + '</strong></p>';
+      } else {
+        sCaso.extra.innerHTML = '';
+      }
+      sCaso.leccion.textContent = '💡 ' + c.leccion;
+    }
+    formCasos.addEventListener('change', mostrarCaso);
+    mostrarCaso();
+
+    // ================= 3. Quiz =================
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'Pides <code>?page=1&amp;size=5</code> de 8 productos y en la consola aparece solo un <code>SELECT</code>, sin <code>count</code>. ¿Por qué?',
+          opciones: ['Porque Hibernate guarda el COUNT en caché', 'Porque la página vino incompleta (3 de 5) y Spring Data deduce el total: 5 + 3 = 8', 'Porque max-page-size desactiva el COUNT', 'Es un error: totalElements saldrá en 0'], correcta: 1,
+          explicacion: 'Spring Data se salta el <code>COUNT</code> cuando ya conoce el total: si la página no se llenó, el total es el offset más los elementos recibidos.' },
+        { texto: '¿Por qué devolvemos <code>PaginaResponse&lt;T&gt;</code> y no el <code>Page&lt;T&gt;</code> de Spring Data?',
+          opciones: ['Porque <code>Page</code> no se puede convertir a JSON', 'Porque Spring Data advierte con un WARN que la estructura JSON de <code>PageImpl</code> no es estable, y trae ruido interno (<code>pageable</code>, <code>sort</code>…)', 'Porque <code>Page</code> no tiene totalElements', 'Porque los record son más rápidos'], correcta: 1,
+          explicacion: 'Un <code>record</code> propio es un contrato explícito y plano que decide el equipo. <code>PagedModel</code> también sería estable, pero anida los totales y se activa con configuración global.' },
+        { texto: 'La consulta es <code>SELECT new ...VentaAgregado(COUNT(v), COALESCE(SUM(v.total), 0))</code> y el constructor recibe <code>(int, BigDecimal)</code>. ¿Qué pasa?',
+          opciones: ['Funciona: Java convierte long a int', 'La app no arranca: <code>Missing constructor for type \'VentaAgregado\'</code>, porque <code>COUNT</code> devuelve <code>Long</code>', 'Responde 500 al llamar al reporte', 'El reporte sale con cantidadVentas en 0'], correcta: 1,
+          explicacion: 'Spring Data valida las <code>@Query</code> al arrancar. Los tipos deben coincidir: <code>COUNT</code> → <code>Long</code>, <code>SUM</code> de <code>Integer</code> → <code>Long</code>, <code>SUM</code> de <code>BigDecimal</code> → <code>BigDecimal</code>.' },
+        { texto: 'El reporte de noviembre usa <code>v.fecha &gt;= desde AND v.fecha &lt; hasta</code>. ¿Qué valor de <code>hasta</code> le pasa el servicio para <code>?hasta=2026-11-30</code>?',
+          opciones: ['2026-11-30T00:00', '2026-11-30T23:59:59', '2026-12-01T00:00 (el día siguiente, exclusivo)', 'null'], correcta: 2,
+          explicacion: 'Rango medio abierto: <code>finDe(hasta) = hasta.plusDays(1).atStartOfDay()</code>. Así entra todo el 30, incluida una venta a las 19:30 o a las 23:59:59.' },
+        { texto: 'Configuraste CORS solo para <code>http://localhost:4200</code>. Alguien ejecuta <code>curl</code> sin <code>Origin</code> contra <code>/api/v1/productos/stock-bajo</code>. ¿Qué recibe?',
+          opciones: ['403 Invalid CORS request', '401 Unauthorized', '200 con los datos: sin Origin, CORS no aplica', 'Un error de red'], correcta: 2,
+          explicacion: 'CORS lo hace cumplir el navegador para proteger a sus usuarios; no es autenticación. Para restringir quién usa la API hace falta seguridad (JWT y roles, semana 10).' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>
