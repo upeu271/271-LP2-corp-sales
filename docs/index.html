@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulación de la arquitectura · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Recorre paso a paso cómo viaja una petición por cada capa del Sistema de Ventas, y cómo crece la arquitectura semana a semana.">
+  <link rel="stylesheet" href="interactivo/assets/curso.css">
+  <style>
+    .sim { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
+    @media (max-width: 900px) { .sim { grid-template-columns: minmax(0, 1fr); } }
+    .sim-diagrama { position: sticky; top: 70px; }
+    @media (max-width: 900px) { .sim-diagrama { position: static; } }
+    .arq { width: 100%; height: auto; display: block; }
+    .arq .capa { cursor: pointer; }
+    .arq .capa rect { fill: var(--superficie-2); stroke: var(--borde); stroke-width: 1.5; transition: fill .25s, stroke .25s, opacity .25s; }
+    .arq .capa text { fill: var(--texto); font-family: var(--fuente); pointer-events: none; }
+    .arq .capa .n { font-size: 16px; font-weight: 700; }
+    .arq .capa .d { font-size: 12.5px; fill: var(--texto-suave); }
+    .arq .capa .candado { font-size: 11px; fill: var(--texto-suave); font-weight: 700; }
+    .arq .capa:hover rect, .arq .capa:focus rect { stroke: var(--acento); }
+    .arq .capa:focus { outline: none; }
+    .arq .capa:focus-visible rect { stroke-width: 3; }
+    .arq .capa.bloqueada rect { opacity: .45; stroke-dasharray: 5 4; }
+    .arq .capa.bloqueada .n, .arq .capa.bloqueada .d { opacity: .55; }
+    .arq .capa.visitada rect { stroke: var(--acento); }
+    .arq .capa.activa rect { fill: var(--acento-suave); stroke: var(--acento); stroke-width: 3; }
+    .arq .capa.fallo rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 3; }
+    .arq .capa.omitida rect { opacity: .3; }
+    .arq .capa.seleccionada rect { stroke-width: 3; stroke: var(--aviso); }
+    .arq .enlace { stroke: var(--borde); stroke-width: 2; }
+    .arq .enlace-lado { stroke: var(--borde); stroke-width: 2; stroke-dasharray: 4 4; }
+    .arq .zona { font-size: 11px; font-weight: 700; fill: var(--texto-suave); letter-spacing: .06em; font-family: var(--fuente); }
+    .arq .paquete { transition-property: transform; transition-timing-function: cubic-bezier(.4, 0, .2, 1); }
+    .arq .paquete circle { stroke: var(--superficie); stroke-width: 2.5; }
+    .arq .paquete text { font: 700 9.5px var(--mono); fill: #fff; text-anchor: middle; }
+
+    .controles { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .75rem; }
+    .controles .progreso { font-variant-numeric: tabular-nums; color: var(--texto-suave); font-size: .9rem; margin-left: auto; }
+    .selector-semana { display: grid; gap: .35rem; }
+    .selector-semana input[type=range] { width: 100%; accent-color: var(--acento); }
+    .selector-semana output { font-weight: 600; }
+    .escenarios { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .escenarios button {
+      font: inherit; font-size: .9rem; padding: .35rem .75rem; min-height: 38px; border-radius: 999px;
+      border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); cursor: pointer;
+    }
+    .escenarios button[aria-pressed="true"] { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
+    .escenarios button:disabled { opacity: .45; cursor: not-allowed; }
+    .metodo { font-family: var(--mono); font-weight: 700; }
+    .origen { display: inline-block; font-size: .78rem; padding: .1rem .5rem; border-radius: 999px; margin-left: .4rem; border: 1px solid var(--borde); }
+    .origen.real { border-color: var(--ok); color: var(--ok); }
+    .origen.ref { border-color: var(--aviso); color: var(--aviso); }
+    .ficha a { font-weight: 600; }
+    .paso-texto { margin: .25rem 0 .75rem; }
+    .vacio { color: var(--texto-suave); font-style: italic; }
+    .barra .acciones { display: flex; gap: .4rem; margin-left: auto; flex-wrap: wrap; }
+    @media (max-width: 560px) {
+      .barra .contenedor { flex-wrap: wrap; padding-block: .4rem; }
+      .barra .marca { width: 100%; }
+      .barra .acciones { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="./">LP2 · <span>Sistema de Ventas</span></a>
+      <div class="acciones">
+        <a class="boton chico" href="curso/" data-enlace-curso>📘 Curso</a>
+        <a class="boton chico" href="interactivo/">▶ Interactivas</a>
+        <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Simulación de la arquitectura</span>
+      <h1>El viaje de una petición por el Sistema de Ventas</h1>
+      <p>Elige una semana y un escenario. Mira cómo la petición atraviesa cada capa, qué JSON lleva, qué código HTTP devuelve y qué código se ejecuta. Haz clic en cualquier capa para saber en qué semana se construye.</p>
+    </div>
+
+    <div class="tarjeta" style="margin-bottom:1rem">
+      <div class="selector-semana">
+        <label for="semana">Arquitectura tal como está en la rama de la semana…</label>
+        <input id="semana" type="range" min="1" max="16" step="1" value="16" aria-describedby="semana-texto">
+        <output id="semana-texto" for="semana" aria-live="polite"></output>
+      </div>
+      <h2 style="font-size:1rem;margin:1rem 0 .5rem">Escenario</h2>
+      <div class="escenarios" role="group" aria-label="Escenarios" data-escenarios></div>
+      <p class="bajada" style="margin:.6rem 0 0" data-escenario-nota aria-live="polite"></p>
+    </div>
+
+    <div class="sim">
+      <div class="tarjeta sim-diagrama">
+        <svg class="arq" viewBox="0 0 560 540" role="group" aria-label="Diagrama de capas del Sistema de Ventas. Cada capa es un botón.">
+          <g data-enlaces></g>
+          <g data-capas></g>
+          <g class="paquete" data-paquete transform="translate(160,43)" aria-hidden="true">
+            <circle r="14" data-paquete-c></circle>
+            <text y="3.5" data-paquete-t>REQ</text>
+          </g>
+        </svg>
+        <div class="controles">
+          <button class="boton" type="button" data-ctl="inicio" aria-label="Volver al inicio">⏮</button>
+          <button class="boton" type="button" data-ctl="anterior" aria-label="Paso anterior">◀</button>
+          <button class="boton primario" type="button" data-ctl="play" aria-label="Reproducir">▶ Reproducir</button>
+          <button class="boton" type="button" data-ctl="siguiente" aria-label="Paso siguiente">▶|</button>
+          <label class="bajada" style="margin:0;display:flex;gap:.35rem;align-items:center">Velocidad
+            <select data-ctl="velocidad">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </label>
+          <span class="progreso" data-progreso aria-live="polite"></span>
+        </div>
+        <p class="bajada" style="margin:.6rem 0 0;font-size:.85rem">Teclado: <kbd>Espacio</kbd> reproduce o pausa · <kbd>←</kbd> <kbd>→</kbd> paso a paso.</p>
+      </div>
+
+      <div>
+        <div class="tarjeta" aria-live="polite">
+          <h2 style="font-size:1.15rem" data-paso-titulo></h2>
+          <p class="paso-texto" data-paso-texto></p>
+          <h3>HTTP</h3>
+          <div class="http-linea" data-http-linea></div>
+          <pre data-http-cuerpo></pre>
+          <h3 style="margin-top:1rem">Código que se ejecuta <span class="origen" data-origen></span></h3>
+          <p class="archivo" data-codigo-archivo></p>
+          <pre><code data-codigo></code></pre>
+        </div>
+
+        <div class="tarjeta ficha" style="margin-top:1rem" data-ficha aria-live="polite">
+          <h2 style="font-size:1.05rem">Capa seleccionada</h2>
+          <p class="vacio">Haz clic en una capa del diagrama (o enfócala con Tab y pulsa Enter).</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="interactivo/">Explicaciones interactivas por semana</a> ·
+      <a data-enlace-repo href="#">Repositorio</a>
+    </div>
+  </footer>
+
+  <script src="interactivo/assets/calendario.js"></script>
+  <script src="interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var C = window.CURSO;
+    var esc = Curso.escapar;
+    var NS = 'http://www.w3.org/2000/svg';
+    var nn = function (n) { return String(n).padStart(2, '0'); };
+    var enArchivo = location.protocol === 'file:';
+    document.querySelector('[data-enlace-repo]').href = C.urlRepo;
+    if (enArchivo) document.querySelector('[data-enlace-curso]').href = C.urlRepo + '/blob/main/docs/curso/README.md';
+
+    // ================= Capas =================
+    var CAPAS = [
+      { id: 'cliente', fila: 0, semana: 1, nombre: function (s) { return s >= 7 ? 'SPA Angular' : 'Cliente'; },
+        detalle: function (s) { return s >= 7 ? 'componentes + servicios HTTP' : 'curl · Swagger UI'; },
+        info: 'Quien consume la API. Hasta la semana 6 son curl y Swagger UI; desde la semana 7, la SPA en Angular con sus componentes y servicios HTTP.' },
+      { id: 'interceptor', fila: 1, semana: 11, nombre: function () { return 'Guard + interceptor'; }, detalle: function () { return 'Angular · token, 401/403'; },
+        info: 'El guard decide si puedes entrar a una ruta de la SPA; el interceptor agrega Authorization: Bearer a cada petición y reacciona ante 401 o 403.' },
+      { id: 'cors', fila: 2, semana: 5, nombre: function () { return 'CORS'; }, detalle: function () { return 'orígenes permitidos'; },
+        info: 'Permite que el navegador, desde otro origen (la SPA en localhost:4200), llame a la API en localhost:8080. Sin CORS, el navegador bloquea la respuesta.' },
+      { id: 'jwt', fila: 3, semana: 10, nombre: function () { return 'Filtro JWT'; }, detalle: function () { return 'Spring Security · roles'; },
+        info: 'Valida la firma y la expiración del token y decide, según el rol, si la petición puede llegar al controlador. Responde 401 sin token válido y 403 sin permiso.' },
+      { id: 'controller', fila: 4, semana: 1, nombre: function () { return 'Controller REST'; }, detalle: function () { return '@RestController · /api/v1'; },
+        info: 'Traduce HTTP a Java: lee la ruta, valida el cuerpo con @Valid (desde la semana 2), delega en el servicio y arma la respuesta. No tiene lógica de negocio.' },
+      { id: 'errores', fila: 4, lado: true, semana: 2, nombre: function () { return 'Manejo de errores'; }, detalle: function () { return '@RestControllerAdvice'; },
+        info: 'Convierte las excepciones (recurso no encontrado, validación, stock insuficiente) en respuestas HTTP claras, sin trazas internas.' },
+      { id: 'service', fila: 5, semana: 1, nombre: function () { return 'Service'; }, detalle: function () { return '@Transactional · reglas'; },
+        info: 'Dueño de las reglas de negocio y del límite transaccional: todo lo que hace dentro de una transacción se confirma (commit) o se deshace (rollback) junto.' },
+      { id: 'cache', fila: 5, lado: true, semana: 13, nombre: function () { return 'Caché Redis'; }, detalle: function () { return '@Cacheable · @CacheEvict'; },
+        info: 'Guarda resultados de consultas frecuentes en Redis. Un acierto responde sin tocar la base; un fallo consulta la base y guarda el resultado.' },
+      { id: 'repository', fila: 6, semana: 1, nombre: function () { return 'Repository'; }, detalle: function () { return 'Spring Data JPA'; },
+        info: 'La única puerta hacia la base de datos. Hibernate convierte sus métodos en SQL y las filas en entidades.' },
+      { id: 'bd', fila: 7, semana: 1, nombre: function () { return 'Oracle'; }, detalle: function () { return 'esquema SALES_APP'; },
+        info: 'Oracle 23 Free en un contenedor Docker. Las tablas se crean con scripts versionados y Hibernate solo las valida.' }
+    ];
+    var porId = {};
+    CAPAS.forEach(function (c) { porId[c.id] = c; });
+
+    var X_CENTRO = 20, X_LADO = 330, ANCHO_C = 270, ANCHO_L = 210, ALTO = 46, Y0 = 20, FILA = 64;
+    function centro(c) {
+      return { x: c.lado ? X_LADO + ANCHO_L / 2 : X_CENTRO + ANCHO_C / 2, y: Y0 + c.fila * FILA + ALTO / 2 };
+    }
+
+    // ================= Código real =================
+    var R = function (archivo, origen, texto) { return { archivo: archivo, origen: origen, texto: texto }; };
+    var S01 = { tipo: 'real', texto: 'Código real · rama semana-01' };
+    var ref = function (rama, semana) { return { tipo: 'ref', texto: 'Código real de bomerp (' + rama + ') · se construye en la semana ' + semana }; };
+
+    var COD = {
+      curl: R('terminal', S01, 'curl http://localhost:8080/api/v1/categorias'),
+      spaServicio: R('features/catalogo/categoria/categoria-service.ts', ref('s07', 7),
+        "@Injectable({ providedIn: 'root' })\nexport class CategoriaService {\n  private readonly http = inject(HttpClient);\n  private readonly api = inject(ApiService);\n  private readonly resource = '/api/v1/categorias';\n\n  listar(): Observable<Categoria[]> {\n    return this.http.get<Categoria[]>(this.api.buildUrl(this.resource));\n  }\n}"),
+      interceptor: R('core/interceptors/auth-interceptor.ts', ref('main', 11),
+        "export const authInterceptor: HttpInterceptorFn = (req, next) => {\n  const auth = inject(AuthService);\n  const conToken = (token: string | null) =>\n    token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;\n\n  return next(conToken(auth.accessToken())).pipe(\n    catchError((error: HttpErrorResponse) => {\n      if (error.status === 401) {\n        return from(auth.refrescar()).pipe(\n          switchMap((renovado) => {\n            if (!renovado) {\n              auth.iniciarLogin();\n              return throwError(() => error);\n            }\n            return next(conToken(auth.accessToken()));\n          }),\n        );\n      }\n      return throwError(() => error);\n    }),\n  );\n};"),
+      guard: R('core/guards/auth-guard.ts', ref('main', 11),
+        "export const authGuard: CanActivateFn = async (_route, state) => {\n  const auth = inject(AuthService);\n  if (auth.autenticado()) {\n    return true;\n  }\n  await auth.iniciarLogin(state.url);\n  return false;\n};"),
+      cors: R('CorsConfig.java', ref('s05', 5),
+        "@Bean\npublic CorsConfigurationSource corsConfigurationSource() {\n    CorsConfiguration configuracion = new CorsConfiguration();\n    configuracion.setAllowedOrigins(Arrays.stream(allowedOrigins.split(\",\"))\n            .map(String::trim)\n            .toList());\n    configuracion.setAllowedMethods(List.of(\"GET\", \"POST\", \"PUT\", \"PATCH\", \"DELETE\"));\n    configuracion.setAllowedHeaders(List.of(\"*\"));\n\n    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();\n    source.registerCorsConfiguration(\"/api/**\", configuracion);\n    return source;\n}"),
+      seguridad: R('SecurityConfig.java', ref('s10', 10),
+        "http\n        .csrf(csrf -> csrf.disable())\n        .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))\n        .authorizeHttpRequests(auth -> auth\n                .requestMatchers(\"/api/v1/auth/**\").permitAll()\n                .requestMatchers(HttpMethod.GET, \"/api/v1/productos/**\", \"/api/v1/categorias/**\").authenticated()\n                .requestMatchers(HttpMethod.POST, \"/api/v1/productos/**\", \"/api/v1/categorias/**\").hasRole(\"ADMIN\")\n                .requestMatchers(HttpMethod.POST, \"/api/v1/ventas\").hasAnyRole(\"VENDEDOR\", \"SUPERVISOR\")\n                .anyRequest().authenticated()\n        )\n        .oauth2ResourceServer(oauth2 -> oauth2\n                .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));"),
+      ctlListar: R('catalogo/categoria/controller/CategoriaController.java', S01,
+        "@GetMapping\npublic ResponseEntity<List<CategoriaResponse>> listar() {\n    return ResponseEntity.ok(categoriaService.listar());\n}"),
+      srvListar: R('catalogo/categoria/service/CategoriaServiceImpl.java', S01,
+        "@Override\n@Transactional(readOnly = true)\npublic List<CategoriaResponse> listar() {\n    return categoriaRepository.findAll().stream().map(this::toResponse).toList();\n}"),
+      srvListarCache: R('catalogo/categoria/service/CategoriaServiceImpl.java', ref('main', 13),
+        "@Override\n@Cacheable(\"categorias\")\n@Transactional(readOnly = true)\npublic List<CategoriaResponse> listar() {\n    log.info(\"Listando categorías - consulta real a la base\");\n    return categoriaRepository.findAll().stream().map(categoriaMapper::toResponse).toList();\n}"),
+      repo: R('catalogo/categoria/repository/CategoriaRepository.java', S01,
+        "public interface CategoriaRepository extends JpaRepository<Categoria, Long> {\n}"),
+      sqlListar: R('consola · show-sql: true', S01,
+        "Hibernate: \n    select\n        c1_0.id,\n        c1_0.descripcion,\n        c1_0.nombre \n    from\n        categorias c1_0"),
+      mapeo: R('catalogo/categoria/service/CategoriaServiceImpl.java', S01,
+        "private CategoriaResponse toResponse(Categoria categoria) {\n    return new CategoriaResponse(categoria.getId(), categoria.getNombre(), categoria.getDescripcion());\n}"),
+      dto: R('catalogo/categoria/dto/CategoriaResponse.java', S01,
+        "public record CategoriaResponse(Long id, String nombre, String descripcion) {\n}"),
+      ctlCrear: R('catalogo/producto/controller/ProductoController.java', ref('s02', 2),
+        "@Operation(summary = \"Registra un producto nuevo\")\n@PostMapping\n@ResponseStatus(HttpStatus.CREATED)\npublic ProductoResponse crear(@Valid @RequestBody ProductoRequest request) {\n    return productoService.crear(request);\n}"),
+      reqProducto: R('catalogo/producto/dto/ProductoRequest.java', ref('s02', 2),
+        "@NotBlank\n@Size(max = 120)\nprivate String nombre;\n\n@NotNull\n@DecimalMin(value = \"0.0\", inclusive = true)\nprivate BigDecimal precio;\n\n@NotNull\n@PositiveOrZero\nprivate Integer stock;"),
+      srvCrear: R('catalogo/producto/service/ProductoServiceImpl.java', ref('s02', 2),
+        "public ProductoResponse crear(ProductoRequest request) {\n    Producto producto = productoMapper.toEntity(request);\n    return productoMapper.toResponse(productoRepository.save(producto));\n}"),
+      ctlVenta: R('ventas/venta/controller/VentaController.java', ref('s04', 4),
+        "@Operation(summary = \"Registra una venta con sus detalles, descontando stock\")\n@PostMapping\n@ResponseStatus(HttpStatus.CREATED)\npublic VentaResponse crear(@Valid @RequestBody VentaRequest request) {\n    return ventaService.crear(request);\n}"),
+      srvVenta: R('ventas/venta/service/VentaServiceImpl.java', ref('s04', 4),
+        "@Override\n@Transactional\npublic VentaResponse crear(VentaRequest request) {\n    Venta venta = new Venta();\n    venta.setFecha(LocalDateTime.now());\n    venta.setEstado(EstadoVenta.REGISTRADA);\n\n    BigDecimal total = BigDecimal.ZERO;\n    for (DetalleVentaRequest detalleRequest : request.getDetalles()) {\n        ProductoResponse producto = productoService.obtener(detalleRequest.getProductoId());\n        productoService.descontarStock(detalleRequest.getProductoId(), detalleRequest.getCantidad());\n        ...\n    }\n    venta.setTotal(total);\n    return ventaMapper.toResponse(ventaRepository.save(venta));\n}"),
+      descontar: R('catalogo/producto/service/ProductoServiceImpl.java', ref('s04', 4),
+        "public void descontarStock(Long id, Integer cantidad) {\n    Producto producto = buscarOFallar(id);\n    if (producto.getStock() < cantidad) {\n        throw new StockInsuficienteException(\n                \"Stock insuficiente para \" + producto.getNombre()\n                        + \": disponible \" + producto.getStock() + \", solicitado \" + cantidad);\n    }\n    producto.setStock(producto.getStock() - cantidad);\n    productoRepository.save(producto);\n}"),
+      handler409: R('exception/GlobalExceptionHandler.java', ref('s05', 4),
+        "@ExceptionHandler(StockInsuficienteException.class)\npublic ResponseEntity<Map<String, Object>> handleStockInsuficiente(StockInsuficienteException ex) {\n    Map<String, Object> body = new HashMap<>();\n    body.put(\"timestamp\", Instant.now().toString());\n    body.put(\"status\", HttpStatus.CONFLICT.value());\n    body.put(\"error\", \"Conflict\");\n    body.put(\"message\", ex.getMessage());\n    return ResponseEntity.status(HttpStatus.CONFLICT).body(body);\n}"),
+      jwtServicio: R('seguridad/auth/service/JwtService.java', ref('s10', 10),
+        "JwtClaimsSet claims = JwtClaimsSet.builder()\n        .issuer(issuer)\n        .subject(String.valueOf(usuario.getId()))\n        .issuedAt(ahora)\n        .expiresAt(ahora.plusSeconds(expiracionSegundos))\n        .claim(\"email\", usuario.getEmail())\n        .claim(\"realm_access\", Map.of(\"roles\", roles))\n        .build();")
+    };
+
+    var JSON_CATEGORIAS = '[{"id":1,"nombre":"Bebidas","descripcion":"Gaseosas, jugos y agua"},\n {"id":2,"nombre":"Abarrotes","descripcion":"Arroz, azúcar, aceite y menestras"},\n {"id":3,"nombre":"Limpieza","descripcion":"Detergentes y artículos de aseo"}]';
+    var TOKEN = 'eyJhbGciOiJSUzI1NiIsImtpZCI6Ij…';
+
+    // ================= Escenarios =================
+    // Cada paso: { capa, tipo: 'ida'|'vuelta'|'error', titulo, texto, http: {linea, cuerpo}, codigo }
+    function solicitud(metodo, ruta, s, extra) {
+      var cab = [];
+      if (s >= 7) cab.push('Origin: http://localhost:4200');
+      if (extra && extra.token !== undefined) { if (extra.token) cab.push('Authorization: Bearer ' + extra.token); }
+      else if (s >= 10) cab.push('Authorization: Bearer ' + TOKEN);
+      if (extra && extra.cuerpo) cab.push('Content-Type: application/json');
+      return { linea: metodo + ' ' + ruta + ' HTTP/1.1', cuerpo: cab.join('\n') + (extra && extra.cuerpo ? '\n\n' + extra.cuerpo : '') || '(sin cabeceras especiales)' };
+    }
+
+    // Tramo de entrada común: cliente → [interceptor] → [CORS] → [JWT]
+    function entrada(pasos, s, metodo, ruta, opciones) {
+      opciones = opciones || {};
+      var req = solicitud(metodo, ruta, s, opciones);
+      pasos.push({ capa: 'cliente', tipo: 'ida', titulo: s >= 7 ? 'La SPA hace la petición' : 'El cliente hace la petición',
+        texto: s >= 7 ? 'Un componente llama al servicio HTTP de Angular, que arma la URL a partir de environment.apiBaseUrl.' : 'Hasta la semana 6 la API se prueba con curl o desde Swagger UI.',
+        http: req, codigo: s >= 7 ? COD.spaServicio : COD.curl });
+      if (s >= 11) pasos.push({ capa: 'interceptor', tipo: 'ida', titulo: 'El interceptor adjunta el token',
+        texto: opciones.token === '' ? 'No hay sesión: el interceptor no tiene token que agregar. (En la SPA, el guard ni siquiera te dejaría entrar a la ruta: te enviaría al login.)' : 'Cada petición sale con Authorization: Bearer <token>, sin que el componente tenga que acordarse.',
+        http: req, codigo: opciones.token === '' ? COD.guard : COD.interceptor });
+      if (s >= 7) pasos.push({ capa: 'cors', tipo: 'ida', titulo: 'CORS: el origen está permitido',
+        texto: metodo === 'GET' ? 'El navegador envía Origin: http://localhost:4200. Como está en la lista blanca, el backend responde con Access-Control-Allow-Origin y el navegador entrega la respuesta a la SPA.' : 'Antes del ' + metodo + ' con JSON, el navegador hace una petición previa OPTIONS (preflight). El backend la aprueba porque el origen y el método están permitidos.',
+        http: req, codigo: COD.cors });
+      if (s >= 10 && !opciones.saltarJwt) pasos.push({ capa: 'jwt', tipo: 'ida', titulo: 'El filtro JWT valida el token',
+        texto: 'Spring Security verifica la firma RS256, que el token no haya expirado y que el rol permita esta ruta' + (opciones.rol ? ' (aquí: ' + opciones.rol + ').' : '.'),
+        http: req, codigo: COD.seguridad });
+      return req;
+    }
+
+    var ESCENARIOS = [
+      { id: 'listar', nombre: 'Listar categorías', metodo: 'GET', ruta: '/api/v1/categorias', semana: 1,
+        pasos: function (s) {
+          var p = [];
+          entrada(p, s, 'GET', '/api/v1/categorias');
+          p.push({ capa: 'controller', tipo: 'ida', titulo: 'El controlador recibe la petición', texto: 'Spring enruta GET /api/v1/categorias a CategoriaController.listar() y delega en el servicio.', codigo: COD.ctlListar });
+          p.push({ capa: 'service', tipo: 'ida', titulo: 'El servicio abre una transacción de solo lectura', texto: 'readOnly = true: Hibernate no necesita rastrear cambios.', codigo: s >= 13 ? COD.srvListarCache : COD.srvListar });
+          if (s >= 13) p.push({ capa: 'cache', tipo: 'ida', titulo: 'Caché: fallo', texto: 'Es la primera consulta: la clave "categorias" no está en Redis, así que el método se ejecuta de verdad.', codigo: COD.srvListarCache });
+          p.push({ capa: 'repository', tipo: 'ida', titulo: 'El repositorio consulta', texto: 'findAll() viene de JpaRepository; no escribiste su implementación.', codigo: COD.repo });
+          p.push({ capa: 'bd', tipo: 'ida', titulo: 'Hibernate genera el SQL', texto: 'Este es el SQL real que aparece en la consola con show-sql: true.', codigo: COD.sqlListar });
+          p.push({ capa: 'repository', tipo: 'vuelta', titulo: 'Las filas vuelven como entidades', texto: 'Hibernate crea un objeto Categoria por cada fila. La entidad no sale del backend.', codigo: COD.repo });
+          p.push({ capa: 'service', tipo: 'vuelta', titulo: 'El servicio mapea entidad → DTO', texto: 'Se copia solo lo que el contrato necesita a CategoriaResponse.' + (s >= 13 ? ' Además, @Cacheable guarda la lista en Redis para la próxima vez.' : ''), codigo: COD.mapeo });
+          p.push({ capa: 'controller', tipo: 'vuelta', titulo: 'El controlador responde 200 OK', texto: 'ResponseEntity.ok(...) fija el estado y Jackson serializa los DTO a JSON.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: COD.dto });
+          p.push({ capa: 'cliente', tipo: 'vuelta', titulo: s >= 7 ? 'La SPA pinta la tabla' : 'El cliente recibe el JSON', texto: 'El cliente solo conoce el contrato /api/v1, no las tablas ni las entidades.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: s >= 7 ? COD.spaServicio : COD.curl });
+          return p;
+        } },
+      { id: 'crear', nombre: 'Crear producto', metodo: 'POST', ruta: '/api/v1/productos', semana: 2,
+        pasos: function (s) {
+          var cuerpo = '{"nombre":"Yogur natural 1 L","precio":7.50,"stock":30}';
+          var p = [];
+          entrada(p, s, 'POST', '/api/v1/productos', { cuerpo: cuerpo, rol: 'POST de productos requiere ROLE_ADMIN' });
+          p.push({ capa: 'controller', tipo: 'ida', titulo: '@Valid revisa el cuerpo', texto: 'Antes de llamar al servicio, Bean Validation comprueba el ProductoRequest. Si el nombre viniera vacío o el precio negativo, el manejador de errores respondería 400 sin tocar la base.', http: { linea: 'POST /api/v1/productos HTTP/1.1', cuerpo: cuerpo }, codigo: COD.reqProducto });
+          p.push({ capa: 'controller', tipo: 'ida', titulo: 'El controlador delega', texto: '@ResponseStatus(HttpStatus.CREATED) hace que la respuesta exitosa sea 201.', codigo: COD.ctlCrear });
+          p.push({ capa: 'service', tipo: 'ida', titulo: 'El servicio convierte DTO → entidad', texto: 'El mapper crea la entidad Producto a partir del request.', codigo: COD.srvCrear });
+          p.push({ capa: 'repository', tipo: 'ida', titulo: 'save() persiste la entidad', texto: 'JpaRepository.save() decide que es un INSERT porque la entidad no tiene id.', codigo: COD.srvCrear });
+          p.push({ capa: 'bd', tipo: 'ida', titulo: 'INSERT en PRODUCTOS', texto: 'Oracle asigna el id con la columna IDENTITY y verifica los CHECK (precio y stock no negativos).', codigo: R('SQL (simplificado)', ref('s02', 2), 'insert into productos (nombre, precio, stock) values (?, ?, ?)') });
+          p.push({ capa: 'service', tipo: 'vuelta', titulo: 'Entidad guardada → DTO', texto: 'La entidad ya tiene id; se devuelve como ProductoResponse.', codigo: COD.srvCrear });
+          var resp = { linea: 'HTTP/1.1 201 Created', cuerpo: '{"id":6,"nombre":"Yogur natural 1 L","precio":7.50,"stock":30}' };
+          p.push({ capa: 'controller', tipo: 'vuelta', titulo: '201 Created', texto: 'El recurso nuevo vuelve con su id.', http: resp, codigo: COD.ctlCrear });
+          p.push({ capa: 'cliente', tipo: 'vuelta', titulo: 'El cliente recibe el producto creado', texto: s >= 8 ? 'La SPA cierra el formulario y refresca la lista.' : 'Desde la semana 8 lo hará un formulario de la SPA.', http: resp, codigo: s >= 7 ? COD.spaServicio : COD.curl });
+          return p;
+        } },
+      { id: 'stock', nombre: 'Venta con stock insuficiente', metodo: 'POST', ruta: '/api/v1/ventas', semana: 4,
+        pasos: function (s) {
+          var cuerpo = '{"detalles":[\n  {"productoId":1,"cantidad":2},\n  {"productoId":5,"cantidad":40}\n]}';
+          var p = [];
+          entrada(p, s, 'POST', '/api/v1/ventas', { cuerpo: cuerpo, rol: 'registrar ventas requiere VENDEDOR o SUPERVISOR' });
+          p.push({ capa: 'controller', tipo: 'ida', titulo: 'El controlador recibe la venta', texto: 'Cabecera con una colección de detalles; @Valid revisa que haya detalles y cantidades positivas.', http: { linea: 'POST /api/v1/ventas HTTP/1.1', cuerpo: cuerpo }, codigo: COD.ctlVenta });
+          p.push({ capa: 'service', tipo: 'ida', titulo: 'Empieza la transacción', texto: '@Transactional: todo lo que pase de aquí en adelante se confirma junto o se deshace junto.', codigo: COD.srvVenta });
+          p.push({ capa: 'repository', tipo: 'ida', titulo: 'Detalle 1: agua mineral × 2', texto: 'Hay 120 unidades: alcanza. El stock baja a 118 dentro de la transacción (todavía no está confirmado).', codigo: COD.descontar });
+          p.push({ capa: 'bd', tipo: 'ida', titulo: 'UPDATE pendiente', texto: 'Oracle registra el cambio de stock, pero aún no hay COMMIT: nadie más lo ve.', codigo: R('SQL (simplificado)', ref('s04', 4), 'update productos set stock = 118 where id = 1   -- sin COMMIT todavía') });
+          p.push({ capa: 'service', tipo: 'error', titulo: 'Detalle 2: detergente × 40 → ¡no alcanza!', texto: 'Solo hay 25 unidades. descontarStock lanza StockInsuficienteException.', codigo: COD.descontar });
+          p.push({ capa: 'bd', tipo: 'error', titulo: 'ROLLBACK', texto: 'La excepción sale del método @Transactional y Spring deshace la transacción: el agua vuelve a 120 y no se guarda ninguna venta. Todo o nada.', codigo: R('SQL (simplificado)', ref('s04', 4), 'rollback   -- el stock del producto 1 vuelve a 120') });
+          var resp = { linea: 'HTTP/1.1 409 Conflict', cuerpo: '{"timestamp":"2027-04-05T15:42:10.512Z","status":409,"error":"Conflict",\n "message":"Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 40"}' };
+          p.push({ capa: 'errores', tipo: 'error', titulo: 'El manejador global responde 409', texto: 'En lugar de un 500 con traza, el cliente recibe un 409 Conflict con un mensaje que puede mostrar.', http: resp, codigo: COD.handler409 });
+          p.push({ capa: 'cliente', tipo: 'error', titulo: s >= 9 ? 'La SPA muestra el mensaje' : 'El cliente recibe el 409', texto: s >= 9 ? 'El formulario de venta mantiene los datos y muestra el mensaje para corregir la cantidad.' : 'El mensaje dice exactamente qué producto falló y por qué.', http: resp, codigo: s >= 7 ? COD.spaServicio : COD.curl });
+          return p;
+        } },
+      { id: 'sintoken', nombre: 'Petición sin token', metodo: 'GET', ruta: '/api/v1/categorias', semana: 10,
+        pasos: function (s) {
+          var p = [];
+          entrada(p, s, 'GET', '/api/v1/categorias', { token: '', saltarJwt: true });
+          var resp = { linea: 'HTTP/1.1 401 Unauthorized', cuerpo: 'WWW-Authenticate: Bearer\n\n(cuerpo vacío)' };
+          p.push({ capa: 'jwt', tipo: 'error', titulo: 'El filtro JWT rechaza la petición', texto: 'No hay cabecera Authorization. La ruta exige estar autenticado, así que Spring Security corta aquí: el controlador, el servicio y la base ni se enteran.', http: resp, codigo: COD.seguridad });
+          p.push({ capa: 'cliente', tipo: 'error', titulo: '401 Unauthorized', texto: s >= 11 ? 'En la SPA, el interceptor captura el 401 e inicia el login.' : '401 significa "no sé quién eres". (403 sería "sé quién eres, pero no tienes permiso".)', http: resp, codigo: s >= 11 ? COD.interceptor : COD.seguridad });
+          return p;
+        } },
+      { id: 'expirado', nombre: 'Token expirado', metodo: 'GET', ruta: '/api/v1/categorias', semana: 10,
+        pasos: function (s) {
+          var p = [];
+          entrada(p, s, 'GET', '/api/v1/categorias', { token: TOKEN + ' (exp: hace 10 min)', saltarJwt: true });
+          var resp = { linea: 'HTTP/1.1 401 Unauthorized', cuerpo: 'WWW-Authenticate: Bearer error="invalid_token",\n  error_description="An error occurred while attempting to decode the Jwt: Jwt expired at 2027-05-17T15:20:00Z",\n  error_uri="https://tools.ietf.org/html/rfc6750#section-3.1"' };
+          p.push({ capa: 'jwt', tipo: 'error', titulo: 'La firma es válida, pero el token expiró', texto: 'El token se emitió con expiresAt = issuedAt + expiración. Ya pasó esa hora, así que se rechaza aunque la firma sea correcta.', http: resp, codigo: COD.jwtServicio });
+          if (s >= 11) p.push({ capa: 'interceptor', tipo: 'vuelta', titulo: 'El interceptor intenta renovar', texto: 'Ante un 401, intenta refrescar la sesión; si no puede, envía al usuario al login.', http: resp, codigo: COD.interceptor });
+          p.push({ capa: 'cliente', tipo: 'error', titulo: s >= 11 ? 'El usuario vuelve a iniciar sesión' : 'El cliente debe pedir un token nuevo', texto: (s >= 11 ? '' : 'Desde la semana 11 la SPA reaccionará sola ante un 401. ') + 'Los tokens de vida corta limitan el daño si alguien roba uno.', http: resp, codigo: s >= 11 ? COD.interceptor : COD.seguridad });
+          return p;
+        } },
+      { id: 'cachefallo', nombre: 'Caché: fallo', metodo: 'GET', ruta: '/api/v1/categorias', semana: 13,
+        pasos: function (s) {
+          var p = [];
+          entrada(p, s, 'GET', '/api/v1/categorias');
+          p.push({ capa: 'controller', tipo: 'ida', titulo: 'El controlador delega', texto: 'Nada cambia en el controlador: la caché es transparente para él.', codigo: COD.ctlListar });
+          p.push({ capa: 'service', tipo: 'ida', titulo: 'El proxy de @Cacheable intercepta', texto: 'Spring envuelve el servicio: antes de ejecutar listar() pregunta a Redis.', codigo: COD.srvListarCache });
+          p.push({ capa: 'cache', tipo: 'ida', titulo: 'Redis: la clave no existe (fallo)', texto: 'Primera consulta, o se invalidó con @CacheEvict al crear o editar una categoría.', codigo: COD.srvListarCache });
+          p.push({ capa: 'repository', tipo: 'ida', titulo: 'Se ejecuta el método real', texto: 'En el log aparece: "Listando categorías - consulta real a la base".', codigo: COD.repo });
+          p.push({ capa: 'bd', tipo: 'ida', titulo: 'SELECT en Oracle', texto: 'Ida y vuelta a la base: la parte más lenta del recorrido.', codigo: COD.sqlListar });
+          p.push({ capa: 'cache', tipo: 'vuelta', titulo: 'Se guarda el resultado en Redis', texto: 'La lista de DTO queda en la caché "categorias" para las siguientes peticiones.', codigo: COD.srvListarCache });
+          p.push({ capa: 'controller', tipo: 'vuelta', titulo: '200 OK', texto: 'Misma respuesta que sin caché.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: COD.ctlListar });
+          p.push({ capa: 'cliente', tipo: 'vuelta', titulo: 'Respuesta entregada', texto: 'Compara el tiempo con el escenario de acierto.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: COD.spaServicio });
+          return p;
+        } },
+      { id: 'cacheacierto', nombre: 'Caché: acierto', metodo: 'GET', ruta: '/api/v1/categorias', semana: 13,
+        pasos: function (s) {
+          var p = [];
+          entrada(p, s, 'GET', '/api/v1/categorias');
+          p.push({ capa: 'controller', tipo: 'ida', titulo: 'El controlador delega', texto: 'Igual que siempre.', codigo: COD.ctlListar });
+          p.push({ capa: 'service', tipo: 'ida', titulo: 'El proxy de @Cacheable intercepta', texto: 'Pregunta a Redis antes de ejecutar el método.', codigo: COD.srvListarCache });
+          p.push({ capa: 'cache', tipo: 'vuelta', titulo: 'Redis: ¡acierto!', texto: 'La lista ya está en caché. El cuerpo de listar() no se ejecuta: no hay log "consulta real a la base", ni SQL, ni viaje a Oracle.', codigo: COD.srvListarCache });
+          p.push({ capa: 'controller', tipo: 'vuelta', titulo: '200 OK, más rápido', texto: 'El repositorio y Oracle quedaron fuera del recorrido.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: COD.ctlListar });
+          p.push({ capa: 'cliente', tipo: 'vuelta', titulo: 'Respuesta entregada', texto: 'Ojo: si alguien crea una categoría, @CacheEvict vacía la caché para no devolver datos viejos.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: COD.spaServicio });
+          return p;
+        } }
+    ];
+
+    // ================= Dibujo del diagrama =================
+    var gCapas = document.querySelector('[data-capas]');
+    var gEnlaces = document.querySelector('[data-enlaces]');
+    var refCapa = {};
+
+    function linea(x1, y1, x2, y2, clase) {
+      var l = document.createElementNS(NS, 'line');
+      l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+      l.setAttribute('class', clase); gEnlaces.appendChild(l);
+    }
+    // enlaces verticales de la columna central y laterales
+    for (var f = 0; f < 7; f++) linea(155, Y0 + f * FILA + ALTO, 155, Y0 + (f + 1) * FILA, 'enlace');
+    [4, 5].forEach(function (f) { var y = Y0 + f * FILA + ALTO / 2; linea(X_CENTRO + ANCHO_C, y, X_LADO, y, 'enlace-lado'); });
+    [['FRONTEND', 0], ['BACKEND', 2], ['DATOS', 7]].forEach(function (z) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', 548); t.setAttribute('y', Y0 + z[1] * FILA + 28); t.setAttribute('text-anchor', 'end');
+      t.setAttribute('class', 'zona'); t.textContent = z[0]; gEnlaces.appendChild(t);
+    });
+
+    CAPAS.forEach(function (c) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'capa'); g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button');
+      var x = c.lado ? X_LADO : X_CENTRO, w = c.lado ? ANCHO_L : ANCHO_C, y = Y0 + c.fila * FILA;
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', ALTO); r.setAttribute('rx', 10);
+      var n = document.createElementNS(NS, 'text'); n.setAttribute('class', 'n'); n.setAttribute('x', x + 12); n.setAttribute('y', y + 21);
+      var d = document.createElementNS(NS, 'text'); d.setAttribute('class', 'd'); d.setAttribute('x', x + 12); d.setAttribute('y', y + 38);
+      var k = document.createElementNS(NS, 'text'); k.setAttribute('class', 'candado'); k.setAttribute('x', x + w - 10); k.setAttribute('y', y + 20); k.setAttribute('text-anchor', 'end');
+      g.appendChild(r); g.appendChild(n); g.appendChild(d); g.appendChild(k);
+      g.addEventListener('click', function () { mostrarFicha(c); });
+      g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); mostrarFicha(c); } });
+      gCapas.appendChild(g);
+      refCapa[c.id] = { g: g, n: n, d: d, k: k };
+    });
+
+    // ================= Estado =================
+    var estado = {
+      semana: Curso.almacen.leer('sim:semana', 16),
+      escenario: Curso.almacen.leer('sim:escenario', 'listar'),
+      pasos: [], i: 0, reproduciendo: false, temporizador: null, velocidad: 1
+    };
+    var $ = function (s) { return document.querySelector(s); };
+    var rango = $('#semana');
+    var paquete = $('[data-paquete]'), pc = $('[data-paquete-c]'), pt = $('[data-paquete-t]');
+    var COLORES = { ida: 'var(--acento)', vuelta: 'var(--ok)', error: 'var(--error)' };
+
+    function semanaDatos(n) { return C.semanas.filter(function (x) { return x.numero === n; })[0]; }
+
+    function pintarSemana() {
+      var s = estado.semana, d = semanaDatos(s);
+      rango.value = s;
+      $('#semana-texto').textContent = 'Semana ' + s + ' · ' + d.tema + ' · lunes ' + d.fecha;
+      CAPAS.forEach(function (c) {
+        var r = refCapa[c.id], bloqueada = c.semana > s;
+        r.g.classList.toggle('bloqueada', bloqueada);
+        r.n.textContent = c.nombre(s);
+        r.d.textContent = c.detalle(s);
+        r.k.textContent = bloqueada ? '🔒 sem. ' + c.semana : '';
+        r.g.setAttribute('aria-label', c.nombre(s) + (bloqueada ? ', se construye en la semana ' + c.semana : '') + '. Ver detalles.');
+      });
+      var cont = $('[data-escenarios]');
+      cont.innerHTML = '';
+      ESCENARIOS.forEach(function (e) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = e.nombre + (e.semana > s ? ' 🔒' : '');
+        b.disabled = e.semana > s;
+        b.title = e.semana > s ? 'Disponible desde la semana ' + e.semana : e.metodo + ' ' + e.ruta;
+        b.setAttribute('aria-pressed', e.id === estado.escenario ? 'true' : 'false');
+        b.addEventListener('click', function () { elegirEscenario(e.id); });
+        cont.appendChild(b);
+      });
+      var actual = ESCENARIOS.filter(function (e) { return e.id === estado.escenario; })[0];
+      if (!actual || actual.semana > s) { elegirEscenario('listar'); return; }
+      prepararEscenario();
+    }
+
+    function elegirEscenario(id) {
+      estado.escenario = id;
+      Curso.almacen.guardar('sim:escenario', id);
+      pintarSemana();
+    }
+
+    function prepararEscenario() {
+      pausar();
+      var e = ESCENARIOS.filter(function (x) { return x.id === estado.escenario; })[0];
+      estado.pasos = e.pasos(estado.semana);
+      estado.i = 0;
+      $('[data-escenario-nota]').innerHTML = '<span class="metodo">' + e.metodo + ' ' + esc(e.ruta) + '</span> · ' + estado.pasos.length + ' pasos · disponible desde la semana ' + e.semana + '.';
+      mostrarPaso(true);
+    }
+
+    function mostrarPaso(sinAnimar) {
+      var p = estado.pasos[estado.i];
+      // capas: activa, visitada, fallo, omitida
+      var usadas = {};
+      estado.pasos.forEach(function (x) { usadas[x.capa] = true; });
+      var visitadas = {};
+      for (var j = 0; j < estado.i; j++) visitadas[estado.pasos[j].capa] = true;
+      CAPAS.forEach(function (c) {
+        var g = refCapa[c.id].g;
+        g.classList.toggle('activa', c.id === p.capa && p.tipo !== 'error');
+        g.classList.toggle('fallo', c.id === p.capa && p.tipo === 'error');
+        g.classList.toggle('visitada', !!visitadas[c.id] && c.id !== p.capa);
+        g.classList.toggle('omitida', !usadas[c.id] && c.semana <= estado.semana);
+      });
+      // paquete
+      var cc = centro(porId[p.capa]);
+      // El paquete se ubica en el extremo derecho de la caja para no tapar el nombre; el color indica la dirección.
+      var dx = (porId[p.capa].lado ? ANCHO_L : ANCHO_C) / 2 - 22;
+      paquete.style.transitionDuration = sinAnimar ? '0s' : (0.7 / estado.velocidad) + 's';
+      paquete.style.transform = 'translate(' + (cc.x + dx) + 'px,' + (cc.y + 1) + 'px)';
+      paquete.removeAttribute('transform');
+      pc.style.fill = COLORES[p.tipo];
+      pt.textContent = p.tipo === 'ida' ? 'REQ' : (p.tipo === 'vuelta' ? 'DTO' : 'ERR');
+      // panel
+      $('[data-paso-titulo]').textContent = (estado.i + 1) + '. ' + p.titulo;
+      $('[data-paso-texto]').textContent = p.texto;
+      var http = p.http;
+      if (!http) { for (var k = estado.i; k >= 0; k--) if (estado.pasos[k].http) { http = estado.pasos[k].http; break; } }
+      var cod = (http.linea.match(/HTTP\/1\.1 (\d)/) || [])[1];
+      $('[data-http-linea]').innerHTML = '<span class="' + (cod ? 'c' + cod : 'c3') + '">' + esc(http.linea) + '</span>';
+      $('[data-http-cuerpo]').textContent = http.cuerpo;
+      $('[data-codigo-archivo]').textContent = p.codigo.archivo;
+      $('[data-codigo]').textContent = p.codigo.texto;
+      var o = $('[data-origen]');
+      o.textContent = p.codigo.origen.texto;
+      o.className = 'origen ' + p.codigo.origen.tipo;
+      $('[data-progreso]').textContent = 'Paso ' + (estado.i + 1) + ' de ' + estado.pasos.length;
+      $('[data-ctl="anterior"]').disabled = estado.i === 0;
+      $('[data-ctl="siguiente"]').disabled = estado.i === estado.pasos.length - 1;
+    }
+
+    function ir(i) {
+      estado.i = Math.max(0, Math.min(estado.pasos.length - 1, i));
+      mostrarPaso(false);
+    }
+    function tic() {
+      if (estado.i >= estado.pasos.length - 1) { pausar(); return; }
+      ir(estado.i + 1);
+      estado.temporizador = setTimeout(tic, 1800 / estado.velocidad);
+    }
+    function reproducir() {
+      if (estado.i >= estado.pasos.length - 1) ir(0);
+      estado.reproduciendo = true;
+      var b = $('[data-ctl="play"]'); b.textContent = '⏸ Pausa'; b.setAttribute('aria-label', 'Pausar');
+      estado.temporizador = setTimeout(tic, 1200 / estado.velocidad);
+    }
+    function pausar() {
+      estado.reproduciendo = false;
+      clearTimeout(estado.temporizador);
+      var b = $('[data-ctl="play"]'); b.textContent = '▶ Reproducir'; b.setAttribute('aria-label', 'Reproducir');
+    }
+
+    $('[data-ctl="play"]').addEventListener('click', function () { estado.reproduciendo ? pausar() : reproducir(); });
+    $('[data-ctl="anterior"]').addEventListener('click', function () { pausar(); ir(estado.i - 1); });
+    $('[data-ctl="siguiente"]').addEventListener('click', function () { pausar(); ir(estado.i + 1); });
+    $('[data-ctl="inicio"]').addEventListener('click', function () { pausar(); ir(0); });
+    $('[data-ctl="velocidad"]').addEventListener('change', function (e) { estado.velocidad = parseFloat(e.target.value); });
+    rango.addEventListener('input', function () {
+      estado.semana = parseInt(rango.value, 10);
+      Curso.almacen.guardar('sim:semana', estado.semana);
+      pintarSemana();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.target.closest('input, select, textarea, button, [role=button]')) return;
+      if (e.key === ' ') { e.preventDefault(); estado.reproduciendo ? pausar() : reproducir(); }
+      if (e.key === 'ArrowRight') { pausar(); ir(estado.i + 1); }
+      if (e.key === 'ArrowLeft') { pausar(); ir(estado.i - 1); }
+    });
+
+    // ================= Ficha de capa =================
+    function mostrarFicha(c) {
+      CAPAS.forEach(function (x) { refCapa[x.id].g.classList.toggle('seleccionada', x === c); });
+      var d = semanaDatos(c.semana);
+      var guia = d.tieneGuia ? (enArchivo ? d.guia : d.guiaSitio) : null;
+      var enlaces = [];
+      enlaces.push(guia ? '<a href="' + guia + '">📘 Guía de la semana ' + c.semana + '</a>' : '📘 Guía de la semana ' + c.semana + ' (próximamente)');
+      if (d.publicada) enlaces.push('<a href="interactivo/semana-' + nn(c.semana) + '/index.html">▶ Explicación interactiva</a>');
+      enlaces.push(d.tieneGuia ? '<a href="' + C.urlRepo + '/tree/' + d.rama + '">🌿 Rama ' + d.rama + '</a>' : '🌿 Rama ' + d.rama + ' (próximamente)');
+      var estadoTexto = c.semana <= estado.semana
+        ? '✅ Ya existe en la rama de la semana ' + estado.semana + '.'
+        : '🔒 Todavía no existe en la semana ' + estado.semana + '.';
+      $('[data-ficha]').innerHTML =
+        '<h2 style="font-size:1.05rem">' + esc(c.nombre(Math.max(estado.semana, c.semana))) + '</h2>' +
+        '<p>' + esc(c.info) + '</p>' +
+        '<p><strong>Se construye en la semana ' + c.semana + ':</strong> ' + esc(d.tema) + ' (lunes ' + d.fecha + '). ' + estadoTexto + '</p>' +
+        '<p>' + enlaces.join(' · ') + '</p>';
+    }
+
+    pintarSemana();
+  })();
+  </script>
+</body>
+</html>
