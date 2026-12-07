@@ -12,7 +12,8 @@ Spring Modulith. Es un único proyecto Maven organizado por paquetes de módulo
 
 ## Levantar el ambiente DEV
 
-1. Base de datos (la primera vez descarga la imagen y ejecuta `db/01_catalogo.sql`):
+1. Base de datos (la primera vez descarga la imagen y ejecuta los scripts de `db/` en orden:
+   `01_catalogo.sql`, `02_producto_categoria.sql`):
 
    ```bash
    docker compose -f compose-dev.yml up -d
@@ -32,7 +33,7 @@ Spring Modulith. Es un único proyecto Maven organizado por paquetes de módulo
 |---|---|
 | Salud (incluye la conexión a Oracle) | <http://localhost:8080/actuator/health> |
 | Endpoint de verificación | <http://localhost:8080/api/v1/hello> |
-| Categorías (solo lectura) | <http://localhost:8080/api/v1/categorias> |
+| Categorías (CRUD) | <http://localhost:8080/api/v1/categorias> |
 | Productos (CRUD) | <http://localhost:8080/api/v1/productos> |
 | Contrato OpenAPI | <http://localhost:8080/v3/api-docs> |
 | Swagger UI | <http://localhost:8080/swagger-ui.html> |
@@ -47,16 +48,17 @@ Spring Modulith. Es un único proyecto Maven organizado por paquetes de módulo
 | PUT | `/api/v1/productos/{id}` | 200, 400 o 404 |
 | DELETE | `/api/v1/productos/{id}` | 204 sin cuerpo, o 404 |
 
-Ejemplo:
+Ejemplo (desde la semana 3 el producto exige `categoriaId`):
 
 ```bash
 curl -i -X POST http://localhost:8080/api/v1/productos \
   -H 'Content-Type: application/json' \
-  -d '{"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30}'
+  -d '{"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30,"categoriaId":4}'
 ```
 
 Reglas de `ProductoRequest` (Bean Validation): `nombre` obligatorio y de hasta 120
-caracteres; `precio` obligatorio y `>= 0`; `stock` obligatorio y `>= 0`.
+caracteres; `precio` obligatorio y `>= 0`; `stock` obligatorio y `>= 0`;
+`categoriaId` obligatorio (semana 3).
 La tabla `PRODUCTOS` repite las dos últimas reglas con restricciones `CHECK`.
 
 Los errores los arma `GlobalExceptionHandler` con el mismo formato:
@@ -74,6 +76,36 @@ Otras piezas de la semana:
 - **`CorrelationIdFilter`** asigna a cada petición un `X-Trace-ID` (o reutiliza el
   que envía el cliente), lo devuelve en la respuesta y lo imprime en cada línea de
   log (`logback-spring.xml`). Los logs también se escriben en `logs/sales.log`.
+
+## Objetos relacionados: categorías y productos (semana 3)
+
+Cada producto pertenece a una categoría (`@ManyToOne(fetch = LAZY)` sobre la columna
+`ID_CATEGORIA`, que `db/02_producto_categoria.sql` vuelve `NOT NULL`).
+
+| Método | Ruta | Respuesta |
+|---|---|---|
+| GET | `/api/v1/categorias` | 200 con la lista |
+| GET | `/api/v1/categorias/{id}` | 200, o 404 |
+| GET | `/api/v1/categorias/{id}/productos` | 200 con los productos de la categoría, o 404 |
+| POST | `/api/v1/categorias` | 201, 400 (datos inválidos) o 409 (nombre repetido) |
+| PUT | `/api/v1/categorias/{id}` | 200, 400, 404 o 409 |
+| DELETE | `/api/v1/categorias/{id}` | 204, 404, o **409 si tiene productos** |
+| GET | `/api/v1/productos?categoriaId=1` | 200 filtrado, o 404 si la categoría no existe |
+
+El producto ahora responde con su categoría anidada (`CategoriaResumen`):
+
+```json
+{"id":9,"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30,"categoria":{"id":4,"nombre":"Lácteos"}}
+```
+
+Crear o actualizar un producto con un `categoriaId` que no existe responde 404
+(`"Categoría no encontrada: 99"`). Eliminar una categoría con productos responde 409
+(`ConflictException`); como red de seguridad, `GlobalExceptionHandler` también
+convierte cualquier `DataIntegrityViolationException` de Oracle en 409.
+
+Para evitar el problema N+1, `ProductoRepository` carga la categoría en el mismo
+`SELECT` con `@EntityGraph(attributePaths = "categoria")` (míralo en la consola:
+`show-sql` está activo en el perfil `dev`).
 
 ## Pruebas
 
