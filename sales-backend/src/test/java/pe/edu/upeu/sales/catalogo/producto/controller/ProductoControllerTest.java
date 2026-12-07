@@ -6,6 +6,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import pe.edu.upeu.sales.catalogo.categoria.dto.CategoriaResumen;
 import pe.edu.upeu.sales.catalogo.producto.dto.ProductoRequest;
 import pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse;
 import pe.edu.upeu.sales.catalogo.producto.service.ProductoService;
@@ -18,6 +19,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -45,8 +47,11 @@ class ProductoControllerTest {
     @MockitoBean
     private ProductoService productoService;
 
+    private final CategoriaResumen bebidas = new CategoriaResumen(1L, "Bebidas");
+    private final CategoriaResumen lacteos = new CategoriaResumen(4L, "Lácteos");
+
     private final ProductoResponse agua =
-            new ProductoResponse(1L, "Agua mineral 625 ml", new BigDecimal("1.50"), 120);
+            new ProductoResponse(1L, "Agua mineral 625 ml", new BigDecimal("1.50"), 120, bebidas);
 
     @Test
     void listar_devuelve200ConLosProductos() throws Exception {
@@ -56,7 +61,33 @@ class ProductoControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].nombre").value("Agua mineral 625 ml"))
                 .andExpect(jsonPath("$[0].precio").value(1.50))
-                .andExpect(jsonPath("$[0].stock").value(120));
+                .andExpect(jsonPath("$[0].stock").value(120))
+                .andExpect(jsonPath("$[0].categoria.id").value(1))
+                .andExpect(jsonPath("$[0].categoria.nombre").value("Bebidas"));
+
+        verify(productoService, never()).listarPorCategoria(any());
+    }
+
+    @Test
+    void listar_conCategoriaId_filtraPorCategoria() throws Exception {
+        when(productoService.listarPorCategoria(1L)).thenReturn(List.of(agua));
+
+        mockMvc.perform(get("/api/v1/productos").param("categoriaId", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].categoria.nombre").value("Bebidas"));
+
+        verify(productoService, never()).listar();
+    }
+
+    @Test
+    void listar_conCategoriaInexistente_devuelve404() throws Exception {
+        when(productoService.listarPorCategoria(99L))
+                .thenThrow(new ResourceNotFoundException("Categoría no encontrada: 99"));
+
+        mockMvc.perform(get("/api/v1/productos").param("categoriaId", "99"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Categoría no encontrada: 99"));
     }
 
     @Test
@@ -66,7 +97,8 @@ class ProductoControllerTest {
         mockMvc.perform(get("/api/v1/productos/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.nombre").value("Agua mineral 625 ml"));
+                .andExpect(jsonPath("$.nombre").value("Agua mineral 625 ml"))
+                .andExpect(jsonPath("$.categoria.nombre").value("Bebidas"));
     }
 
     @Test
@@ -84,21 +116,36 @@ class ProductoControllerTest {
 
     @Test
     void crear_conDatosValidos_devuelve201() throws Exception {
-        ProductoRequest request = new ProductoRequest("Yogurt fresa 1 L", new BigDecimal("7.20"), 30);
+        ProductoRequest request = new ProductoRequest("Yogurt fresa 1 L", new BigDecimal("7.20"), 30, 4L);
         when(productoService.crear(any(ProductoRequest.class)))
-                .thenReturn(new ProductoResponse(6L, "Yogurt fresa 1 L", new BigDecimal("7.20"), 30));
+                .thenReturn(new ProductoResponse(9L, "Yogurt fresa 1 L", new BigDecimal("7.20"), 30, lacteos));
 
         mockMvc.perform(post("/api/v1/productos")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(6))
-                .andExpect(jsonPath("$.nombre").value("Yogurt fresa 1 L"));
+                .andExpect(jsonPath("$.id").value(9))
+                .andExpect(jsonPath("$.nombre").value("Yogurt fresa 1 L"))
+                .andExpect(jsonPath("$.categoria.id").value(4))
+                .andExpect(jsonPath("$.categoria.nombre").value("Lácteos"));
+    }
+
+    @Test
+    void crear_conCategoriaInexistente_devuelve404() throws Exception {
+        ProductoRequest request = new ProductoRequest("Yogurt fresa 1 L", new BigDecimal("7.20"), 30, 99L);
+        when(productoService.crear(any(ProductoRequest.class)))
+                .thenThrow(new ResourceNotFoundException("Categoría no encontrada: 99"));
+
+        mockMvc.perform(post("/api/v1/productos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Categoría no encontrada: 99"));
     }
 
     @Test
     void crear_conDatosInvalidos_devuelve400ConErroresPorCampo() throws Exception {
-        ProductoRequest request = new ProductoRequest("", new BigDecimal("-1"), null);
+        ProductoRequest request = new ProductoRequest("", new BigDecimal("-1"), null, null);
 
         mockMvc.perform(post("/api/v1/productos")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -108,7 +155,8 @@ class ProductoControllerTest {
                 .andExpect(jsonPath("$.message").value("Error de validación en los datos enviados"))
                 .andExpect(jsonPath("$.errores.nombre").value("El nombre es obligatorio"))
                 .andExpect(jsonPath("$.errores.precio").value("El precio no puede ser negativo"))
-                .andExpect(jsonPath("$.errores.stock").value("El stock es obligatorio"));
+                .andExpect(jsonPath("$.errores.stock").value("El stock es obligatorio"))
+                .andExpect(jsonPath("$.errores.categoriaId").value("La categoría es obligatoria"));
 
         verifyNoInteractions(productoService);
     }
@@ -125,9 +173,9 @@ class ProductoControllerTest {
 
     @Test
     void actualizar_conDatosValidos_devuelve200() throws Exception {
-        ProductoRequest request = new ProductoRequest("Agua mineral 625 ml", new BigDecimal("1.80"), 100);
+        ProductoRequest request = new ProductoRequest("Agua mineral 625 ml", new BigDecimal("1.80"), 100, 1L);
         when(productoService.actualizar(eq(1L), any(ProductoRequest.class)))
-                .thenReturn(new ProductoResponse(1L, "Agua mineral 625 ml", new BigDecimal("1.80"), 100));
+                .thenReturn(new ProductoResponse(1L, "Agua mineral 625 ml", new BigDecimal("1.80"), 100, bebidas));
 
         mockMvc.perform(put("/api/v1/productos/1")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -139,7 +187,7 @@ class ProductoControllerTest {
 
     @Test
     void actualizar_conIdInexistente_devuelve404() throws Exception {
-        ProductoRequest request = new ProductoRequest("Agua mineral 625 ml", new BigDecimal("1.80"), 100);
+        ProductoRequest request = new ProductoRequest("Agua mineral 625 ml", new BigDecimal("1.80"), 100, 1L);
         when(productoService.actualizar(eq(999L), any(ProductoRequest.class)))
                 .thenThrow(new ResourceNotFoundException("Producto no encontrado: 999"));
 

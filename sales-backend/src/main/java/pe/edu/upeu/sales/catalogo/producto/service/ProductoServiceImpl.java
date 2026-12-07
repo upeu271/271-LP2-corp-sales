@@ -2,8 +2,11 @@ package pe.edu.upeu.sales.catalogo.producto.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pe.edu.upeu.sales.catalogo.categoria.entity.Categoria;
+import pe.edu.upeu.sales.catalogo.categoria.repository.CategoriaRepository;
 import pe.edu.upeu.sales.catalogo.producto.dto.ProductoRequest;
 import pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse;
 import pe.edu.upeu.sales.catalogo.producto.entity.Producto;
@@ -16,13 +19,23 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class ProductoServiceImpl implements ProductoService {
+    private static final Sort POR_ID = Sort.by("id");
+
     private final ProductoRepository productoRepository;
+    private final CategoriaRepository categoriaRepository;
     private final ProductoMapper productoMapper;
 
     @Override
     @Transactional(readOnly = true)
     public List<ProductoResponse> listar() {
-        return productoRepository.findAll().stream().map(productoMapper::toResponse).toList();
+        return productoRepository.findAll(POR_ID).stream().map(productoMapper::toResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductoResponse> listarPorCategoria(Long categoriaId) {
+        buscarCategoriaOFallar(categoriaId);   // 404 si la categoría no existe (y no una lista vacía engañosa)
+        return productoRepository.findByCategoriaId(categoriaId, POR_ID).stream().map(productoMapper::toResponse).toList();
     }
 
     @Override
@@ -34,8 +47,11 @@ public class ProductoServiceImpl implements ProductoService {
     @Override
     @Transactional
     public ProductoResponse crear(ProductoRequest request) {
-        Producto producto = productoRepository.save(productoMapper.toEntity(request));
-        log.info("Producto creado id={} nombre={}", producto.getId(), producto.getNombre());
+        Producto producto = productoMapper.toEntity(request);
+        producto.setCategoria(buscarCategoriaOFallar(request.categoriaId()));
+        producto = productoRepository.save(producto);
+        log.info("Producto creado id={} nombre={} categoriaId={}",
+                producto.getId(), producto.getNombre(), request.categoriaId());
         return productoMapper.toResponse(producto);
     }
 
@@ -43,7 +59,9 @@ public class ProductoServiceImpl implements ProductoService {
     @Transactional
     public ProductoResponse actualizar(Long id, ProductoRequest request) {
         Producto producto = buscarOFallar(id);
+        Categoria categoria = buscarCategoriaOFallar(request.categoriaId());
         productoMapper.actualizar(request, producto);
+        producto.setCategoria(categoria);
         return productoMapper.toResponse(productoRepository.save(producto));
     }
 
@@ -57,5 +75,10 @@ public class ProductoServiceImpl implements ProductoService {
     private Producto buscarOFallar(Long id) {
         return productoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado: " + id));
+    }
+
+    private Categoria buscarCategoriaOFallar(Long categoriaId) {
+        return categoriaRepository.findById(categoriaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada: " + categoriaId));
     }
 }

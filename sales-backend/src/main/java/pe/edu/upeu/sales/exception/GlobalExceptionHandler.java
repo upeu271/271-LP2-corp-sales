@@ -1,6 +1,8 @@
 package pe.edu.upeu.sales.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -17,6 +19,7 @@ import java.util.Map;
  * Traduce las excepciones de todos los controllers a un cuerpo JSON uniforme:
  * {timestamp, status, error, message, path} y, en errores de validación, "errores" por campo.
  */
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -24,6 +27,24 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleNotFound(ResourceNotFoundException ex,
                                                               HttpServletRequest request) {
         return construir(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleConflict(ConflictException ex,
+                                                              HttpServletRequest request) {
+        return construir(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    /**
+     * Red de seguridad: si una restricción de Oracle (UNIQUE, FK, CHECK) rechaza la operación
+     * sin que el service lo haya previsto, se responde 409 sin exponer el ORA-xxxxx al cliente.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException ex,
+                                                                   HttpServletRequest request) {
+        log.warn("Restricción de base de datos violada: {}", ex.getMostSpecificCause().getMessage());
+        return construir(HttpStatus.CONFLICT,
+                "La operación entra en conflicto con los datos existentes", request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

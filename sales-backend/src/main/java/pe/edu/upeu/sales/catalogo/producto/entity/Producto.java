@@ -2,13 +2,17 @@ package pe.edu.upeu.sales.catalogo.producto.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import pe.edu.upeu.sales.catalogo.categoria.entity.Categoria;
 import java.math.BigDecimal;
 
 @Entity
@@ -30,4 +34,12 @@ public class Producto {
 
     @Column(name = "STOCK", nullable = false)
     private Integer stock;
+
+    /**
+     * Muchos productos pertenecen a una categoría. LAZY: Hibernate no trae la categoría
+     * hasta que alguien la usa (por eso el repositorio pide un join con @EntityGraph al listar).
+     */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "ID_CATEGORIA", nullable = false)
+    private Categoria categoria;
 }
