@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 11 · Seguridad frontend: login, guards e interceptores · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Sigue un login hasta el token guardado en signals, mira cómo el authInterceptor agrega el Bearer, renueva con un solo refresh compartido y reacciona al 401 y al 403, y prueba los guards por rol de la SPA.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .nodo.aviso rect { fill: var(--aviso-suave); stroke: var(--aviso); stroke-width: 2.5; }
+    .diagrama .conector { stroke: var(--borde); stroke-width: 2; fill: none; }
+    .diagrama .conector.activa { stroke: var(--acento); }
+    .diagrama .conector.punteado { stroke-dasharray: 6 5; }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 11px; font-family: var(--fuente); }
+    [hidden] { display: none !important; }
+    pre.compacto { white-space: pre-wrap; word-break: break-word; }
+    main :not(pre) > code { overflow-wrap: anywhere; }
+    .lab .opciones code { white-space: normal; overflow-wrap: anywhere; }
+    .lab select, .lab input[type="text"] { width: 100%; max-width: 100%; }
+    .lab input[type="text"] {
+      font: inherit; font-family: var(--mono); font-size: .88rem; min-height: 40px; padding: .3rem .6rem;
+      border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); color: var(--texto);
+    }
+    .grupo-botones { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .9rem; }
+    .interruptor { display: flex; gap: .5rem; align-items: flex-start; font-size: .92rem; margin: .2rem 0 .6rem; }
+    .interruptor input { accent-color: var(--acento); width: 18px; height: 18px; margin-top: .2rem; flex: none; }
+
+    /* Simulador de sesión */
+    .reloj { font-family: var(--mono); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .fila-estado { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: baseline; margin-bottom: .6rem; }
+    .url { font-family: var(--mono); font-size: .85rem; background: var(--superficie-2); padding: .2rem .5rem; border-radius: 6px; overflow-wrap: anywhere; }
+    .vida { position: relative; height: 18px; border-radius: 9px; overflow: hidden; display: flex; margin: .4rem 0 .3rem; border: 1px solid var(--borde); }
+    .vida span { display: block; height: 100%; }
+    .vida .z-ok { background: var(--ok-suave); }
+    .vida .z-renueva { background: var(--aviso-suave); }
+    .vida .z-tolera { background: var(--acento-suave); }
+    .vida .z-muerto { background: var(--error-suave); }
+    .vida .marca-ahora { position: absolute; top: -2px; bottom: -2px; width: 3px; background: var(--texto); border-radius: 2px; transition: left .3s; }
+    .leyenda { display: flex; flex-wrap: wrap; gap: .25rem .9rem; font-size: .78rem; color: var(--texto-suave); margin: 0 0 .6rem; padding: 0; list-style: none; }
+    .leyenda li::before { content: ""; display: inline-block; width: .8em; height: .8em; border-radius: 3px; margin-right: .3em; vertical-align: -.05em; border: 1px solid var(--borde); }
+    .leyenda .l-ok::before { background: var(--ok-suave); }
+    .leyenda .l-renueva::before { background: var(--aviso-suave); }
+    .leyenda .l-tolera::before { background: var(--acento-suave); }
+    .leyenda .l-muerto::before { background: var(--error-suave); }
+    .almacen { width: 100%; border-collapse: collapse; font-size: .8rem; margin: .2rem 0 .8rem; }
+    .almacen th, .almacen td { text-align: left; padding: .25rem .4rem; border-bottom: 1px solid var(--borde); font-family: var(--mono); overflow-wrap: anywhere; }
+    .almacen th { font-family: var(--fuente); color: var(--texto-suave); font-size: .75rem; }
+    .tabla-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .network { width: 100%; min-width: 560px; border-collapse: collapse; font-size: .78rem; }
+    .network th, .network td { text-align: left; padding: .28rem .45rem; border-bottom: 1px solid var(--borde); vertical-align: top; }
+    .network th { color: var(--texto-suave); font-size: .74rem; position: sticky; top: 0; background: var(--superficie); }
+    .network td { font-family: var(--mono); }
+    .network tr.nueva td { background: color-mix(in srgb, var(--acento-suave) 60%, transparent); }
+    .network tr.separador td { font-family: var(--fuente); color: var(--texto-suave); font-style: italic; background: var(--superficie-2); }
+    .network .c2 { color: var(--ok); font-weight: 700; }
+    .network .c4 { color: var(--error); font-weight: 700; }
+    .network .pre { color: var(--texto-suave); }
+    .caja-network { max-height: 340px; overflow: auto; border: 1px solid var(--borde); border-radius: 8px; }
+    .snack { display: none; margin: .5rem 0; padding: .55rem .8rem; border-radius: 8px; background: #322f35; color: #f5eff7; font-size: .9rem; }
+    .snack.visible { display: block; }
+    .snack.error { border-left: 4px solid var(--error); }
+    .contador { font-size: .9rem; margin: .4rem 0; }
+    .contador strong { font-variant-numeric: tabular-nums; }
+
+    /* Simulador de rutas */
+    .cadena { list-style: none; padding: 0; margin: .3rem 0 .9rem; }
+    .cadena li { padding: .35rem .6rem; border-left: 3px solid var(--borde); margin-bottom: .25rem; background: var(--superficie-2); border-radius: 0 6px 6px 0; font-size: .88rem; }
+    .cadena li.pasa { border-left-color: var(--ok); }
+    .cadena li.desvia { border-left-color: var(--aviso); }
+    .cadena li.corta { border-left-color: var(--error); }
+    .cadena li.info { border-left-color: var(--acento); }
+    .pantalla { border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; margin: .3rem 0 .9rem; font-size: .85rem; }
+    .pantalla .tb { background: #0b57d0; color: #fff; padding: .45rem .7rem; display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+    .pantalla .tb small { opacity: .85; }
+    .pantalla .cuerpo { display: grid; grid-template-columns: minmax(110px, 30%) 1fr; }
+    .pantalla nav { border-right: 1px solid var(--borde); padding: .4rem; background: var(--superficie-2); }
+    .pantalla nav div { padding: .2rem .4rem; border-radius: 999px; }
+    .pantalla nav div.act { background: var(--acento-suave); font-weight: 700; }
+    .pantalla .contenido { padding: .5rem .7rem; }
+    .pantalla .chip { display: inline-block; margin: .15rem .25rem .15rem 0; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--borde); font-size: .78rem; }
+    .pantalla .chip.si { border-color: var(--ok); background: var(--ok-suave); }
+    .pantalla .chip.no { text-decoration: line-through; color: var(--texto-suave); border-style: dashed; }
+    .matriz { border-collapse: collapse; font-size: .8rem; width: 100%; min-width: 560px; }
+    .matriz th, .matriz td { border-bottom: 1px solid var(--borde); padding: .25rem .3rem; text-align: center; }
+    .matriz th:first-child, .matriz td:first-child { text-align: left; font-family: var(--mono); font-size: .74rem; white-space: nowrap; }
+    .matriz button { font: inherit; font-size: .74rem; font-family: var(--mono); min-height: 30px; padding: .1rem .4rem; border-radius: 6px; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); cursor: pointer; }
+    .matriz button.entra { color: var(--ok); }
+    .matriz button.desvia { color: var(--error); }
+    .matriz button[aria-pressed="true"] { outline: 2px solid var(--acento); outline-offset: 1px; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 2 · Semana 11 · <span data-dato="fecha"></span></span>
+      <h1>Seguridad frontend: login, guards e interceptores</h1>
+      <p>Sigue a la SPA desde el login hasta el token guardado en signals, mira cómo el <code>authInterceptor</code> pone el Bearer, renueva con <strong>un solo</strong> refresh y reacciona al 401 y al 403, y comprueba qué pantallas abre cada rol. Todas las respuestas y mensajes son los de la rama <code>semana-11</code>.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-11</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. Una sesión, de principio a fin</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. El círculo es lo que viaja: azul petición, morado token, verde respuesta correcta, rojo error.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama de la SPA con sus interceptores, el AuthService y el router (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 900 300" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Piezas de seguridad de la SPA</title>
+          <desc id="svg-desc">Arriba, de izquierda a derecha: la pantalla, traceIdInterceptor, authInterceptor, errorInterceptor y sales-backend. Abajo: el Router con authGuard y rolGuard, debajo de la pantalla, y el AuthService con signals y sessionStorage, debajo del authInterceptor. Una línea punteada une el AuthService con el backend: el POST de refresh.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <g data-conectores></g>
+          <g data-nodos></g>
+          <g class="paquete" data-paquete>
+            <circle r="16" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>NAV</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Simulador de sesión ===================== -->
+    <section id="sesion" aria-labelledby="t-sesion">
+      <h2 id="t-sesion">2. Laboratorio A: el reloj, el token que vence y la pestaña Network</h2>
+      <p class="bajada">Inicia sesión como <code>vendedor</code>, adelanta el reloj y abre pantallas. La tabla imita la pestaña <strong>Network</strong> (filtro <code>api/v1</code>): cuenta cuántos <code>refresh</code> de tipo <code>fetch</code> salen. El reloj arranca a la hora real de la prueba de la rama, con tokens de 1 minuto (<code>--sales.jwt.expiracion-minutos=1</code>).</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-ses onsubmit="return false">
+          <fieldset class="campo">
+            <legend>Vida del accessToken (<code>expiresIn</code>)</legend>
+            <div class="opciones">
+              <label><input type="radio" name="vida" value="60" checked> 60 s (demo)</label>
+              <label><input type="radio" name="vida" value="900"> 900 s (15 min, normal)</label>
+            </div>
+          </fieldset>
+
+          <label class="interruptor"><input type="checkbox" name="anticipada" checked> <span>Renovación preventiva: renovar si faltan menos de 10 s para <code>exp</code> (<code>accessTokenVencido()</code>)</span></label>
+          <label class="interruptor"><input type="checkbox" name="compartido" checked> <span>Refresh compartido (<code>refrescoEnCurso</code> + <code>shareReplay(1)</code>)</span></label>
+
+          <div class="campo">
+            <span id="g-sesion" class="etiqueta-grupo"><strong>Sesión</strong></span>
+            <div class="grupo-botones" role="group" aria-labelledby="g-sesion">
+              <button class="boton chico primario" type="button" data-ses-accion="login">Iniciar sesión (vendedor / vende123)</button>
+              <button class="boton chico" type="button" data-ses-accion="salir">Salir</button>
+            </div>
+          </div>
+
+          <div class="campo">
+            <span id="g-reloj"><strong>Reloj</strong></span>
+            <div class="grupo-botones" role="group" aria-labelledby="g-reloj">
+              <button class="boton chico" type="button" data-ses-reloj="10">+10 s</button>
+              <button class="boton chico" type="button" data-ses-reloj="30">+30 s</button>
+              <button class="boton chico" type="button" data-ses-reloj="60">+1 min</button>
+              <button class="boton chico" type="button" data-ses-reloj="300">+5 min</button>
+              <button class="boton chico" type="button" data-ses-accion="correr" aria-pressed="false">▶ Correr (×10)</button>
+            </div>
+          </div>
+
+          <div class="campo">
+            <span id="g-pantallas"><strong>Abrir una pantalla</strong></span>
+            <div class="grupo-botones" role="group" aria-labelledby="g-pantallas">
+              <button class="boton chico" type="button" data-ses-accion="ventas">Ventas (1 petición)</button>
+              <button class="boton chico" type="button" data-ses-accion="productos">Productos (3 a la vez)</button>
+              <button class="boton chico" type="button" data-ses-accion="anular">Anular la venta 6 (vendedor)</button>
+            </div>
+          </div>
+
+          <div class="campo">
+            <span id="g-sabotaje"><strong>Sabotaje (como en el Bloque H de la guía)</strong></span>
+            <div class="grupo-botones" role="group" aria-labelledby="g-sabotaje">
+              <button class="boton chico" type="button" data-ses-accion="danar-access">Dañar la firma del accessToken (…AAAA)</button>
+              <button class="boton chico" type="button" data-ses-accion="danar-refresh">Dañar el refreshToken</button>
+              <button class="boton chico" type="button" data-ses-accion="limpiar">Limpiar Network</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="tarjeta" data-ses-salida>
+          <div class="fila-estado">
+            <span class="reloj" data-ses-hora aria-label="Hora simulada">23:22:39</span>
+            <span class="url" data-ses-url>/login</span>
+          </div>
+          <div data-ses-vida-bloque>
+            <div class="vida" data-ses-vida aria-hidden="true">
+              <span class="z-ok" data-z="ok"></span><span class="z-renueva" data-z="renueva"></span><span class="z-tolera" data-z="tolera"></span><span class="z-muerto" data-z="muerto"></span>
+              <span class="marca-ahora" data-ses-marca></span>
+            </div>
+            <ul class="leyenda">
+              <li class="l-ok">vigente</li>
+              <li class="l-renueva">el cliente renueva (exp − 10 s)</li>
+              <li class="l-tolera">vencido, pero el backend lo tolera (exp + 60 s)</li>
+              <li class="l-muerto">401 en el backend</li>
+            </ul>
+          </div>
+          <p class="bajada" data-ses-estado-token aria-live="polite"></p>
+          <h3>Application → Session storage</h3>
+          <div class="tabla-scroll"><table class="almacen" data-ses-almacen></table></div>
+          <div class="snack" data-ses-snack role="status"></div>
+          <p class="contador" data-ses-contador aria-live="polite"></p>
+          <p class="bajada" style="margin-top:.75rem" data-ses-leccion aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div class="tarjeta" style="margin-top:1rem">
+        <h3 id="t-network">Network · <code>api/v1</code></h3>
+        <div class="caja-network tabla-scroll" role="region" aria-labelledby="t-network" tabindex="0">
+          <table class="network">
+            <thead><tr><th scope="col">Hora</th><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Authorization</th><th scope="col">Status</th></tr></thead>
+            <tbody data-ses-network></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Simulador de rutas ===================== -->
+    <section id="rutas" aria-labelledby="t-rutas">
+      <h2 id="t-rutas">3. Laboratorio B: rutas, guards y botones por rol</h2>
+      <p class="bajada">Elige quién está en la pestaña y qué URL escribe en la barra. El simulador aplica <code>authGuard</code>, el login con <code>destinoSeguro(returnUrl)</code> y <code>rolGuard</code> con los <code>data.roles</code> reales de <code>app.routes.ts</code>, y te muestra lo que la SPA deja ver… y lo que el backend respondería si alguien llama a la API igual.</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-rut onsubmit="return false">
+          <fieldset class="campo">
+            <legend>Sesión en esta pestaña</legend>
+            <div class="opciones">
+              <label><input type="radio" name="quien" value="ninguno"> Sin sesión</label>
+              <label><input type="radio" name="quien" value="vendedor" checked> vendedor</label>
+              <label><input type="radio" name="quien" value="supervisor"> supervisor</label>
+              <label><input type="radio" name="quien" value="admin"> admin</label>
+            </div>
+          </fieldset>
+          <div class="campo">
+            <label for="rut-url">URL escrita en la barra</label>
+            <select id="rut-url" name="url" data-rut-url></select>
+          </div>
+          <div class="campo" data-rut-login>
+            <label for="rut-como">En el login entra como</label>
+            <select id="rut-como" name="como">
+              <option value="vendedor">vendedor / vende123</option>
+              <option value="supervisor">supervisor / super123</option>
+              <option value="admin">admin / admin123</option>
+              <option value="mal">vendedor con contraseña incorrecta</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="rut-return">O prueba un <code>returnUrl</code> a mano (enlace <code>/login?returnUrl=…</code>)</label>
+            <input id="rut-return" type="text" name="returnUrl" autocomplete="off" spellcheck="false" placeholder="/ventas/reporte" aria-describedby="rut-return-ayuda">
+            <small id="rut-return-ayuda" class="bajada">Si escribes algo aquí, el simulador parte de <code>/login?returnUrl=…</code> sin sesión.</small>
+            <div class="grupo-botones" role="group" aria-label="Ejemplos de returnUrl">
+              <button class="boton chico" type="button" data-rut-ejemplo="/ventas/reporte">/ventas/reporte</button>
+              <button class="boton chico" type="button" data-rut-ejemplo="https://sitio-falso.com">https://sitio-falso.com</button>
+              <button class="boton chico" type="button" data-rut-ejemplo="//sitio-falso.com">//sitio-falso.com</button>
+              <button class="boton chico" type="button" data-rut-ejemplo="">(vaciar)</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>Lo que hace el router</h3>
+          <ol class="cadena" data-rut-cadena></ol>
+          <h3>Lo que ve el usuario</h3>
+          <div class="pantalla" data-rut-pantalla></div>
+          <h3>¿Y si llama a la API de todos modos?</h3>
+          <div class="http-linea" data-rut-estado></div>
+          <pre class="compacto" data-rut-cuerpo></pre>
+          <p class="bajada" style="margin-top:.75rem" data-rut-leccion></p>
+        </div>
+      </div>
+
+      <div class="tarjeta" style="margin-top:1rem">
+        <h3 id="t-matriz">Matriz: ¿a dónde llega cada usuario?</h3>
+        <p class="bajada">Cada celda es la URL final después de los guards (para "sin sesión", antes de iniciar sesión). Pulsa una celda para ver el detalle arriba.</p>
+        <div class="tabla-scroll" role="region" aria-labelledby="t-matriz" tabindex="0">
+          <table class="matriz" data-rut-matriz></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 4. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">4. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 11;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre class="compacto"><code>' + esc(texto) + '</code></pre>';
+    }
+
+    // =====================================================================
+    // 1. Recorrido
+    // =====================================================================
+    var W = 150, H = 60;
+    var nodos = {
+      pan: { x: 10, y: 40, titulo: 'Pantalla', sub: 'Login · VentaList' },
+      tid: { x: 190, y: 40, titulo: 'traceIdInterceptor', sub: 'X-Trace-ID' },
+      aut: { x: 370, y: 40, titulo: 'authInterceptor', sub: 'Bearer · 401 · 403' },
+      err: { x: 550, y: 40, titulo: 'errorInterceptor', sub: 'avisa 0 y 5xx' },
+      be: { x: 730, y: 40, titulo: 'sales-backend', sub: ':8080 · JWT' },
+      rt: { x: 10, y: 200, titulo: 'Router', sub: 'authGuard · rolGuard' },
+      as: { x: 370, y: 200, titulo: 'AuthService', sub: 'signals · sessionStorage' }
+    };
+    var gNodos = document.querySelector('[data-nodos]');
+    var gCon = document.querySelector('[data-conectores]');
+    var refNodo = {};
+    Object.keys(nodos).forEach(function (id) {
+      var n = nodos[id];
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo');
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', n.x); r.setAttribute('y', n.y); r.setAttribute('width', W); r.setAttribute('height', H); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', n.x + W / 2); t.setAttribute('y', n.y + 26); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', n.x + W / 2); s.setAttribute('y', n.y + 45); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo[id] = g;
+    });
+    var conectores = {
+      'pan-tid': 'M160,70 L186,70', 'tid-aut': 'M340,70 L366,70', 'aut-err': 'M520,70 L546,70', 'err-be': 'M700,70 L726,70',
+      'pan-rt': 'M85,100 L85,196', 'aut-as': 'M445,100 L445,196', 'rt-as': 'M160,230 L366,230',
+      'as-be': 'M520,230 L805,230 L805,104'
+    };
+    var refCon = {};
+    Object.keys(conectores).forEach(function (k) {
+      var p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', conectores[k]);
+      p.setAttribute('class', 'conector' + (k === 'as-be' ? ' punteado' : ''));
+      p.setAttribute('marker-end', 'url(#punta)');
+      gCon.appendChild(p);
+      refCon[k] = p;
+    });
+    [['POST /auth/refresh (por la cadena, sin Bearer)', 660, 248], ['lee autenticado() y tieneRol()', 263, 222]].forEach(function (e) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', e[1]); t.setAttribute('y', e[2]); t.setAttribute('text-anchor', 'middle'); t.setAttribute('class', 'rotulo');
+      t.textContent = e[0];
+      gCon.appendChild(t);
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var colores = { peticion: 'var(--acento)', token: '#7c3aed', ok: 'var(--ok)', error: 'var(--error)', aviso: 'var(--aviso)' };
+
+    var pasos = [
+      { titulo: 'Sin sesión: el authGuard corta antes de pedir nada', nodo: 'rt', carga: 'peticion', etiqueta: 'NAV', con: ['pan-rt', 'rt-as'], marca: { rt: 'aviso' },
+        html: '<p>El vendedor escribe <code>/ventas/reporte</code>. La ruta cuelga del layout, que tiene <code>canActivate: [authGuard]</code>. Como <code>autenticado()</code> es <code>false</code>, el guard devuelve un <code>UrlTree</code> y el router termina en <code>/login?returnUrl=%2Fventas%2Freporte</code>. En Network: <strong>ninguna</strong> petición a <code>api/v1</code>.</p>' +
+          codigo('core/guards/auth-guard.ts', "export const authGuard: CanActivateFn = (_route, state) => {\n  const auth = inject(AuthService);\n  if (auth.autenticado()) {\n    return true;\n  }\n  return inject(Router).createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });\n};") },
+      { titulo: 'Login: POST /auth/login sin Bearer', nodo: 'aut', carga: 'peticion', etiqueta: 'POST', con: ['pan-tid', 'tid-aut'],
+        html: '<p><code>Login.ingresar()</code> llama a <code>auth.login(...)</code>. La petición pasa por la cadena, pero <code>authInterceptor</code> la deja ir <strong>sin</strong> <code>Authorization</code>: el login aún no tiene token y el refresh manda el suyo en el cuerpo. Tampoco se le pone el token a otros dominios.</p>' +
+          codigo('core/interceptors/auth-interceptor.ts', "const SIN_TOKEN = ['/api/v1/auth/login', '/api/v1/auth/refresh'];\n\nfunction necesitaToken(req: HttpRequest<unknown>): boolean {\n  // Solo a NUESTRO backend: el token no debe viajar a otros dominios (CDN, APIs de terceros).\n  if (!req.url.startsWith(environment.apiBaseUrl)) {\n    return false;\n  }\n  const ruta = req.url.slice(environment.apiBaseUrl.length).split('?')[0];\n  return !SIN_TOKEN.includes(ruta);\n}") },
+      { titulo: 'El backend responde: 401 o TokenResponse', nodo: 'be', carga: 'ok', etiqueta: '200', con: ['pan-tid', 'tid-aut', 'aut-err', 'err-be'],
+        html: '<p>Con una contraseña equivocada, <code>401</code> y la alerta del login muestra el mensaje del backend: <em>Usuario o contraseña incorrectos</em>. Con <code>vendedor / vende123</code>, este es el cuerpo (de la semana 10):</p>' +
+          codigo('POST /api/v1/auth/login  ← 200', '{"accessToken":"eyJraWQiOiJaajRVazhON2x…","tokenType":"Bearer","expiresIn":900,\n "refreshToken":"eyJraWQiOiJaajRVazhON2x…",\n "usuario":{"id":3,"username":"vendedor","email":"vendedor@minimarket.pe",\n            "nombre":"Valeria Vendedora","activo":true,"roles":["VENDEDOR"]}}') },
+      { titulo: 'AuthService: un signal y todo lo demás es computed', nodo: 'as', carga: 'token', etiqueta: 'JWT', con: ['aut-as'],
+        html: '<p><code>guardar()</code> pone el accessToken en un <code>signal</code> privado y los dos tokens en <code>sessionStorage</code> (<code>sales.accessToken</code>, <code>sales.refreshToken</code>). El usuario y sus roles <strong>no se guardan</strong>: se calculan de los claims. La barra pasa a mostrar <strong>Valeria Vendedora / VENDEDOR</strong>.</p>' +
+          codigo('core/auth/auth-service.ts', "private readonly token = signal<string | null>(null);\nreadonly accessToken = this.token.asReadonly();\n\nreadonly usuario = computed<UsuarioSesion | null>(() => {\n  const token = this.token();\n  const claims = token ? decodificarJwt(token) : null;   // NO verifica la firma\n  if (!claims) return null;\n  return { username: claims.sub, nombre: claims.nombre ?? claims.sub,\n           email: claims.email ?? '', roles: claims.realm_access?.roles ?? [] };\n});\nreadonly roles = computed<Rol[]>(() => this.usuario()?.roles ?? []);\nreadonly autenticado = computed(() => this.usuario() !== null);") },
+      { titulo: 'Volver al returnUrl… pasando otra vez por los guards', nodo: 'rt', carga: 'aviso', etiqueta: 'NAV', con: ['pan-rt', 'rt-as'], marca: { rt: 'aviso' },
+        html: '<p><code>destinoSeguro()</code> solo acepta rutas internas: que empiecen con <code>/</code> y no con <code>//</code>. Luego, <code>rolGuard</code> (el <code>canActivateChild</code> del layout) lee <code>data.roles</code> de <code>ventas/reporte</code>: <code>[\'SUPERVISOR\', \'ADMIN\']</code>. El vendedor no tiene ninguno → <code>/sin-permiso</code>. Le pasó a la rama al tomar la primera captura, y era correcto.</p>' +
+          codigo('features/login/login.ts + core/guards/rol-guard.ts', "export function destinoSeguro(returnUrl: string | undefined): string {\n  return returnUrl?.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : '/inicio';\n}\n\nexport const rolGuard: CanActivateFn & CanActivateChildFn = (route) => {\n  const roles = route.data['roles'] as readonly Rol[] | undefined;\n  if (!roles?.length || inject(AuthService).tieneRol(...roles)) {\n    return true;\n  }\n  return inject(Router).createUrlTree(['/sin-permiso']);\n};") },
+      { titulo: 'GET /ventas: primero el X-Trace-ID', nodo: 'tid', carga: 'peticion', etiqueta: 'GET', con: ['pan-tid'],
+        html: '<p>El orden es <code>[traceIdInterceptor, authInterceptor, errorInterceptor]</code>. <code>traceId</code> va primero para que, si hay que renovar y reintentar, el reintento salga con el <strong>mismo</strong> <code>X-Trace-ID</code>: para el usuario es una sola operación.</p>' +
+          codigo('app.config.ts', "// Orden de ida (petición): traceId -> auth -> error -> backend; la respuesta vuelve al revés.\nprovideHttpClient(withInterceptors([traceIdInterceptor, authInterceptor, errorInterceptor])),") },
+      { titulo: 'authInterceptor: clona la petición con el Bearer', nodo: 'aut', carga: 'token', etiqueta: 'JWT', con: ['pan-tid', 'tid-aut', 'aut-as'],
+        html: '<p>Las peticiones de Angular son <strong>inmutables</strong>: para agregar la cabecera se clona. El token sale de <code>auth.accessToken()</code>.</p>' +
+          codigo('core/interceptors/auth-interceptor.ts', "const enviar = (token: string | null) =>\n  next(token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req);") +
+          codigo('Network', 'GET /api/v1/ventas  [Authorization: Bearer …FxGXdYp2vA]   <- 200') },
+      { titulo: 'errorInterceptor y backend: 200', nodo: 'be', carga: 'ok', etiqueta: '200', con: ['pan-tid', 'tid-aut', 'aut-err', 'err-be'],
+        html: '<p><code>auth</code> va <strong>antes</strong> que <code>error</code>, así que <code>error</code> envuelve directamente la llamada al backend y ve <strong>cada</strong> respuesta real (también la del reintento). Sigue avisando solo los <code>0</code> y <code>5xx</code>; los 401 y 403 los decide <code>auth</code>.</p>' },
+      { titulo: 'El token está por vencer: renovar ANTES de enviar', nodo: 'as', carga: 'token', etiqueta: 'REF', con: ['aut-as', 'as-be'],
+        html: '<p>Con <code>expiracion-minutos=1</code>, a los 50 s (<code>exp − 10 s</code>) <code>accessTokenVencido()</code> ya es <code>true</code>. Al abrir <strong>Productos</strong> salen tres peticiones, y las tres esperan <strong>el mismo</strong> refresh. No hay ni un 401:</p>' +
+          codigo('Network real de la rama', '23:24:57 POST /api/v1/auth/refresh  [sin Authorization]     <- 200   (UNA sola renovación)\n23:24:57 GET /api/v1/categorias  [Authorization: Bearer …GfbW1TocFQ]\n23:24:57 GET /api/v1/productos/stock-bajo  [Authorization: Bearer …GfbW1TocFQ]\n23:24:57 GET /api/v1/productos?page=0&size=10&sort=id,asc  [Authorization: Bearer …GfbW1TocFQ]\n23:24:57   <- 200 / 200 / 200') +
+          codigo('core/auth/auth-service.ts', "this.refrescoEnCurso ??= this.http\n  .post<TokenResponse>(this.api.url('/api/v1/auth/refresh'), { refreshToken: this.refreshToken })\n  .pipe(\n    tap((respuesta) => this.guardar(respuesta)),\n    map((respuesta) => respuesta.accessToken),\n    finalize(() => (this.refrescoEnCurso = null)),\n    shareReplay(1),   // 3 peticiones a la vez -> un solo POST /auth/refresh\n  );") },
+      { titulo: '401 → refresh → un solo reintento', nodo: 'aut', carga: 'error', etiqueta: '401', con: ['aut-err', 'err-be', 'aut-as', 'as-be'], marca: { aut: 'aviso' },
+        html: '<p>Si igual llega un 401 (en la rama se dañó la firma del token guardado), <code>manejarError</code> renueva <strong>una</strong> vez y reintenta. Ojo con el <code>catchError</code> del reintento: <code>catchError</code> no atrapa los errores del observable que él mismo devuelve, y ese fue el primer error de la rama.</p>' +
+          codigo('Network real de la rama', '23:25:00 GET /api/v1/ventas  [Authorization: Bearer …GfbW1TAAAA]   <- 401\n23:25:00 POST /api/v1/auth/refresh  [sin Authorization]            <- 200\n23:25:00 GET /api/v1/ventas  [Authorization: Bearer …P34oJWFbbw]   <- 200') +
+          codigo('core/interceptors/auth-interceptor.ts', "if (err instanceof HttpErrorResponse && err.status === 401) {\n  if (!renovado && auth.puedeRefrescar()) {\n    return renovarYEnviar().pipe(catchError(manejarError)); // un solo reintento\n  }\n  ...") },
+      { titulo: 'El refresh también falla: fin de la sesión', nodo: 'pan', carga: 'error', etiqueta: '401', con: ['as-be', 'aut-as', 'pan-rt'], marca: { pan: 'error', as: 'error' },
+        html: '<p>Si el <code>POST /auth/refresh</code> responde 401 (refreshToken vencido o dañado), no hay nada más que intentar: aviso, <code>logout(router.url)</code> y vuelta al login con el <code>returnUrl</code> de la pantalla actual. <code>sessionStorage</code> queda vacío.</p>' +
+          codigo('Network real de la rama', '23:25:04 GET /api/v1/ventas  [Authorization: Bearer …P34oJWAAAA]   <- 401\n23:25:04 POST /api/v1/auth/refresh  [sin Authorization]            <- 401\n  url: /login?returnUrl=%2Fventas | sessionStorage: (vacío)\n  snackbar: Tu sesión expiró. Vuelve a iniciar sesión.') },
+      { titulo: '403: avisar, pero sin cerrar la sesión', nodo: 'pan', carga: 'aviso', etiqueta: '403', con: ['pan-tid', 'tid-aut', 'aut-err', 'err-be'], marca: { pan: 'aviso' },
+        html: '<p>La UI le oculta <strong>Anular</strong> al vendedor (<code>*siTieneRol="supervisorOAdmin"</code>). En la rama se quitó la directiva a la fuerza: el backend respondió <strong>403</strong> y la venta siguió <code>REGISTRADA</code>. Ocultar no es proteger: <strong>el backend decide</strong>.</p>' +
+          codigo('Lo que se vio', "PATCH /api/v1/ventas/6/anular  [Authorization: Bearer …xax7p-XHQA]   <- 403\nalerta (mensaje del backend):  El usuario 'vendedor' no tiene permiso para esta operación\nsnackbar (authInterceptor):    No tienes permiso para realizar esta operación.") + '<p>Volver a iniciar sesión no arregla un 403; por eso no hay logout. 🎯</p>' }
+    ];
+
+    function mostrar(i, paso) {
+      Object.keys(refNodo).forEach(function (id) {
+        var g = refNodo[id];
+        g.classList.remove('activo', 'error', 'aviso', 'visitado');
+      });
+      var visitados = {};
+      for (var j = 0; j < i; j++) visitados[pasos[j].nodo] = true;
+      Object.keys(visitados).forEach(function (id) { refNodo[id].classList.add('visitado'); });
+      refNodo[paso.nodo].classList.add('activo');
+      Object.keys(paso.marca || {}).forEach(function (id) { refNodo[id].classList.add(paso.marca[id]); });
+      Object.keys(refCon).forEach(function (k) { refCon[k].classList.toggle('activa', (paso.con || []).indexOf(k) >= 0); });
+      var n = nodos[paso.nodo];
+      paquete.setAttribute('transform', 'translate(' + (n.x + W / 2) + ',' + (n.y - 14) + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // =====================================================================
+    // 2. Simulador de sesión
+    // =====================================================================
+    var formSes = document.querySelector('[data-ses]');
+    var sal = {
+      hora: document.querySelector('[data-ses-hora]'),
+      url: document.querySelector('[data-ses-url]'),
+      vidaBloque: document.querySelector('[data-ses-vida-bloque]'),
+      vida: document.querySelector('[data-ses-vida]'),
+      marca: document.querySelector('[data-ses-marca]'),
+      estadoToken: document.querySelector('[data-ses-estado-token]'),
+      almacen: document.querySelector('[data-ses-almacen]'),
+      snack: document.querySelector('[data-ses-snack]'),
+      contador: document.querySelector('[data-ses-contador]'),
+      network: document.querySelector('[data-ses-network]'),
+      leccion: document.querySelector('[data-ses-leccion]')
+    };
+    var INICIO = 23 * 3600 + 22 * 60 + 39;   // 23:22:39, hora real del login de la prueba
+    var REFRESH_VIDA = 8 * 3600;
+    var MARGEN = 10, TOLERANCIA = 60, MAX_AGE_PREFLIGHT = 3600;
+    var SUFIJOS = ['tIZIYUxFYA', 'GfbW1TocFQ', 'P34oJWFbbw'];
+    var ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    var semilla = 7;
+    function nuevoSufijo() {
+      if (SUFIJOS.length) return SUFIJOS.shift();
+      var s = '';
+      for (var k = 0; k < 10; k++) { semilla = (semilla * 9301 + 49297) % 233280; s += ALFABETO.charAt(Math.floor(semilla / 233280 * ALFABETO.length)); }
+      return s;
+    }
+    var est = { t: INICIO, sesion: null, url: '/login', preflightHasta: -1, filas: [], snack: null, corriendo: null };
+
+    function hhmmss(seg) {
+      seg = ((seg % 86400) + 86400) % 86400;
+      var h = Math.floor(seg / 3600), m = Math.floor(seg / 60) % 60, s = seg % 60;
+      return [h, m, s].map(function (x) { return String(x).padStart(2, '0'); }).join(':');
+    }
+    function vidaAccess() { return Number(formSes.vida.value); }
+    function nuevoAccess() {
+      return { sufijo: nuevoSufijo(), iat: est.t, exp: est.t + vidaAccess(), danado: false };
+    }
+    function textoBearer(tok) { return 'Bearer …' + (tok.danado ? tok.sufijo.slice(0, 6) + 'AAAA' : tok.sufijo); }
+
+    // Lo que piensa el CLIENTE (solo lee exp; no sabe si la firma está dañada)
+    function clienteVeVencido() { return formSes.anticipada.checked && est.t >= est.sesion.access.exp - MARGEN; }
+    function puedeRefrescar() { return est.t < est.sesion.refresh.exp; }
+    // Lo que decide el BACKEND (firma + exp con 60 s de tolerancia)
+    function backendAceptaAccess(tok) { return !tok.danado && est.t <= tok.exp + TOLERANCIA; }
+    function backendAceptaRefresh(r) { return !r.danado && est.t <= r.exp + TOLERANCIA; }
+
+    function fila(nombre, tipo, auth, status, nota) {
+      est.filas.push({ hora: hhmmss(est.t), nombre: nombre, tipo: tipo, auth: auth, status: status, nota: nota || '', nueva: true });
+    }
+    function separador(texto) { est.filas.push({ separador: texto, nueva: true }); }
+
+    function snack(texto) { est.snack = texto; }
+
+    function iniciarSesion() {
+      separador('Login como vendedor');
+      fila('login', 'fetch', 'sin Authorization', 200);
+      est.sesion = { access: nuevoAccess(), refresh: { exp: est.t + REFRESH_VIDA, danado: false, sufijo: 'refresh' } };
+      est.url = '/inicio';
+      est.snack = null;
+      return 'POST /api/v1/auth/login sin Bearer → 200. AuthService guardó los dos tokens en sessionStorage y el signal; la barra muestra "Valeria Vendedora / VENDEDOR". exp = ' + hhmmss(est.sesion.access.exp) + ' (iat + ' + vidaAccess() + ' s).';
+    }
+
+    // Una llamada a /auth/refresh. Devuelve true si renovó.
+    function llamarRefresh() {
+      if (est.t > est.preflightHasta) {
+        fila('refresh', 'preflight', '—', 200, 'OPTIONS (CORS)');
+        est.preflightHasta = est.t + MAX_AGE_PREFLIGHT;
+      }
+      if (backendAceptaRefresh(est.sesion.refresh)) {
+        fila('refresh', 'fetch', 'sin Authorization', 200);
+        est.sesion.access = nuevoAccess();
+        est.sesion.refresh = { exp: est.t + REFRESH_VIDA, danado: false, sufijo: 'refresh' };
+        return true;
+      }
+      fila('refresh', 'fetch', 'sin Authorization', 401, 'refreshToken inválido o vencido');
+      return false;
+    }
+
+    function cerrarPorExpiracion(pantalla) {
+      snack('Tu sesión expiró. Vuelve a iniciar sesión.');
+      est.sesion = null;
+      est.url = '/login?returnUrl=' + encodeURIComponent(pantalla);
+    }
+
+    // Simula una pantalla que dispara varias peticiones a la vez por el authInterceptor.
+    function abrir(pantalla, peticiones, metodoFinal) {
+      if (!est.sesion) {
+        est.url = '/login?returnUrl=' + encodeURIComponent(pantalla);
+        return 'Sin sesión: authGuard devolvió el UrlTree /login?returnUrl=' + encodeURIComponent(pantalla) + '. Ninguna petición salió al backend.';
+      }
+      est.url = pantalla;
+      est.snack = null;
+      separador('Abrir ' + pantalla + ' (' + peticiones.length + (peticiones.length > 1 ? ' peticiones a la vez)' : ' petición)'));
+      var compartido = formSes.compartido.checked;
+      var refreshAntes = est.filas.filter(function (f) { return f.tipo === 'fetch' && f.nombre === 'refresh'; }).length;
+
+      // Fase 1: renovación preventiva o envío con el token actual.
+      var pendientes = [];   // peticiones que necesitan refresh
+      var preventiva = clienteVeVencido() && puedeRefrescar();
+      var tokenViejo = est.sesion.access;
+      if (preventiva) {
+        pendientes = peticiones.slice();
+      } else {
+        peticiones.forEach(function (p) {
+          if (backendAceptaAccess(tokenViejo)) {
+            fila(p, 'fetch', textoBearer(tokenViejo), p.indexOf('anular') >= 0 ? 403 : 200);
+          } else {
+            fila(p, 'fetch', textoBearer(tokenViejo), 401, 'Token inválido o vencido');
+            pendientes.push(p);
+          }
+        });
+      }
+      var leccion;
+      var hubo403 = peticiones.some(function (p) { return p.indexOf('anular') >= 0; });
+      if (!pendientes.length) {
+        if (hubo403) {
+          snack('No tienes permiso para realizar esta operación.');
+          return 'El token es válido, pero el rol no alcanza: 403. La pantalla muestra el mensaje del backend ("El usuario \'vendedor\' no tiene permiso para esta operación") y authInterceptor avisa, SIN cerrar la sesión. La venta 6 sigue REGISTRADA.';
+        }
+        leccion = backendAceptaAccess(tokenViejo) && est.t > tokenViejo.exp
+          ? 'Ojo: el token ya pasó su exp (' + hhmmss(tokenViejo.exp) + '), pero el backend lo acepta hasta exp + 60 s. Lo viste porque la renovación preventiva está APAGADA.'
+          : 'Token vigente: cada petición salió con el Bearer actual y respondió 200. Ningún refresh.';
+        return leccion;
+      }
+      if (!puedeRefrescar()) {
+        cerrarPorExpiracion(pantalla);
+        return 'El refreshToken también venció (8 h): ni siquiera se intenta renovar. Aviso, logout(router.url) y vuelta al login.';
+      }
+      // Fase 2: refresh (uno compartido o uno por petición).
+      var ok = true;
+      if (compartido) {
+        ok = llamarRefresh();
+      } else {
+        pendientes.forEach(function () { if (ok) ok = llamarRefresh(); });
+      }
+      if (!ok) {
+        cerrarPorExpiracion(pantalla);
+        return 'El POST /auth/refresh respondió 401: manejarError ve renovado = true, avisa "Tu sesión expiró…", hace logout(router.url) y el router va a ' + est.url + '. sessionStorage quedó vacío.';
+      }
+      // Fase 3: reintentos (o envíos tras la renovación preventiva) con el token nuevo.
+      pendientes.forEach(function (p) {
+        fila(p, 'fetch', textoBearer(est.sesion.access), p.indexOf('anular') >= 0 ? 403 : 200, preventiva ? '' : 'reintento');
+      });
+      if (hubo403) snack('No tienes permiso para realizar esta operación.');
+      var nRefresh = est.filas.filter(function (f) { return f.tipo === 'fetch' && f.nombre === 'refresh'; }).length - refreshAntes;
+      if (preventiva) {
+        leccion = 'Renovación preventiva: faltaban menos de 10 s para exp, así que authInterceptor renovó ANTES de enviar. Ni un 401. ';
+      } else {
+        leccion = 'El backend rechazó el token (401) y authInterceptor renovó una vez y reintentó con el token nuevo; la pantalla recibió 200 como si nada. ';
+      }
+      leccion += nRefresh === 1
+        ? (peticiones.length > 1 ? 'Las ' + peticiones.length + ' peticiones esperaron el MISMO refresh (shareReplay).' : 'Un solo refresh.')
+        : 'Salieron ' + nRefresh + ' refresh: sin refrescoEnCurso cada petición pide el suyo. Más carga, y con refreshTokens de un solo uso (reto de la semana 10) el 2.º y el 3.º darían 401 y te cerrarían la sesión.';
+      return leccion;
+    }
+
+    function pintar() {
+      sal.hora.textContent = hhmmss(est.t);
+      sal.url.textContent = est.url;
+      // Session storage
+      var filasAlm = '<thead><tr><th scope="col">Key</th><th scope="col">Value</th></tr></thead><tbody>';
+      if (est.sesion) {
+        var a = est.sesion.access;
+        filasAlm += '<tr><td>sales.accessToken</td><td>eyJraWQiOi…' + esc(a.danado ? a.sufijo.slice(0, 6) + 'AAAA' : a.sufijo) + '</td></tr>';
+        filasAlm += '<tr><td>sales.refreshToken</td><td>eyJraWQiOi…' + (est.sesion.refresh.danado ? 'AAAA (dañado)' : 'vigente hasta ' + hhmmss(est.sesion.refresh.exp)) + '</td></tr>';
+      } else {
+        filasAlm += '<tr><td colspan="2">(vacío)</td></tr>';
+      }
+      sal.almacen.innerHTML = filasAlm + '</tbody>';
+      // Línea de vida del accessToken
+      if (est.sesion) {
+        var t = est.sesion.access, ini = t.iat, fin = t.exp + TOLERANCIA + Math.max(20, Math.round(vidaAccess() * 0.25));
+        var total = fin - ini;
+        var pct = function (x) { return Math.max(0, Math.min(100, (x - ini) / total * 100)); };
+        var zonas = { ok: pct(t.exp - MARGEN), renueva: pct(t.exp) - pct(t.exp - MARGEN), tolera: pct(t.exp + TOLERANCIA) - pct(t.exp), muerto: 100 - pct(t.exp + TOLERANCIA) };
+        Object.keys(zonas).forEach(function (z) { sal.vida.querySelector('[data-z="' + z + '"]').style.width = zonas[z] + '%'; });
+        sal.marca.style.left = 'calc(' + pct(est.t) + '% - 1px)';
+        sal.vidaBloque.hidden = false;
+        var fase;
+        if (t.danado) fase = 'La firma está dañada: el backend lo rechaza (401) aunque no haya vencido.';
+        else if (est.t < t.exp - MARGEN) fase = 'Vigente: faltan ' + (t.exp - est.t) + ' s para exp (' + hhmmss(t.exp) + ').';
+        else if (est.t < t.exp) fase = 'Faltan menos de 10 s: para el cliente ya está "vencido" y lo renovará antes de enviar.';
+        else if (est.t <= t.exp + TOLERANCIA) fase = 'Pasó su exp hace ' + (est.t - t.exp) + ' s, pero el backend lo acepta hasta ' + hhmmss(t.exp + TOLERANCIA) + ' (tolerancia de 60 s).';
+        else fase = 'Vencido para el backend también: con este token, 401 "Jwt expired at …".';
+        sal.estadoToken.textContent = 'accessToken: iat ' + hhmmss(t.iat) + ' · exp ' + hhmmss(t.exp) + '. ' + fase;
+      } else {
+        sal.vidaBloque.hidden = true;
+        sal.estadoToken.textContent = 'Sin sesión: no hay token. Cualquier pantalla del layout te manda a /login (authGuard).';
+      }
+      // Snackbar
+      sal.snack.textContent = est.snack || '';
+      sal.snack.className = 'snack' + (est.snack ? ' visible error' : '');
+      // Network
+      var html = '';
+      est.filas.forEach(function (f) {
+        if (f.separador) { html += '<tr class="separador' + (f.nueva ? ' nueva' : '') + '"><td colspan="5">' + esc(f.separador) + '</td></tr>'; return; }
+        var clase = f.tipo === 'preflight' ? 'pre' : 'c' + String(f.status)[0];
+        html += '<tr' + (f.nueva ? ' class="nueva"' : '') + '><td>' + f.hora + '</td><td>' + esc(f.nombre) + (f.nota ? ' <span class="pre">· ' + esc(f.nota) + '</span>' : '') + '</td><td class="' + (f.tipo === 'preflight' ? 'pre' : '') + '">' + f.tipo + '</td><td>' + esc(f.auth) + '</td><td class="' + clase + '">' + f.status + '</td></tr>';
+      });
+      sal.network.innerHTML = html || '<tr><td colspan="5" class="pre">(sin peticiones: inicia sesión)</td></tr>';
+      var caja = sal.network.closest('.caja-network');
+      caja.scrollTop = caja.scrollHeight;
+      var refreshFetch = est.filas.filter(function (f) { return f.tipo === 'fetch' && f.nombre === 'refresh'; }).length;
+      var refreshPre = est.filas.filter(function (f) { return f.tipo === 'preflight'; }).length;
+      sal.contador.innerHTML = 'En la tabla: <strong>' + refreshFetch + '</strong> refresh de tipo <code>fetch</code> y <strong>' + refreshPre + '</strong> preflight (no son refresh duplicados: es el <code>OPTIONS</code> de CORS, que se cachea 3600 s).';
+      est.filas.forEach(function (f) { f.nueva = false; });
+    }
+
+    function leccion(texto) { sal.leccion.textContent = '💡 ' + texto; }
+
+    function accion(nombre) {
+      var texto;
+      switch (nombre) {
+        case 'login':
+          if (est.sesion) { texto = 'Ya hay sesión. Pulsa Salir primero.'; break; }
+          texto = iniciarSesion(); break;
+        case 'salir':
+          if (!est.sesion) { texto = 'No hay sesión que cerrar.'; break; }
+          est.sesion = null; est.url = '/login'; est.snack = null;
+          separador('Salir');
+          texto = 'logout(): limpiar() borra el signal y sessionStorage y navega a /login. NINGUNA petición al backend: con JWT sin estado, el accessToken copiado antes seguiría sirviendo hasta su exp.';
+          break;
+        case 'ventas':
+          texto = abrir('/ventas', ['ventas']); break;
+        case 'productos':
+          texto = abrir('/catalogo/productos', ['categorias', 'productos/stock-bajo', 'productos?page=0&size=10&sort=id,asc']); break;
+        case 'anular':
+          texto = abrir('/ventas', ['ventas/6/anular']); break;
+        case 'danar-access':
+          if (!est.sesion) { texto = 'Primero inicia sesión.'; break; }
+          est.sesion.access.danado = true;
+          texto = 'Cambiaste los últimos 4 caracteres de sales.accessToken por AAAA. El cliente no se entera (no verifica firmas); el backend responderá 401 en la próxima petición. Abre Ventas.';
+          break;
+        case 'danar-refresh':
+          if (!est.sesion) { texto = 'Primero inicia sesión.'; break; }
+          est.sesion.refresh.danado = true;
+          texto = 'El refreshToken ya no sirve. Cuando haga falta renovar, el POST /auth/refresh dará 401 y se cerrará la sesión. Daña también el access y abre Ventas.';
+          break;
+        case 'limpiar':
+          est.filas = []; texto = 'Network limpio (como el botón 🚫 de DevTools).'; break;
+      }
+      leccion(texto);
+      pintar();
+    }
+
+    formSes.querySelectorAll('[data-ses-accion]').forEach(function (b) {
+      var nombre = b.getAttribute('data-ses-accion');
+      if (nombre === 'correr') return;
+      b.addEventListener('click', function () { accion(nombre); });
+    });
+    formSes.querySelectorAll('[data-ses-reloj]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        est.t += Number(b.getAttribute('data-ses-reloj'));
+        leccion('Reloj: ' + hhmmss(est.t) + '. Nada se envía solo: el interceptor recién actúa cuando una pantalla hace una petición.');
+        pintar();
+      });
+    });
+    var botonCorrer = formSes.querySelector('[data-ses-accion="correr"]');
+    function detener() {
+      if (est.corriendo) { clearInterval(est.corriendo); est.corriendo = null; }
+      botonCorrer.setAttribute('aria-pressed', 'false');
+      botonCorrer.textContent = '▶ Correr (×10)';
+    }
+    botonCorrer.addEventListener('click', function () {
+      if (est.corriendo) { detener(); return; }
+      botonCorrer.setAttribute('aria-pressed', 'true');
+      botonCorrer.textContent = '⏸ Pausar';
+      est.corriendo = setInterval(function () { est.t += 10; pintar(); }, 1000);
+    });
+    formSes.addEventListener('change', function (e) {
+      if (e.target.name === 'vida') leccion('La nueva vida se aplica al próximo token que emita el backend (login o refresh).');
+      else if (e.target.name === 'anticipada') leccion(e.target.checked ? 'Renovación preventiva encendida: si faltan menos de 10 s para exp, se renueva antes de enviar.' : 'Renovación preventiva apagada: el token viejo se envía hasta que el backend responda 401 (exp + 60 s).');
+      else if (e.target.name === 'compartido') leccion(e.target.checked ? 'Refresh compartido encendido: varias peticiones esperan el mismo POST /auth/refresh.' : 'Refresh compartido apagado: cada petición que necesite renovar hará su propio POST /auth/refresh. Prueba Productos con el token vencido.');
+      pintar();
+    });
+    leccion('Pulsa "Iniciar sesión", luego "+1 min" y abre Productos. Después repite con el refresh compartido apagado.');
+    pintar();
+
+    // =====================================================================
+    // 3. Simulador de rutas por rol
+    // =====================================================================
+    var SOLO_ADMIN = ['ADMIN'], SUPERVISOR_O_ADMIN = ['SUPERVISOR', 'ADMIN'];
+    var USUARIOS = {
+      vendedor: { nombre: 'Valeria Vendedora', roles: ['VENDEDOR'] },
+      supervisor: { nombre: 'Sergio Supervisor', roles: ['SUPERVISOR', 'VENDEDOR'] },
+      admin: { nombre: 'Ana Administradora', roles: ['ADMIN', 'SUPERVISOR', 'VENDEDOR'] }
+    };
+    function tieneRol(usuario, roles) { return roles.some(function (r) { return USUARIOS[usuario].roles.indexOf(r) >= 0; }); }
+
+    // api: lo que pasaría al llamar al backend con el token de ese usuario (reglas de SecurityConfig, semana 10)
+    var RUTAS = [
+      { url: '/inicio', roles: null, api: null },
+      { url: '/catalogo/productos', roles: null, api: { linea: 'GET /api/v1/productos', roles: null } },
+      { url: '/catalogo/productos/nuevo', roles: SOLO_ADMIN, api: { linea: 'POST /api/v1/productos', roles: SOLO_ADMIN, ok: 201 } },
+      { url: '/catalogo/productos/3/editar', roles: SOLO_ADMIN, api: { linea: 'PUT /api/v1/productos/3', roles: SOLO_ADMIN } },
+      { url: '/catalogo/categorias/nueva', roles: SOLO_ADMIN, api: { linea: 'POST /api/v1/categorias', roles: SOLO_ADMIN, ok: 201 } },
+      { url: '/ventas', roles: null, api: { linea: 'PATCH /api/v1/ventas/6/anular (botón Anular)', roles: SUPERVISOR_O_ADMIN } },
+      { url: '/ventas/nueva', roles: null, api: { linea: 'POST /api/v1/ventas', roles: null, ok: 201 } },
+      { url: '/ventas/reporte?desde=2026-12-01', roles: SUPERVISOR_O_ADMIN, api: { linea: 'GET /api/v1/ventas/reporte', roles: SUPERVISOR_O_ADMIN } },
+      { url: '/ventas/6', roles: null, api: { linea: 'PATCH /api/v1/ventas/6/anular (botón Anular del detalle)', roles: SUPERVISOR_O_ADMIN } }
+    ];
+    var formRut = document.querySelector('[data-rut]');
+    var selUrl = document.querySelector('[data-rut-url]');
+    RUTAS.forEach(function (r, i) {
+      var o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = r.url + (r.roles ? '   (data.roles: ' + r.roles.join(', ') + ')' : '');
+      selUrl.appendChild(o);
+    });
+    selUrl.value = '7';
+    var rSal = {
+      cadena: document.querySelector('[data-rut-cadena]'),
+      pantalla: document.querySelector('[data-rut-pantalla]'),
+      estado: document.querySelector('[data-rut-estado]'),
+      cuerpo: document.querySelector('[data-rut-cuerpo]'),
+      leccion: document.querySelector('[data-rut-leccion]'),
+      login: document.querySelector('[data-rut-login]')
+    };
+
+    function destinoSeguro(returnUrl) {
+      return returnUrl && returnUrl.charAt(0) === '/' && returnUrl.slice(0, 2) !== '//' ? returnUrl : '/inicio';
+    }
+    function rutaDe(url) {
+      var limpia = url.split('?')[0];
+      for (var i = 0; i < RUTAS.length; i++) if (RUTAS[i].url.split('?')[0] === limpia) return RUTAS[i];
+      return null;
+    }
+
+    // Aplica authGuard + rolGuard a una URL con un usuario (o sin sesión). Devuelve { pasos, final, usuario }
+    function navegar(url, usuario, pasos) {
+      if (!usuario) {
+        pasos.push({ clase: 'desvia', texto: 'authGuard (canActivate del layout): autenticado() = false → UrlTree /login?returnUrl=' + encodeURIComponent(url) });
+        return { final: '/login?returnUrl=' + encodeURIComponent(url), usuario: null };
+      }
+      pasos.push({ clase: 'pasa', texto: 'authGuard: autenticado() = true (' + usuario + ') → pasa' });
+      var ruta = rutaDe(url);
+      if (!ruta) {
+        pasos.push({ clase: 'info', texto: 'Ruta que no está en la lista: { path: \'**\', redirectTo: \'\' } → /inicio' });
+        return { final: '/inicio', usuario: usuario };
+      }
+      if (!ruta.roles) {
+        pasos.push({ clase: 'pasa', texto: 'rolGuard (canActivateChild): la ruta no declara data.roles → pasa' });
+        return { final: url, usuario: usuario };
+      }
+      if (tieneRol(usuario, ruta.roles)) {
+        pasos.push({ clase: 'pasa', texto: 'rolGuard: data.roles = [' + ruta.roles.join(', ') + '] y ' + usuario + ' tiene [' + USUARIOS[usuario].roles.join(', ') + '] → pasa' });
+        return { final: url, usuario: usuario };
+      }
+      pasos.push({ clase: 'corta', texto: 'rolGuard: data.roles = [' + ruta.roles.join(', ') + '], ' + usuario + ' solo tiene [' + USUARIOS[usuario].roles.join(', ') + '] → UrlTree /sin-permiso' });
+      return { final: '/sin-permiso', usuario: usuario };
+    }
+
+    // Recorrido completo: navegación inicial y, si termina en el login, el login y el returnUrl
+    function resolver(quien, urlPedida, como, returnManual) {
+      var pasos = [];
+      var r;
+      if (returnManual !== null) {
+        pasos.push({ clase: 'info', texto: 'Se abre /login?returnUrl=' + encodeURIComponent(returnManual) + ' (ruta pública, sin guards)' });
+        r = { final: '/login?returnUrl=' + encodeURIComponent(returnManual), usuario: null, returnUrl: returnManual };
+      } else {
+        r = navegar(urlPedida, quien === 'ninguno' ? null : quien, pasos);
+        r.returnUrl = urlPedida;
+      }
+      if (r.usuario || r.final.indexOf('/login') !== 0) return { pasos: pasos, final: r.final, usuario: r.usuario };
+      // Login
+      if (como === 'mal') {
+        pasos.push({ clase: 'corta', texto: 'POST /api/v1/auth/login → 401: la alerta muestra "Usuario o contraseña incorrectos" y no navega' });
+        return { pasos: pasos, final: r.final, usuario: null };
+      }
+      pasos.push({ clase: 'pasa', texto: 'Login como ' + como + ': POST /api/v1/auth/login (sin Bearer) → 200, AuthService guarda los tokens' });
+      var destino = destinoSeguro(r.returnUrl);
+      pasos.push({ clase: destino === r.returnUrl ? 'info' : 'desvia', texto: 'destinoSeguro("' + r.returnUrl + '") → ' + destino + (destino === r.returnUrl ? '' : '   (no es una ruta interna: posible open redirect bloqueado)') });
+      var r2 = navegar(destino, como, pasos);
+      return { pasos: pasos, final: r2.final, usuario: como };
+    }
+
+    function pantallaHtml(final, usuario) {
+      if (!usuario) {
+        return '<div class="tb"><span>Sistema de Ventas</span></div><div class="contenido"><strong>Iniciar sesión</strong><br>URL: <code>' + esc(final) + '</code><br>Sin menú ni barra de usuario: <code>/login</code> está fuera del layout.</div>';
+      }
+      var u = USUARIOS[usuario];
+      var menu = [['/inicio', 'Inicio'], ['/catalogo/categorias', 'Categorías'], ['/catalogo/productos', 'Productos'], ['/ventas', 'Ventas']];
+      if (tieneRol(usuario, SUPERVISOR_O_ADMIN)) menu.push(['/ventas/reporte', 'Reporte de ventas']);
+      var limpia = final.split('?')[0];
+      var activa = menu.map(function (m) { return m[0]; }).filter(function (r) { return limpia === r || limpia.indexOf(r + '/') === 0; }).sort(function (a, b) { return b.length - a.length; })[0];
+      var nav = menu.map(function (m) { return '<div' + (m[0] === activa ? ' class="act"' : '') + '>' + m[1] + '</div>'; }).join('');
+      var admin = tieneRol(usuario, SOLO_ADMIN), sup = tieneRol(usuario, SUPERVISOR_O_ADMIN);
+      function chip(si, texto) { return '<span class="chip ' + (si ? 'si' : 'no') + '">' + texto + '</span>'; }
+      var cont;
+      if (limpia === '/sin-permiso') cont = '<strong>🔒 No tienes permiso</strong><br>No tienes permiso para entrar a esa pantalla. <span class="chip si">Volver al inicio</span>';
+      else if (limpia === '/catalogo/productos') cont = '<strong>Productos</strong><br>' + chip(admin, 'Nuevo producto (*siTieneRol="\'ADMIN\'")') + chip(admin, 'columna acciones: editar / eliminar (computed)');
+      else if (limpia === '/ventas') cont = '<strong>Ventas</strong><br>' + chip(true, 'Nueva venta') + chip(sup, 'Reporte (*siTieneRol)') + chip(sup, 'Anular en cada REGISTRADA (*siTieneRol)');
+      else if (limpia === '/ventas/6') cont = '<strong>Venta n.º 6 · REGISTRADA</strong><br>' + chip(sup, 'Anular venta (@if + puedeAnular())');
+      else if (limpia === '/inicio') cont = '<strong>Bienvenido, ' + u.nombre + '</strong><br>' + chip(true, 'Nueva venta') + chip(true, 'Ver ventas') + chip(sup, 'Reporte (*siTieneRol)');
+      else if (limpia === '/ventas/reporte') cont = '<strong>Reporte de ventas</strong><br>Tarjetas y top 5 de productos (el chunk lazy de VentaReporte se descarga ahora).';
+      else cont = '<strong>' + esc(limpia) + '</strong><br>Formulario de la pantalla.';
+      return '<div class="tb"><span>Sistema de Ventas</span><span>' + u.nombre + ' <small>' + u.roles.join(' · ') + '</small> · Salir</span></div>' +
+        '<div class="cuerpo"><nav aria-label="Menú simulado">' + nav + '</nav><div class="contenido">URL: <code>' + esc(final) + '</code><br>' + cont + '</div></div>';
+    }
+
+    function apiDe(ruta, usuario) {
+      if (!ruta || !ruta.api) return null;
+      var a = ruta.api;
+      if (!usuario) return { codigo: 401, linea: a.linea, cuerpo: 'Sin token: 401 "Debes iniciar sesión: envía el token en la cabecera Authorization: Bearer <token>"' };
+      if (!a.roles || tieneRol(usuario, a.roles)) return { codigo: a.ok || 200, linea: a.linea, cuerpo: 'Con el Bearer de ' + usuario + ': la regla de SecurityConfig lo permite.' };
+      return { codigo: 403, linea: a.linea, cuerpo: "403 {\"message\":\"El usuario '" + usuario + "' no tiene permiso para esta operación\"}\n+ snackbar del authInterceptor: \"No tienes permiso para realizar esta operación.\"" };
+    }
+    var TEXTO_HTTP = { 200: 'OK', 201: 'Created', 401: 'Unauthorized', 403: 'Forbidden' };
+
+    function simularRutas() {
+      var quien = formRut.quien.value;
+      var manual = formRut.returnUrl.value.trim();
+      var returnManual = manual ? manual : null;
+      var ruta = RUTAS[Number(selUrl.value)];
+      rSal.login.hidden = !(quien === 'ninguno' || returnManual !== null);
+      var res = resolver(returnManual !== null ? 'ninguno' : quien, ruta.url, formRut.como.value, returnManual);
+      rSal.cadena.innerHTML = '';
+      res.pasos.forEach(function (p) { rSal.cadena.appendChild(Curso.el('li', { class: p.clase, texto: p.texto })); });
+      rSal.cadena.appendChild(Curso.el('li', { class: 'info', html: '<strong>URL final:</strong> <code>' + esc(res.final) + '</code>' }));
+      rSal.pantalla.innerHTML = pantallaHtml(res.final, res.usuario);
+      var rutaApi = returnManual !== null ? rutaDe(destinoSeguro(returnManual)) : ruta;
+      var api = apiDe(rutaApi, res.usuario || (quien === 'ninguno' || returnManual !== null ? null : quien));
+      if (api) {
+        rSal.estado.innerHTML = '<span>' + esc(api.linea) + '</span> → <span class="c' + String(api.codigo)[0] + '">' + api.codigo + ' ' + TEXTO_HTTP[api.codigo] + '</span>';
+        rSal.cuerpo.textContent = api.cuerpo;
+      } else {
+        rSal.estado.innerHTML = '<span>Esta pantalla no llama a una API protegida por rol.</span>';
+        rSal.cuerpo.textContent = '—';
+      }
+      var lec;
+      if (returnManual !== null && destinoSeguro(returnManual) !== returnManual) lec = 'destinoSeguro() solo acepta rutas que empiezan con "/" y no con "//". Así nadie puede usar el login del sistema como trampolín hacia un sitio falso (open redirect).';
+      else if (res.final === '/sin-permiso' && (quien === 'ninguno' || returnManual !== null)) lec = 'El returnUrl también pasa por los guards: tras el login, el rolGuard desvió a /sin-permiso. Le pasó a la rama con el vendedor y /ventas/reporte, y era lo correcto.';
+      else if (res.final === '/sin-permiso') lec = 'rolGuard redirige con un UrlTree. La pantalla no se carga, pero si el usuario llamara a la API con curl, el backend respondería 403: la protección real está allá.';
+      else if (api && api.codigo === 403) lec = 'La SPA deja entrar a la pantalla pero oculta el botón. Si alguien quita la directiva (Bloque I de la guía), el backend responde 403 y la venta sigue REGISTRADA. Ocultar no es proteger.';
+      else if (res.final.indexOf('/login') === 0) lec = 'Sin sesión, el authGuard manda al login y guarda a dónde ibas en returnUrl. Ninguna petición sale al backend.';
+      else lec = 'Los guards dejaron pasar. Menú, botones y rutas usan las mismas constantes (SOLO_ADMIN, SUPERVISOR_O_ADMIN) que reflejan las reglas del backend.';
+      rSal.leccion.textContent = '💡 ' + lec;
+      dibujarMatriz();
+    }
+
+    var tablaM = document.querySelector('[data-rut-matriz]');
+    var QUIENES = [['ninguno', 'sin sesión'], ['vendedor', 'vendedor'], ['supervisor', 'supervisor'], ['admin', 'admin']];
+    function dibujarMatriz() {
+      var actualQ = formRut.quien.value, actualR = selUrl.value, manual = formRut.returnUrl.value.trim();
+      tablaM.innerHTML = '';
+      var cab = Curso.el('tr', {}, [Curso.el('th', { scope: 'col', texto: 'URL pedida' })]);
+      QUIENES.forEach(function (q) { cab.appendChild(Curso.el('th', { scope: 'col', texto: q[1] })); });
+      tablaM.appendChild(Curso.el('thead', {}, [cab]));
+      var cuerpo = Curso.el('tbody');
+      RUTAS.forEach(function (r, i) {
+        var filaM = Curso.el('tr', {}, [Curso.el('th', { scope: 'row', texto: r.url.split('?')[0] })]);
+        QUIENES.forEach(function (q) {
+          var res = navegar(r.url, q[0] === 'ninguno' ? null : q[0], []);
+          var final = res.final.split('?')[0];
+          var entra = final === r.url.split('?')[0];
+          var b = Curso.el('button', { type: 'button', class: entra ? 'entra' : 'desvia', texto: entra ? '✓ entra' : final,
+            'aria-label': r.url + ', ' + q[1] + ': ' + (entra ? 'entra' : 'termina en ' + final),
+            'aria-pressed': (!manual && String(i) === actualR && q[0] === actualQ) ? 'true' : 'false' });
+          b.addEventListener('click', function () {
+            selUrl.value = String(i);
+            formRut.returnUrl.value = '';
+            Array.prototype.forEach.call(formRut.quien, function (x) { x.checked = x.value === q[0]; });
+            simularRutas();
+            formRut.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          filaM.appendChild(Curso.el('td', {}, [b]));
+        });
+        cuerpo.appendChild(filaM);
+      });
+      tablaM.appendChild(cuerpo);
+    }
+
+    formRut.addEventListener('change', simularRutas);
+    formRut.returnUrl.addEventListener('input', simularRutas);
+    formRut.querySelectorAll('[data-rut-ejemplo]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        formRut.returnUrl.value = b.getAttribute('data-rut-ejemplo');
+        simularRutas();
+      });
+    });
+    simularRutas();
+
+    // =====================================================================
+    // 4. Quiz
+    // =====================================================================
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'Abres <strong>Productos</strong> con el token vencido y la pantalla hace 3 peticiones a la vez. Con el <code>AuthService</code> de la rama, ¿cuántos <code>POST /api/v1/auth/refresh</code> de tipo <code>fetch</code> ves en Network?',
+          opciones: ['Tres, uno por petición', 'Uno: <code>refrescoEnCurso</code> con <code>shareReplay(1)</code> lo comparte', 'Ninguno: el backend renueva solo', 'Dos: el preflight y el refresh cuentan como dos renovaciones'], correcta: 1,
+          explicacion: 'La primera llamada a <code>refrescar()</code> crea la petición y las otras reciben el mismo observable. Si ves dos filas <code>refresh</code>, mira la columna Type: una es el <code>preflight</code> de CORS.' },
+        { texto: 'La primera versión del interceptor hacía <code>primerIntento.pipe(catchError(err =&gt; renovado ? logout() : renovarYEnviar()))</code>. ¿Por qué el 401 del refresh no cerraba la sesión?',
+          opciones: ['Porque <code>switchMap</code> cancela los errores', 'Porque <code>catchError</code> no atrapa los errores del observable que él mismo devuelve', 'Porque el errorInterceptor se tragaba el 401', 'Porque el refresh no pasa por los interceptores'], correcta: 1,
+          explicacion: '<code>catchError</code> solo atrapa errores de su fuente. El reintento necesita su propio <code>catchError(manejarError)</code>; así lo resuelve la rama.' },
+        { texto: '¿Por qué el orden es <code>[traceIdInterceptor, authInterceptor, errorInterceptor]</code>?',
+          opciones: ['Es alfabético; el orden no importa', 'Para que el reintento lleve el mismo X-Trace-ID y errorInterceptor vea cada respuesta real del backend', 'Para que errorInterceptor decida los 401 y 403', 'Porque authInterceptor debe ejecutarse después de recibir la respuesta'], correcta: 1,
+          explicacion: 'traceId primero: una sola traza por operación, aunque haya reintento. auth envuelve a error: error sigue avisando solo 0 y 5xx, y los 401 y 403 los maneja auth.' },
+        { texto: 'Un enlace lleva a <code>/login?returnUrl=//sitio-falso.com</code>. Inicias sesión. ¿A dónde te manda la SPA de la rama?',
+          opciones: ['A <code>//sitio-falso.com</code>', 'A <code>/inicio</code>: <code>destinoSeguro</code> rechaza lo que empieza con <code>//</code>', 'A <code>/sin-permiso</code>', 'Se queda en el login con un error'], correcta: 1,
+          explicacion: '<code>//sitio-falso.com</code> es una URL "relativa al protocolo" que apunta a otro dominio. <code>destinoSeguro</code> solo acepta rutas que empiezan con <code>/</code> y no con <code>//</code>.' },
+        { texto: 'Un vendedor quita <code>*siTieneRol</code> del botón Anular con DevTools y lo pulsa. ¿Qué pasa?',
+          opciones: ['La venta se anula: la directiva era la protección', 'El backend responde 403, la SPA avisa "No tienes permiso…" y la sesión sigue abierta', 'El authInterceptor cierra la sesión por seguridad', 'El rolGuard lo manda a /sin-permiso'], correcta: 1,
+          explicacion: 'En la rama: <code>PATCH /api/v1/ventas/6/anular</code> → 403 <em>El usuario \'vendedor\' no tiene permiso para esta operación</em>, y la venta siguió REGISTRADA. Un 403 no se arregla volviendo a iniciar sesión, así que no hay logout.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>

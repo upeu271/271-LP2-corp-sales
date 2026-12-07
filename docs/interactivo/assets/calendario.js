@@ -156,7 +156,7 @@ window.CURSO = {
       "fecha": "24-05-2027",
       "tema": "Seguridad frontend: login, guards e interceptores",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
       "tieneGuia": true,
       "rama": "semana-11",
       "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-11-seguridad-frontend.md",
