@@ -1,0 +1,3 @@
+# Secretos y configuración local de producción: nunca al repositorio.
+.env
+secrets/
