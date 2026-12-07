@@ -32,11 +32,51 @@ Spring Modulith. Es un único proyecto Maven organizado por paquetes de módulo
 |---|---|
 | Salud (incluye la conexión a Oracle) | <http://localhost:8080/actuator/health> |
 | Endpoint de verificación | <http://localhost:8080/api/v1/hello> |
-| Recursos iniciales | <http://localhost:8080/api/v1/categorias>, <http://localhost:8080/api/v1/productos> |
+| Categorías (solo lectura) | <http://localhost:8080/api/v1/categorias> |
+| Productos (CRUD) | <http://localhost:8080/api/v1/productos> |
 | Contrato OpenAPI | <http://localhost:8080/v3/api-docs> |
 | Swagger UI | <http://localhost:8080/swagger-ui.html> |
 
-Pruebas:
+## API de productos (semana 2)
+
+| Método | Ruta | Respuesta |
+|---|---|---|
+| GET | `/api/v1/productos` | 200 con la lista |
+| GET | `/api/v1/productos/{id}` | 200, o 404 si no existe |
+| POST | `/api/v1/productos` | 201 con el producto creado, o 400 si los datos no son válidos |
+| PUT | `/api/v1/productos/{id}` | 200, 400 o 404 |
+| DELETE | `/api/v1/productos/{id}` | 204 sin cuerpo, o 404 |
+
+Ejemplo:
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/productos \
+  -H 'Content-Type: application/json' \
+  -d '{"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30}'
+```
+
+Reglas de `ProductoRequest` (Bean Validation): `nombre` obligatorio y de hasta 120
+caracteres; `precio` obligatorio y `>= 0`; `stock` obligatorio y `>= 0`.
+La tabla `PRODUCTOS` repite las dos últimas reglas con restricciones `CHECK`.
+
+Los errores los arma `GlobalExceptionHandler` con el mismo formato:
+
+```json
+{"timestamp":"...","status":400,"error":"Bad Request",
+ "message":"Error de validación en los datos enviados","path":"/api/v1/productos",
+ "errores":{"nombre":"El nombre es obligatorio","precio":"El precio no puede ser negativo"}}
+```
+
+Otras piezas de la semana:
+
+- **MapStruct** (`ProductoMapper`) convierte entre entidad y DTO; la implementación
+  se genera al compilar en `target/generated-sources/annotations`.
+- **`CorrelationIdFilter`** asigna a cada petición un `X-Trace-ID` (o reutiliza el
+  que envía el cliente), lo devuelve en la respuesta y lo imprime en cada línea de
+  log (`logback-spring.xml`). Los logs también se escriben en `logs/sales.log`.
+
+## Pruebas
+
 
 ```bash
 ./mvnw clean test
