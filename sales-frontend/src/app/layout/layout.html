@@ -9,13 +9,7 @@
   <mat-sidenav mode="side" [opened]="menuAbierto()" class="sidenav">
     <mat-nav-list>
       @for (opcion of opciones; track opcion.ruta) {
-        <a
-          mat-list-item
-          [routerLink]="opcion.ruta"
-          routerLinkActive
-          #rla="routerLinkActive"
-          [activated]="rla.isActive"
-        >
+        <a mat-list-item [routerLink]="opcion.ruta" [activated]="opcion.ruta === rutaActiva()">
           <mat-icon matListItemIcon>{{ opcion.icono }}</mat-icon>
           <span matListItemTitle>{{ opcion.texto }}</span>
         </a>

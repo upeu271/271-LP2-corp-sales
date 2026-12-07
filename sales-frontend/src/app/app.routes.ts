@@ -51,6 +51,27 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/catalogo/producto/producto-form').then((m) => m.ProductoForm),
       },
+      {
+        path: 'ventas',
+        title: 'Ventas · Sistema de Ventas',
+        loadComponent: () => import('./features/ventas/venta-list').then((m) => m.VentaList),
+      },
+      // Las rutas fijas (nueva, reporte) van antes que :id; si no, "nueva" se tomaría como un id.
+      {
+        path: 'ventas/nueva',
+        title: 'Nueva venta · Sistema de Ventas',
+        loadComponent: () => import('./features/ventas/venta-form').then((m) => m.VentaForm),
+      },
+      {
+        path: 'ventas/reporte',
+        title: 'Reporte de ventas · Sistema de Ventas',
+        loadComponent: () => import('./features/ventas/venta-reporte').then((m) => m.VentaReporte),
+      },
+      {
+        path: 'ventas/:id',
+        title: 'Detalle de venta · Sistema de Ventas',
+        loadComponent: () => import('./features/ventas/venta-detalle').then((m) => m.VentaDetalle),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

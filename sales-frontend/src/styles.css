@@ -15,3 +15,17 @@ body {
   --mat-snack-bar-container-color: var(--mat-sys-error-container);
   --mat-snack-bar-supporting-text-color: var(--mat-sys-on-error-container);
 }
+
+/* Etiqueta del estado de una venta (lista, detalle y reporte). */
+.estado-venta {
+  padding: 2px 8px;
+  border-radius: 8px;
+  font: var(--mat-sys-label-medium);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.estado-venta.anulada {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}

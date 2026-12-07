@@ -5,7 +5,8 @@ import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { NotificacionService } from '../../../shared/notificacion/notificacion-service';
 import { CategoriaService } from '../categoria/categoria-service';
-import { ProductoForm, entero } from './producto-form';
+import { entero } from '../../../shared/validadores/validadores';
+import { ProductoForm } from './producto-form';
 import { ProductoService } from './producto-service';
 
 describe('ProductoForm', () => {

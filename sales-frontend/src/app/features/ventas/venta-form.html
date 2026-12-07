@@ -1,0 +1,115 @@
+<mat-card appearance="outlined" class="tarjeta">
+  <mat-card-header>
+    <mat-card-title>Nueva venta</mat-card-title>
+    <mat-card-subtitle
+      >La fecha, el número y el estado los asigna el servidor al registrar.</mat-card-subtitle
+    >
+  </mat-card-header>
+
+  @if (guardando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <form [formGroup]="form" (ngSubmit)="guardar()">
+    <mat-card-content>
+      @if (error(); as mensaje) {
+        <p class="alerta-error" role="alert">{{ mensaje }}</p>
+      }
+
+      <div class="encabezado-lineas" aria-hidden="true">
+        <span>Producto</span>
+        <span class="num">Precio unit.</span>
+        <span>Cantidad</span>
+        <span class="num">Subtotal</span>
+        <span></span>
+      </div>
+
+      <!-- formArrayName + [formGroupName]="i": cada fila es un FormGroup del FormArray "detalles". -->
+      <div formArrayName="detalles">
+        @for (linea of detalles.controls; track linea; let i = $index) {
+          <div class="linea" [formGroupName]="i">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Producto</mat-label>
+              <input
+                matInput
+                formControlName="producto"
+                [matAutocomplete]="auto"
+                placeholder="Escribe para buscar…"
+                autocomplete="off"
+              />
+              <mat-autocomplete #auto="matAutocomplete" [displayWith]="nombreDe">
+                @for (producto of opciones(linea); track producto.id) {
+                  <mat-option [value]="producto">
+                    <span class="opcion">
+                      <span>{{ producto.nombre }}</span>
+                      <small>
+                        {{ producto.precio | currency: 'PEN' : 'S/ ' }} · stock {{ producto.stock }}
+                      </small>
+                    </span>
+                  </mat-option>
+                }
+              </mat-autocomplete>
+              @if (repetidas().has(i)) {
+                <mat-hint class="aviso">Este producto ya está en otra línea.</mat-hint>
+              }
+              <mat-error>{{ mensajeProducto(linea) }}</mat-error>
+            </mat-form-field>
+
+            <span class="num monto">{{ lineas()[i]?.precio | currency: 'PEN' : 'S/ ' }}</span>
+
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Cantidad</mat-label>
+              <input matInput type="number" formControlName="cantidad" min="1" step="1" />
+              @if (lineas()[i]?.excedeStock) {
+                <mat-hint class="aviso"
+                  >Solo hay {{ lineas()[i].producto?.stock }} en stock.</mat-hint
+                >
+              }
+              <mat-error>{{ mensajeCantidad(linea) }}</mat-error>
+            </mat-form-field>
+
+            <span class="num monto">{{ lineas()[i]?.subtotal | currency: 'PEN' : 'S/ ' }}</span>
+
+            <button
+              matIconButton
+              type="button"
+              aria-label="Quitar línea"
+              matTooltip="Quitar línea"
+              (click)="quitarLinea(i)"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (detalles.hasError('required') && detalles.touched) {
+        <p class="alerta-error" role="alert">Agrega al menos un producto a la venta.</p>
+      }
+      @if (detalles.hasError('productoRepetido')) {
+        <p class="alerta-error" role="alert">
+          Hay un producto repetido: deja una sola línea por producto y suma las cantidades.
+        </p>
+      }
+
+      <div class="pie">
+        <button matButton type="button" (click)="agregarLinea()">
+          <mat-icon>add</mat-icon>
+          Agregar producto
+        </button>
+        <div class="total">
+          <span>Total</span>
+          <strong>{{ total() | currency: 'PEN' : 'S/ ' }}</strong>
+        </div>
+      </div>
+      <p class="nota">
+        Total referencial: al registrar, el servidor recalcula con el precio vigente.
+      </p>
+    </mat-card-content>
+
+    <mat-card-actions align="end">
+      <a matButton routerLink="/ventas">Cancelar</a>
+      <button matButton="filled" type="submit" [disabled]="guardando()">Registrar venta</button>
+    </mat-card-actions>
+  </form>
+</mat-card>

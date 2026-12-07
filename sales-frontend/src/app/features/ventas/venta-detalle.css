@@ -1,0 +1,25 @@
+.encabezado {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.tarjeta {
+  max-width: 760px;
+}
+
+table {
+  width: 100%;
+}
+
+.num {
+  text-align: right;
+}
+
+.total {
+  font: var(--mat-sys-title-medium);
+}
+
+.boton-anular {
+  color: var(--mat-sys-error);
+}

@@ -1,0 +1,55 @@
+.encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.encabezado h1 {
+  margin: 0;
+}
+
+.botones {
+  display: flex;
+  gap: 8px;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.tabla {
+  position: relative;
+}
+
+.tabla mat-progress-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+}
+
+table {
+  width: 100%;
+}
+
+.num {
+  text-align: right;
+}
+
+.acciones {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fila-anulada td {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.sin-datos {
+  padding: 16px;
+}

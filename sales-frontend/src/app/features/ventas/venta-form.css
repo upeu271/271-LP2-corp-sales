@@ -1,0 +1,66 @@
+.tarjeta {
+  max-width: 920px;
+}
+
+/* Misma grilla para el encabezado y para cada línea: producto | precio | cantidad | subtotal | quitar */
+.encabezado-lineas,
+.linea {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 100px 120px 110px 48px;
+  gap: 12px;
+  align-items: start;
+}
+
+.encabezado-lineas {
+  margin: 16px 0 4px;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.linea {
+  margin-bottom: 12px;
+}
+
+.num {
+  text-align: right;
+}
+
+.monto {
+  padding-top: 16px;
+}
+
+.opcion {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.opcion small {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.aviso {
+  color: var(--mat-sys-tertiary);
+  font-weight: 500;
+}
+
+.pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.total {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  font: var(--mat-sys-title-large);
+}
+
+.nota {
+  margin: 4px 0 0;
+  text-align: right;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}

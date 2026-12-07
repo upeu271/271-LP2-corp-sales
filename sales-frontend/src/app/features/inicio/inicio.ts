@@ -23,10 +23,28 @@ import { MatCardModule } from '@angular/material/card';
         <a matButton routerLink="/catalogo/productos">Ir a productos</a>
       </mat-card-actions>
     </mat-card>
+
+    <mat-card appearance="outlined" class="tarjeta">
+      <mat-card-header>
+        <mat-card-title>Ventas</mat-card-title>
+        <mat-card-subtitle>Cabecera y detalle</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <p>
+          Registra ventas con varios productos, anúlalas y revisa el reporte por rango de fechas.
+        </p>
+      </mat-card-content>
+      <mat-card-actions>
+        <a matButton routerLink="/ventas/nueva">Nueva venta</a>
+        <a matButton routerLink="/ventas">Ver ventas</a>
+        <a matButton routerLink="/ventas/reporte">Reporte</a>
+      </mat-card-actions>
+    </mat-card>
   `,
   styles: `
     .tarjeta {
       max-width: 420px;
+      margin-bottom: 16px;
     }
   `,
 })

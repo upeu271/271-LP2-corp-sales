@@ -20,7 +20,9 @@ npx ng serve           # http://localhost:4200 (recarga al guardar)
 Abre <http://localhost:4200>: verás la barra superior, el menú lateral y la página de inicio.
 En **Categorías** se listan, crean, editan y eliminan las categorías del backend. En **Productos** la
 tabla se pagina, ordena y filtra **en el servidor** (búsqueda por nombre, filtro por categoría, aviso de
-stock bajo) y el formulario elige la categoría con un `mat-select`.
+stock bajo) y el formulario elige la categoría con un `mat-select`. En **Ventas** se registran ventas con
+varios productos (formulario cabecera–detalle), se filtran por fechas y estado, se anulan y se consulta el
+**Reporte de ventas** de un rango.
 
 ### ¿El backend corre en otro puerto?
 
@@ -54,10 +56,13 @@ src/
     │   ├── interceptors/trace-id-interceptor.ts   agrega X-Trace-ID a cada petición
     │   ├── interceptors/error-interceptor.ts      avisa errores 0 (sin conexión/CORS) y 5xx
     │   ├── http/api-error.ts                      modelo del error del backend y mensajeDeError()
-    │   └── i18n/paginador-es.ts                   textos de mat-paginator en español
+    │   ├── i18n/paginador-es.ts                   textos de mat-paginator en español
+    │   └── i18n/fecha-adapter.ts                  datepicker en es-PE que lee fechas día/mes/año
     ├── shared/                   piezas reutilizables por cualquier feature
     │   ├── confirm-dialog/                        diálogo Sí/No (MatDialog)
-    │   └── notificacion/                          MatSnackBar (éxito / error)
+    │   ├── notificacion/                          MatSnackBar (éxito / error)
+    │   ├── validadores/validadores.ts             validador entero (stock, cantidad)
+    │   └── fechas/fechas.ts                       Date -> "yyyy-MM-dd" sin pasar por UTC
     ├── layout/                   mat-toolbar + mat-sidenav + <router-outlet>
     └── features/
         ├── inicio/
@@ -65,6 +70,8 @@ src/
             ├── categoria/        modelo, servicio, lista (mat-table) y formulario (crear/editar)
             └── producto/         modelo (Producto, ProductoRequest, Pagina<T>), servicio con filtros,
                                   lista (mat-table + mat-paginator + mat-sort) y formulario con mat-select
+        └── ventas/               modelo y servicio de /api/v1/ventas, formulario cabecera–detalle
+                                  (FormArray + mat-autocomplete), lista con filtros, detalle y reporte
 ```
 
 ## Rutas
@@ -78,6 +85,10 @@ src/
 | `/catalogo/productos` | Lista de productos (paginada en el servidor) |
 | `/catalogo/productos/nuevo` | Formulario de creación |
 | `/catalogo/productos/:id/editar` | Formulario de edición |
+| `/ventas` | Lista de ventas con filtro por rango de fechas y estado; anular |
+| `/ventas/nueva` | Formulario cabecera–detalle |
+| `/ventas/reporte` | Reporte de un rango: agregados, top 5 productos y ventas incluidas |
+| `/ventas/:id` | Detalle de una venta; anular |
 
 Todas se cargan de forma diferida (`loadComponent`): cada página es un chunk JS aparte.
 
@@ -93,6 +104,33 @@ GET /api/v1/productos?page=1&size=5&q=agua&categoriaId=1&sort=precio,desc
 y el backend responde `{ content, page, size, totalElements, totalPages, first, last }`. El
 `mat-paginator` usa `totalElements` como `length`; la búsqueda espera 300 ms sin teclear (`debounceTime`)
 antes de consultar, y `switchMap` descarta la respuesta de una consulta vieja si llega una nueva.
+
+## Formulario cabecera–detalle (ventas)
+
+- Cada línea es un `FormGroup` (`producto`, `cantidad`) dentro de un `FormArray`; "Agregar producto" hace
+  `push` y el ícono de la papelera `removeAt`.
+- El producto se elige con `mat-autocomplete` que busca en el servidor
+  (`GET /api/v1/productos?q=...&size=10&sort=nombre,asc`, con `debounceTime(300)` y `switchMap`). El
+  control guarda el **objeto** `Producto` (con `displayWith` se muestra su nombre); si el usuario solo
+  escribe texto, la línea es inválida ("Elige un producto de la lista").
+- Precio, subtotales y total son `computed` sobre `toSignal(detalles.valueChanges)`; el total es
+  referencial: el backend recalcula con el precio vigente y es el único que descuenta stock.
+- Validaciones: al menos una línea (`Validators.required` en el `FormArray`: `minLength(1)` **no** detecta
+  un arreglo vacío), cantidad entera mayor que 0 y sin productos repetidos. Si la cantidad supera el stock
+  que mostró la búsqueda, aparece un aviso pero se deja enviar: el 409 real del backend
+  ("Stock insuficiente para ...") se muestra arriba y el formulario conserva todo lo ingresado.
+- Al registrar (201) navega a `/ventas/:id`. Anular (lista o detalle) pide confirmación y hace
+  `PATCH /api/v1/ventas/:id/anular`.
+
+## Presupuesto del bundle inicial
+
+En `angular.json` el aviso (`maximumWarning`) del presupuesto `initial` subió de **500 kB a 550 kB**
+(el error sigue en 1 MB). Todas las pantallas nuevas son lazy, pero el bundle inicial pasó de 498 kB a
+508 kB (≈124 kB transferidos con compresión): el `DatePipe` de las pantallas de ventas usa código de
+`@angular/common` (el formateador de fechas) y esbuild lo ubica en `main` porque `main` ya incluye ese
+mismo módulo de `@angular/common`. Se acepta porque es código de Angular que se descarga una sola vez; las
+pantallas siguen siendo chunks aparte (`venta-form` 30 kB, `venta-list` 9 kB, `venta-reporte` 9 kB).
+Para ver qué entra en `main`: `npx ng build --stats-json` y revisar `dist/sales-frontend/browser-stats.json`.
 
 ## Desplegar
 

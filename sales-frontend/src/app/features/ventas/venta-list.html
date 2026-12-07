@@ -1,0 +1,110 @@
+<div class="encabezado">
+  <h1>Ventas</h1>
+  <div class="botones">
+    <a matButton="outlined" routerLink="/ventas/reporte">
+      <mat-icon>bar_chart</mat-icon>
+      Reporte
+    </a>
+    <a matButton="filled" routerLink="/ventas/nueva">
+      <mat-icon>add</mat-icon>
+      Nueva venta
+    </a>
+  </div>
+</div>
+
+<form class="filtros" [formGroup]="filtros">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Rango de fechas</mat-label>
+    <mat-date-range-input [rangePicker]="rango">
+      <input matStartDate formControlName="desde" placeholder="Desde" />
+      <input matEndDate formControlName="hasta" placeholder="Hasta" />
+    </mat-date-range-input>
+    <mat-datepicker-toggle matIconSuffix [for]="rango" />
+    <mat-date-range-picker #rango />
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Estado</mat-label>
+    <mat-select formControlName="estado">
+      <mat-option [value]="null">Todos</mat-option>
+      @for (estado of estados; track estado) {
+        <mat-option [value]="estado">{{ estado }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <button matButton type="button" (click)="limpiarFiltros()">Limpiar filtros</button>
+</form>
+
+@if (error(); as mensaje) {
+  <p class="alerta-error" role="alert">{{ mensaje }}</p>
+}
+
+<div class="tabla">
+  @if (cargando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  <table mat-table [dataSource]="ventas()">
+    <ng-container matColumnDef="id">
+      <th mat-header-cell *matHeaderCellDef>N.º</th>
+      <td mat-cell *matCellDef="let venta">{{ venta.id }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="fecha">
+      <th mat-header-cell *matHeaderCellDef>Fecha</th>
+      <td mat-cell *matCellDef="let venta">{{ venta.fecha | date: 'dd/MM/yyyy HH:mm' }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="estado">
+      <th mat-header-cell *matHeaderCellDef>Estado</th>
+      <td mat-cell *matCellDef="let venta">
+        <span class="estado-venta" [class.anulada]="venta.estado === 'ANULADA'">{{
+          venta.estado
+        }}</span>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="lineas">
+      <th mat-header-cell *matHeaderCellDef class="num">Productos</th>
+      <td mat-cell *matCellDef="let venta" class="num">{{ venta.detalles.length }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="total">
+      <th mat-header-cell *matHeaderCellDef class="num">Total</th>
+      <td mat-cell *matCellDef="let venta" class="num">
+        {{ venta.total | currency: 'PEN' : 'S/ ' }}
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="acciones">
+      <th mat-header-cell *matHeaderCellDef></th>
+      <td mat-cell *matCellDef="let venta" class="acciones">
+        <a
+          matIconButton
+          [routerLink]="['/ventas', venta.id]"
+          matTooltip="Ver detalle"
+          aria-label="Ver detalle"
+        >
+          <mat-icon>visibility</mat-icon>
+        </a>
+        @if (venta.estado === 'REGISTRADA') {
+          <button matIconButton matTooltip="Anular" aria-label="Anular" (click)="anular(venta)">
+            <mat-icon>block</mat-icon>
+          </button>
+        }
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columnas"></tr>
+    <tr
+      mat-row
+      *matRowDef="let fila; columns: columnas"
+      [class.fila-anulada]="fila.estado === 'ANULADA'"
+    ></tr>
+    <tr class="mat-row" *matNoDataRow>
+      <td class="sin-datos" [attr.colspan]="columnas.length">
+        {{ cargando() ? 'Cargando…' : 'No hay ventas con esos filtros.' }}
+      </td>
+    </tr>
+  </table>
+</div>

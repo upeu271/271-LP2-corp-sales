@@ -1,12 +1,6 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  AbstractControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -16,18 +10,13 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { apiErrorDe, mensajeDeError } from '../../../core/http/api-error';
 import { NotificacionService } from '../../../shared/notificacion/notificacion-service';
+import { entero } from '../../../shared/validadores/validadores';
 import { CategoriaService } from '../categoria/categoria-service';
 import { Categoria } from '../categoria/categoria.model';
 import { ProductoService } from './producto-service';
 import { ProductoRequest } from './producto.model';
 
 type Campo = 'nombre' | 'precio' | 'stock' | 'categoriaId';
-
-/** Validador propio: el stock es Integer en el backend, 2.5 unidades no tiene sentido. */
-export function entero(control: AbstractControl): ValidationErrors | null {
-  const valor = control.value;
-  return valor === null || valor === '' || Number.isInteger(valor) ? null : { entero: true };
-}
 
 /** Un solo formulario para crear (/nuevo) y editar (/:id/editar) productos. */
 @Component({
