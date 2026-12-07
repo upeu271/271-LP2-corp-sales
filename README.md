@@ -138,7 +138,7 @@ Cada sesión dura **4 horas académicas** (2 de teoría y 2 de práctica), más 
 | Sem | Fecha (lunes) | Tema | Rama | Guía | Interactiva | Meditación |
 |:---:|---|---|---|---|---|---|
 | 1 | 15-03-2027 | Arquitectura backend REST profesional | [`semana-01`](https://github.com/upeu271/271-LP2-corp-sales/tree/semana-01) | [Guía](docs/curso/sesiones/semana-01-arquitectura-backend-rest.md) | [▶ Abrir](https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-01/) | [Edificar sobre la roca](docs/curso/meditaciones/semana-01.md) |
-| 2 | 22-03-2027 | CRUD REST completo de Producto | `semana-02` | pendiente | pendiente | [La pesa cabal](docs/curso/meditaciones/semana-02.md) |
+| 2 | 22-03-2027 | CRUD REST completo de Producto | [`semana-02`](https://github.com/upeu271/271-LP2-corp-sales/tree/semana-02) | [Guía](docs/curso/sesiones/semana-02-crud-rest-producto.md) | [▶ Abrir](https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-02/) | [La pesa cabal](docs/curso/meditaciones/semana-02.md) |
 | 3 | 29-03-2027 | Objetos relacionados: Categoría–Producto | `semana-03` | pendiente | pendiente | [Muchos miembros, un solo cuerpo](docs/curso/meditaciones/semana-03.md) |
 | 4 | 05-04-2027 | Operación cabecera–detalle: Venta y DetalleVenta | `semana-04` | pendiente | pendiente | [Calcular antes de edificar](docs/curso/meditaciones/semana-04.md) |
 | 5 | 12-04-2027 | Consultas, reportes REST y CORS | `semana-05` | pendiente | pendiente | [Conocer el estado del rebaño](docs/curso/meditaciones/semana-05.md) |

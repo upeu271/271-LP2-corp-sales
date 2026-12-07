@@ -35,7 +35,7 @@ git diff semana-01 semana-02  # qué cambia de una semana a otra
 | Sem | Unidad | Fecha | Tema | Rama | Guía | Explicación | Meditación |
 |:---:|:---:|---|---|---|---|---|---|
 | 1 | U1 | 15-03-2027 | Arquitectura backend REST profesional | [`semana-01`](https://github.com/upeu271/271-LP2-corp-sales/tree/semana-01) | [Guía](sesiones/semana-01-arquitectura-backend-rest.md) | [Interactiva](https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-01/) | [Edificar sobre la roca](meditaciones/semana-01.md) |
-| 2 | U1 | 22-03-2027 | CRUD REST completo de Producto | `semana-02` | pendiente | pendiente | [La pesa cabal](meditaciones/semana-02.md) |
+| 2 | U1 | 22-03-2027 | CRUD REST completo de Producto | [`semana-02`](https://github.com/upeu271/271-LP2-corp-sales/tree/semana-02) | [Guía](sesiones/semana-02-crud-rest-producto.md) | [Interactiva](https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-02/) | [La pesa cabal](meditaciones/semana-02.md) |
 | 3 | U1 | 29-03-2027 | Objetos relacionados: Categoría–Producto | `semana-03` | pendiente | pendiente | [Muchos miembros, un solo cuerpo](meditaciones/semana-03.md) |
 | 4 | U1 | 05-04-2027 | Operación cabecera–detalle: Venta y DetalleVenta | `semana-04` | pendiente | pendiente | [Calcular antes de edificar](meditaciones/semana-04.md) |
 | 5 | U1 | 12-04-2027 | Consultas, reportes REST y CORS | `semana-05` | pendiente | pendiente | [Conocer el estado del rebaño](meditaciones/semana-05.md) |
