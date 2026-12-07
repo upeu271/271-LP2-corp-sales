@@ -1,299 +1,203 @@
-<!-- Logo: guarda la imagen en docs/assets/logo.png y quita este comentario.
-<p align="center">
-  <img src="docs/assets/logo.png" alt="{{PROYECTO}}" width="300" />
-</p>
--->
+<h1 align="center">Lenguaje de Programación II · Sistema de Ventas</h1>
 
-<h1 align="center">{{PROYECTO}}</h1>
+<h3 align="center">Construye, semana a semana, una aplicación Full-Stack empresarial<br />con Spring Boot, Oracle, Angular y seguridad JWT</h3>
 
-<!-- Ejemplo: Plataforma distribuida de pedidos y pagos<br />para comercio electrónico -->
-<h3 align="center">Plataforma de {{QUE_GESTIONA}}<br />para {{TIPO_DE_ORGANIZACION}}</h3>
-
-<p align="center">Proyecto Sello del curso {{CURSO}}<br />Docente: {{DOCENTE}}</p>
-
-<!-- Iconos de ejemplo: deja solo las tecnologías de tu proyecto (catálogo: https://devicon.dev). -->
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/angular/angular-original.svg" alt="Angular" height="40" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/spring/spring-original.svg" alt="Spring Boot" height="40" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/java/java-original.svg" alt="Java" height="40" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/postgresql/postgresql-original.svg" alt="PostgreSQL" height="40" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="https://cdn.simpleicons.org/keycloak" alt="Keycloak" height="40" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/docker/docker-original.svg" alt="Docker" height="40" />
-</p>
+<p align="center">UPeU · EP Ingeniería de Sistemas · Ciclo 4 · Semestre 2027-1</p>
 
 <p align="center">
-<!-- Ajusta nombre y versión a las tecnologías de tu proyecto (https://shields.io). -->
-  <img src="https://img.shields.io/badge/Angular-22-DD0031?style=flat-square&logo=angular&logoColor=white" alt="Angular 22" />
   <img src="https://img.shields.io/badge/Spring_Boot-4.0-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.0" />
   <img src="https://img.shields.io/badge/Java-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 21" />
-  <img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 17" />
-  <img src="https://img.shields.io/badge/Seguridad-Keycloak_26-1F2937?style=flat-square&logo=keycloak&logoColor=white" alt="Seguridad Keycloak 26" />
-  <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
-  <a href="https://github.com/upeu271/271siglacurso-corp-proyecto/actions/workflows/deploy.yml"><img src="https://github.com/upeu271/271siglacurso-corp-proyecto/actions/workflows/deploy.yml/badge.svg" alt="Publicación del sitio" /></a>
+  <img src="https://img.shields.io/badge/Oracle-23_Free-F80000?style=flat-square&logo=oracle&logoColor=white" alt="Oracle 23 Free" />
+  <img src="https://img.shields.io/badge/Angular-22-DD0031?style=flat-square&logo=angular&logoColor=white" alt="Angular 22" />
+  <img src="https://img.shields.io/badge/Seguridad-JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white" alt="Seguridad JWT" />
+  <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose" />
 </p>
 
 <p align="center">
-  <a href="#descripción-general">Descripción</a> &nbsp;·&nbsp;
-  <a href="#módulos-principales">Módulos</a> &nbsp;·&nbsp;
-  <a href="#roles-y-permisos">Roles</a> &nbsp;·&nbsp;
+  <a href="https://upeu271.github.io/271-LP2-corp-sales/"><img src="https://img.shields.io/badge/%E2%96%B6%20Abrir%20simulaci%C3%B3n%20interactiva-0B63C5?style=for-the-badge" alt="▶ Abrir simulación interactiva" /></a>
+</p>
+
+<p align="center">
   <a href="#arquitectura">Arquitectura</a> &nbsp;·&nbsp;
-  <a href="#instalación">Instalación</a> &nbsp;·&nbsp;
-  <a href="#entregables">Entregables</a> &nbsp;·&nbsp;
-  <a href="#equipo">Equipo</a> &nbsp;·&nbsp;
-  <a href="https://upeu271.github.io/271siglacurso-corp-proyecto/">Documentación</a> &nbsp;·&nbsp;
-  <a href="{{URL_PRODUCCION}}">Demo</a>
+  <a href="#cómo-empezar">Cómo empezar</a> &nbsp;·&nbsp;
+  <a href="#las-16-semanas">16 semanas</a> &nbsp;·&nbsp;
+  <a href="#evaluación">Evaluación</a> &nbsp;·&nbsp;
+  <a href="docs/curso/README.md">Índice del curso</a> &nbsp;·&nbsp;
+  <a href="docs/curso/meditaciones.md">Meditaciones</a>
 </p>
 
 ---
 
-> [!TIP]
-> **Material del curso Lenguaje de Programación II:** [índice de las 16 semanas](curso/README.md) (guías paso a paso, ramas `semana-NN` y [explicaciones interactivas](https://upeu271.github.io/271-LP2-corp-sales/interactivo/)).
+## Qué vas a construir
 
----
+Un **Sistema de Ventas** real, no ejercicios sueltos. Cada sesión suma un incremento al mismo producto. Al final del curso, el sistema tiene:
 
-## Descripción general
+- **Backend REST** (`sales-backend`): catálogo de categorías y productos, ventas con cabecera–detalle que descuentan stock de forma atómica, consultas y reportes.
+- **SPA** (`sales-frontend`, desde la semana 7): navegación, CRUD, formularios transaccionales y reportes.
+- **Seguridad**: usuarios, contraseñas con *hash*, JWT, roles, *guards* e interceptores.
+- **Producción**: carga diferida, caché con Redis, logs, monitoreo, paginación, auditoría y pruebas de extremo a extremo.
 
-**{{PROYECTO}}** es {{QUE_ES_Y_PARA_QUIEN}}:
+El código se portó y adaptó desde **bomerp**, el proyecto de referencia del ciclo 4, con el dominio comercial `Categoria–Producto–Venta–DetalleVenta`.
 
-- **{{AREA_1}}:** {{QUE_RESUELVE_1}}.
-- **{{AREA_2}}:** {{QUE_RESUELVE_2}}.
-- **{{AREA_3}}:** {{QUE_RESUELVE_3}}.
-
-<table>
-  <tr>
-    <td align="center" width="25%"><b>{{CIFRA_1}}</b><br /><sub>{{QUE_MIDE_1}}</sub></td>
-    <td align="center" width="25%"><b>{{CIFRA_2}}</b><br /><sub>{{QUE_MIDE_2}}</sub></td>
-    <td align="center" width="25%"><b>{{CIFRA_3}}</b><br /><sub>{{QUE_MIDE_3}}</sub></td>
-    <td align="center" width="25%"><b>{{CIFRA_4}}</b><br /><sub>{{QUE_MIDE_4}}</sub></td>
-  </tr>
-</table>
-
----
-
-## Módulos principales
-
-| # | Módulo | Qué hace | Estado |
-|:---:|---|---|:---:|
-| 1 | **{{MODULO_1}}** | {{FUNCION_1}} | ⬜ |
-| 2 | **{{MODULO_2}}** | {{FUNCION_2}} | ⬜ |
-| 3 | **{{MODULO_3}}** | {{FUNCION_3}} | ⬜ |
-| 4 | **Seguridad** | Inicio de sesión, roles y permisos | ⬜ |
-
-<sub>⬜ Pendiente &nbsp;·&nbsp; 🟨 En desarrollo &nbsp;·&nbsp; ✅ Terminado</sub>
-
----
-
-## Roles y permisos
-
-| Rol | Usuario de prueba | Accede a |
-|---|---|---|
-| **{{ROL_1}}** | `{{USUARIO_PRUEBA_1}}` | {{PERMISOS_1}} |
-| **{{ROL_2}}** | `{{USUARIO_PRUEBA_2}}` | {{PERMISOS_2}} |
-
-> Clave de los usuarios de prueba: `{{CLAVE_DE_PRUEBA}}`. Nunca publiques claves reales ni datos de personas reales.
-
----
+> [!NOTE]
+> **Resultado de aprendizaje de la asignatura.** Desarrollas una aplicación Full-Stack empresarial integrada (backend REST, frontend SPA, seguridad, persistencia, optimización, monitoreo, pruebas y estabilización) y la sustentas técnicamente con evidencias.
 
 ## Arquitectura
 
+<p align="center">
+  <img src="docs/assets/arquitectura.svg" width="100%" alt="Animación: una petición viaja de la SPA a la API REST, al servicio, al repositorio y a Oracle, y vuelve como DTO; en la segunda pasada lleva un token JWT que valida el filtro de seguridad." />
+</p>
+
+<details>
+<summary><b>El mismo flujo en Mermaid (alternativa accesible)</b></summary>
+<br />
+
 ```mermaid
-flowchart LR
-    F["{{CLIENTE}}"] -->|HTTP + JWT| B["{{SERVICIO}}"]
-    F -->|inicio de sesión| K["Keycloak"]
-    B -->|valida el token| K
-    K --> P[("PostgreSQL<br/>de Keycloak")]
-    B --> D[("{{DATOS}}")]
+sequenceDiagram
+    autonumber
+    participant SPA as SPA Angular
+    participant SEC as Filtro JWT
+    participant API as Controller REST
+    participant SRV as Service (@Transactional)
+    participant REP as Repository (JPA)
+    participant BD as Oracle
+    Note over SPA,BD: Pasada 1 · sin seguridad (semanas 1 a 9)
+    SPA->>API: GET /api/v1/categorias
+    API->>SRV: listar()
+    SRV->>REP: findAll()
+    REP->>BD: SELECT ... FROM categorias
+    BD-->>REP: filas
+    REP-->>SRV: List<Categoria> (entidades)
+    SRV-->>API: List<CategoriaResponse> (DTO)
+    API-->>SPA: 200 OK + JSON
+    Note over SPA,BD: Pasada 2 · con JWT (desde la semana 10)
+    SPA->>SEC: GET /api/v1/categorias + Authorization: Bearer token
+    SEC->>SEC: valida firma, expiración y roles
+    SEC->>API: petición autenticada
+    API->>SRV: listar()
+    SRV->>REP: findAll()
+    REP->>BD: SELECT
+    BD-->>REP: filas
+    REP-->>SRV: entidades
+    SRV-->>API: DTO
+    API-->>SPA: 200 OK + JSON
 ```
 
-{{ESTILO_DE_ARQUITECTURA}} con {{TECNOLOGIAS}}, con persistencia en {{BASE_DE_DATOS}}.
+</details>
 
-| Módulo | Responsable | Tipo | Transacción cabecera → detalle |
-|---|---|:---:|---|
-| `{{modulo_1}}` | {{RESPONSABLE_1}} | Transaccional | `{{Cabecera_1}}` → `{{Detalle_1}}` |
-| `{{modulo_2}}` | {{RESPONSABLE_2}} | Transaccional | `{{Cabecera_2}}` → `{{Detalle_2}}` |
-| `{{modulo_3}}` | {{RESPONSABLE_3}} | Transaccional | `{{Cabecera_3}}` → `{{Detalle_3}}` |
-| `{{modulo_maestro}}` | Común | Maestro | `{{Entidad_A}}`, `{{Entidad_B}}` |
+> [!TIP]
+> En la [**simulación interactiva**](https://upeu271.github.io/271-LP2-corp-sales/) recorres cada escenario (listar, crear, venta con stock insuficiente, sin token, token expirado, caché) capa por capa, con el JSON, el código HTTP y el fragmento de código que se ejecuta. También puedes ver cómo crece la arquitectura semana a semana.
 
-<details open>
-<summary><b>Estructura del proyecto</b></summary>
+## Cómo empezar
+
+**Requisitos:** Java 21, Docker, Git y un IDE (IntelliJ IDEA o VS Code). Desde la semana 7 también necesitas Node.js. **No instales Maven**: el proyecto trae Maven Wrapper.
+
+- [ ] **1. Clona el repositorio**
+
+  ```bash
+  git clone https://github.com/upeu271/271-LP2-corp-sales.git
+  cd 271-LP2-corp-sales
+  ```
+
+- [ ] **2. Cámbiate a la rama de la semana** (cada rama tiene el código resuelto al final de esa sesión)
+
+  ```bash
+  git switch semana-01
+  ```
+
+- [ ] **3. Levanta la base de datos** (espera a ver `sales-oracle` como `healthy` en `docker ps`)
+
+  ```bash
+  cd sales-backend
+  docker compose -f compose-dev.yml up -d
+  ```
+
+- [ ] **4. Arranca el backend y verifica**
+
+  ```bash
+  ./mvnw spring-boot:run          # Windows: .\mvnw.cmd spring-boot:run
+  curl http://localhost:8080/actuator/health
+  ```
+
+  Swagger UI queda en <http://localhost:8080/swagger-ui.html>.
+
+- [ ] **5. Corre las pruebas**
+
+  ```bash
+  ./mvnw clean test
+  ```
+
+> [!IMPORTANT]
+> `main` contiene el material del curso. El código de cada semana vive en su rama `semana-NN`. Para ver qué cambió entre dos semanas: `git diff semana-01 semana-02`.
+
+## Las 16 semanas
+
+Cada sesión dura **4 horas académicas** (2 de teoría y 2 de práctica), más 1.5 horas de trabajo autónomo, y empieza con una **meditación** de 3 a 5 minutos.
+
+<!-- gen:semanas -->
+| Sem | Fecha (lunes) | Tema | Rama | Guía | Interactiva | Meditación |
+|:---:|---|---|---|---|---|---|
+| 1 | 15-03-2027 | Arquitectura backend REST profesional | [`semana-01`](https://github.com/upeu271/271-LP2-corp-sales/tree/semana-01) | [Guía](docs/curso/sesiones/semana-01-arquitectura-backend-rest.md) | [▶ Abrir](https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-01/) | [Edificar sobre la roca](docs/curso/meditaciones/semana-01.md) |
+| 2 | 22-03-2027 | CRUD REST completo de Producto | `semana-02` | pendiente | pendiente | [La pesa cabal](docs/curso/meditaciones/semana-02.md) |
+| 3 | 29-03-2027 | Objetos relacionados: Categoría–Producto | `semana-03` | pendiente | pendiente | [Muchos miembros, un solo cuerpo](docs/curso/meditaciones/semana-03.md) |
+| 4 | 05-04-2027 | Operación cabecera–detalle: Venta y DetalleVenta | `semana-04` | pendiente | pendiente | [Calcular antes de edificar](docs/curso/meditaciones/semana-04.md) |
+| 5 | 12-04-2027 | Consultas, reportes REST y CORS | `semana-05` | pendiente | pendiente | [Conocer el estado del rebaño](docs/curso/meditaciones/semana-05.md) |
+| 6 | 19-04-2027 | **Evaluación U1: integración del backend REST** | `semana-06` | pendiente | pendiente | [Un obrero aprobado](docs/curso/meditaciones/semana-06.md) |
+| 7 | 26-04-2027 | Creación y arquitectura de la SPA | `semana-07` | pendiente | pendiente | [Decentemente y con orden](docs/curso/meditaciones/semana-07.md) |
+| 8 | 03-05-2027 | CRUD de tablas dependientes | `semana-08` | pendiente | pendiente | [Permanecer en la vid](docs/curso/meditaciones/semana-08.md) |
+| 9 | 10-05-2027 | Formularios transaccionales cabecera–detalle | `semana-09` | pendiente | pendiente | [Fiel en lo muy poco](docs/curso/meditaciones/semana-09.md) |
+| 10 | 17-05-2027 | Seguridad backend: JWT y roles | `semana-10` | pendiente | pendiente | [Conocidos por nombre](docs/curso/meditaciones/semana-10.md) |
+| 11 | 24-05-2027 | Seguridad frontend: login, guards e interceptores | `semana-11` | pendiente | pendiente | [Guardar el corazón](docs/curso/meditaciones/semana-11.md) |
+| 12 | 31-05-2027 | **Evaluación U2: integración de la SPA segura** | `semana-12` | pendiente | pendiente | [Buenos administradores](docs/curso/meditaciones/semana-12.md) |
+| 13 | 07-06-2027 | Optimización y preparación para producción | `semana-13` | pendiente | pendiente | [Aprovechar bien el tiempo](docs/curso/meditaciones/semana-13.md) |
+| 14 | 14-06-2027 | Integración y estabilización | `semana-14` | pendiente | pendiente | [Examinadlo todo](docs/curso/meditaciones/semana-14.md) |
+| 15 | 21-06-2027 | **Evaluación U3: demostración del Proyecto Integrador** | `semana-15` | pendiente | pendiente | [Solícito en su trabajo](docs/curso/meditaciones/semana-15.md) |
+| 16 | 28-06-2027 | **Evaluación final individual y sustentaciones** | `semana-16` | pendiente | pendiente | [La buena obra continúa](docs/curso/meditaciones/semana-16.md) |
+<!-- /gen:semanas -->
+
+<sub>Tabla generada desde <a href="docs/curso/calendario.json"><code>docs/curso/calendario.json</code></a> con <code>node docs/curso/generar.mjs</code>.</sub>
+
+## Evaluación
+
+| Componente | Unidad 1 · Backend REST | Unidad 2 · SPA segura | Unidad 3 · Proyecto Integrador | Total |
+|---|:---:|:---:|:---:|:---:|
+| Producto de la unidad | 20 % | 20 % | 30 % | 70 % |
+| Evaluación de sesiones | 5 % | 5 % | 10 % | 20 % |
+| Competencia general | | | | 10 % |
+| **Total** | **25 %** | **25 %** | **40 %** | **100 %** |
+
+- Evaluaciones de unidad: **semana 6** (backend), **semana 12** (SPA segura), **semana 15** (Proyecto Integrador) y **semana 16** (evaluación final individual y sustentaciones pendientes).
+- Nota mínima aprobatoria: **13**.
+- Cada producto se presenta en equipo, pero cada estudiante evidencia y sustenta su aporte individual.
+
+<details>
+<summary><b>Estructura del repositorio</b></summary>
 <br />
 
 ```text
 .
-|-- .github/workflows/   publica el sitio en GitHub Pages
-|-- docs/
-|   |-- index.md         página principal del curso
-|   |-- silabo_*.md      sílabos del curso
-|   |-- proyecto-sello/  guía, brief, productos U1-U3 y matriz
-|   `-- sesiones/        S1 a S16
-|-- overrides/
-`-- mkdocs.yml
+├── README.md                    ← estás aquí
+├── docs/                        ← se publica en GitHub Pages (Jekyll)
+│   ├── index.html               ← simulación interactiva de la arquitectura
+│   ├── assets/arquitectura.svg  ← diagrama animado de este README
+│   ├── curso/
+│   │   ├── README.md            ← índice del curso
+│   │   ├── calendario.json      ← fechas, duración y URL (fuente única)
+│   │   ├── generar.mjs          ← regenera índices, tablas y bloques
+│   │   ├── sesiones/            ← guías semana-NN-*.md
+│   │   ├── meditaciones/        ← una meditación por semana
+│   │   └── meditaciones.md      ← índice de meditaciones
+│   ├── interactivo/             ← explicaciones interactivas por semana
+│   ├── proyecto-sello/          ← guía y productos del proyecto
+│   ├── _config.yml, _layouts/   ← plantilla del sitio
+│   └── Gemfile
+└── .github/workflows/pages.yml  ← compila y publica el sitio
 ```
 
-</details>
-
-<details>
-<summary><b>Tecnologías</b></summary>
-<br />
-
-| Capa | Tecnología |
-|---|---|
-| {{CAPA_1}} | {{TECNOLOGIA_1}} |
-| {{CAPA_2}} | {{TECNOLOGIA_2}} |
-| Seguridad | Keycloak 26, con su propia base PostgreSQL 17 |
+El código (`sales-backend/`, y luego `sales-frontend/`) está en las ramas `semana-NN`.
 
 </details>
 
 ---
 
-## Instalación
-
-### Requisitos previos
-
-- {{REQUISITO_1}}
-- {{REQUISITO_2}}
-
-> Orden de arranque: **base de datos → backend → frontend**.
-
-### 1. Clonar el repositorio
-
-```powershell
-git clone https://github.com/upeu271/271siglacurso-corp-proyecto.git
-cd 271siglacurso-corp-proyecto
-```
-
-### 2. Base de datos
-
-<details>
-<summary><b>Ver pasos de la base de datos</b></summary>
-<br />
-
-1. Levanta o conéctate a la base de datos: {{COMO_CONECTARSE}}.
-2. Ejecuta el script `{{RUTA_SCRIPT}}`.
-3. Comprueba: {{COMO_SE_VERIFICA}}.
-
-> ⚠️ Indica aquí si el script borra datos al volver a ejecutarse.
-
-</details>
-
-### 3. Backend
-
-<details>
-<summary><b>Ver pasos del backend</b></summary>
-<br />
-
-```powershell
-cd {{CARPETA_BACKEND}}
-{{COMANDO_BACKEND}}
-```
-
-- Queda disponible en **{{URL_BACKEND}}**.
-
-| Variable de entorno | Uso |
-|---|---|
-| `{{VARIABLE}}` | {{PARA_QUE_SIRVE}} |
-
-</details>
-
-### 4. Frontend
-
-<details>
-<summary><b>Ver pasos del frontend</b></summary>
-<br />
-
-```powershell
-cd {{CARPETA_FRONTEND}}
-{{COMANDO_FRONTEND}}
-```
-
-- Abre **{{URL_FRONTEND}}**.
-
-</details>
-
----
-
-## Capturas del sistema
-
-<!-- Guarda las capturas en docs/assets/ y reemplaza las direcciones de las imágenes. -->
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="https://placehold.co/600x340?text=Captura+1" alt="{{PANTALLA_1}}" width="100%" /><br />
-      <sub><b>{{PANTALLA_1}}</b></sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="https://placehold.co/600x340?text=Captura+2" alt="{{PANTALLA_2}}" width="100%" /><br />
-      <sub><b>{{PANTALLA_2}}</b></sub>
-    </td>
-  </tr>
-</table>
-
-**Video de demostración:** {{ENLACE_VIDEO}}
-
----
-
-## Entregables
-
-| Entregable | Descripción | Documento |
-|---|---|---|
-| Brief técnico | {{DESCRIPCION_BRIEF}} | [Ver documento](docs/proyecto-sello/brief.md) |
-| Producto de la Unidad I | {{DESCRIPCION_U1}} | [Ver documento](docs/proyecto-sello/u1-producto.md) |
-| Producto de la Unidad II | {{DESCRIPCION_U2}} | [Ver documento](docs/proyecto-sello/u2-producto.md) |
-| Producto final (Unidad III) | {{DESCRIPCION_FINAL}} | [Ver documento](docs/proyecto-sello/u3-producto.md) |
-
----
-
-## Equipo
-
-### Equipo de desarrollo
-
-<!-- Reemplaza "ghost" por el usuario de GitHub de cada integrante (foto y enlace). -->
-
-<div align="center">
-<table>
-  <tr>
-    <td align="center" width="200">
-      <a href="https://github.com/ghost">
-        <img src="https://github.com/ghost.png?size=100" width="90" alt="{{INTEGRANTE_1}}" /><br />
-        <sub><b>{{INTEGRANTE_1}}</b></sub>
-      </a><br />
-      <sub>@{{USUARIO_1}}</sub>
-    </td>
-    <td align="center" width="200">
-      <a href="https://github.com/ghost">
-        <img src="https://github.com/ghost.png?size=100" width="90" alt="{{INTEGRANTE_2}}" /><br />
-        <sub><b>{{INTEGRANTE_2}}</b></sub>
-      </a><br />
-      <sub>@{{USUARIO_2}}</sub>
-    </td>
-    <td align="center" width="200">
-      <a href="https://github.com/ghost">
-        <img src="https://github.com/ghost.png?size=100" width="90" alt="{{INTEGRANTE_3}}" /><br />
-        <sub><b>{{INTEGRANTE_3}}</b></sub>
-      </a><br />
-      <sub>@{{USUARIO_3}}</sub>
-    </td>
-  </tr>
-</table>
-</div>
-
-### Product Owner, patrocinador y stakeholders
-
-| Rol | Nombre | Organización o cargo | Participación |
-|---|---|---|---|
-| **Product Owner** | {{PRODUCT_OWNER}} | {{ORGANIZACION}} | Prioriza las funciones y acepta los entregables |
-| **Patrocinador** | {{PATROCINADOR}} | {{ORGANIZACION}} | Respalda el proyecto y aporta recursos |
-| **Stakeholder: usuario final** | {{USUARIO_FINAL}} | {{ORGANIZACION}} | Usa el sistema y valida que resuelva su necesidad |
-| **Stakeholder: {{OTRO_ROL}}** | {{OTRO_STAKEHOLDER}} | {{ORGANIZACION}} | {{SU_INTERES}} |
-
-<sub>Publica nombres de personas externas solo con su autorización.</sub>
-
----
-
-<p align="center"><sub>¿Vas a crear tu repositorio? Sigue la <a href="PLANTILLA.md">guía de la plantilla</a>.</sub></p>
+<p align="center"><sub>¿Vas a crear el repositorio de tu grupo? Sigue la <a href="PLANTILLA.md">guía de la plantilla</a>.</sub></p>
