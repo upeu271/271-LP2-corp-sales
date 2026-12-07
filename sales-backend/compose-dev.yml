@@ -1,0 +1,26 @@
+name: sales-backend-dev
+
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    container_name: sales-oracle
+    restart: unless-stopped
+    ports:
+      - "1521:1521"
+    environment:
+      ORACLE_PASSWORD: 123456
+      APP_USER: SALES_APP
+      APP_USER_PASSWORD: 123456
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      # Se ejecuta solo la primera vez que se crea el volumen.
+      - ./db:/container-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+volumes:
+  oracle-data:
