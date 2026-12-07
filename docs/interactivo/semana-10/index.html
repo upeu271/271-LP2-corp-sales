@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 10 · Seguridad backend: JWT y roles · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Sigue un login hasta el token JWT firmado con RS256 y una petición protegida hasta el 200, el 401 o el 403. Decodifica tokens reales y prueba las reglas por rol de SecurityConfig.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .flecha.vuelta.activa.error { stroke: var(--error); }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .zona { fill: none; stroke: var(--borde); stroke-width: 1.5; stroke-dasharray: 6 5; }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 11px; font-family: var(--fuente); }
+
+    .lab textarea {
+      font-family: var(--mono); font-size: .8rem; width: 100%; min-height: 120px; resize: vertical;
+      padding: .5rem .6rem; border: 1px solid var(--borde); border-radius: 8px;
+      background: var(--superficie); color: var(--texto); overflow-wrap: anywhere;
+    }
+    .lab select { width: 100%; max-width: 100%; }
+    .lab .opciones label { max-width: 100%; }
+    .ejemplos { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .9rem; }
+    .token-color { font-family: var(--mono); font-size: .78rem; overflow-wrap: anywhere; background: var(--superficie-2); border-radius: 8px; padding: .5rem .7rem; margin: .3rem 0 .8rem; line-height: 1.5; }
+    .token-color .t-h { color: #c2410c; }
+    .token-color .t-p { color: #7c3aed; }
+    .token-color .t-s { color: var(--acento); }
+    :root[data-tema="oscuro"] .token-color .t-h { color: #fb923c; }
+    :root[data-tema="oscuro"] .token-color .t-p { color: #c4b5fd; }
+    .claims { width: 100%; min-width: 480px; border-collapse: collapse; font-size: .84rem; margin: .3rem 0 .9rem; }
+    .claims th, .claims td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--borde); vertical-align: top; }
+    .claims th { font-size: .78rem; color: var(--texto-suave); }
+    .claims td:first-child { font-family: var(--mono); white-space: nowrap; }
+    .claims td { overflow-wrap: anywhere; }
+    .tabla-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    pre.compacto { white-space: pre-wrap; word-break: break-word; }
+    main :not(pre) > code { overflow-wrap: anywhere; }
+    .lab .opciones code { white-space: normal; overflow-wrap: anywhere; }
+
+    /* Simulador de reglas */
+    .reglas { list-style: none; padding: 0; margin: .3rem 0 .9rem; font-family: var(--mono); font-size: .74rem; }
+    .reglas li { padding: .25rem .5rem; border-left: 3px solid var(--borde); margin-bottom: .2rem; background: var(--superficie-2); border-radius: 0 6px 6px 0; overflow-wrap: anywhere; color: var(--texto-suave); }
+    .reglas li.revisada { color: var(--texto); }
+    .reglas li.gana { border-left-color: var(--acento); background: var(--acento-suave); color: var(--texto); font-weight: 700; }
+    .reglas li.gana.mal { border-left-color: var(--error); background: var(--error-suave); }
+    .matriz { border-collapse: collapse; font-size: .8rem; width: 100%; min-width: 560px; }
+    .matriz th, .matriz td { border-bottom: 1px solid var(--borde); padding: .25rem .3rem; text-align: center; }
+    .matriz th:first-child, .matriz td:first-child { text-align: left; font-family: var(--mono); font-size: .74rem; white-space: nowrap; }
+    .matriz button { font: inherit; font-family: var(--mono); font-weight: 700; min-width: 44px; min-height: 30px; border-radius: 6px; border: 1px solid var(--borde); background: var(--superficie); cursor: pointer; }
+    .matriz button.c2 { color: var(--ok); }
+    .matriz button.c4 { color: var(--error); }
+    .matriz button[aria-pressed="true"] { outline: 2px solid var(--acento); outline-offset: 1px; }
+    .interruptor { display: flex; gap: .5rem; align-items: center; font-size: .92rem; margin: .2rem 0 .9rem; }
+    .interruptor input { accent-color: var(--acento); width: 18px; height: 18px; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 2 · Semana 10 · <span data-dato="fecha"></span></span>
+      <h1>Seguridad backend: JWT y roles</h1>
+      <p>Sigue un login hasta el token firmado con <strong>RS256</strong>, y una petición con <code>Authorization: Bearer</code> hasta el <strong>200</strong>, el <strong>401</strong> o el <strong>403</strong>. Después decodifica tokens reales del <code>sales-backend</code>, rompe su firma, déjalos vencer y pon a prueba las reglas por rol de <code>SecurityConfig</code>.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-10</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. Del login a la petición protegida</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. El círculo es lo que viaja: azul petición, verde respuesta correcta, rojo error.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama de la cadena de seguridad (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 904 240" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Cadena de filtros de Spring Security y el backend</title>
+          <desc id="svg-desc">De izquierda a derecha: el cliente (curl o la SPA); CorrelationIdFilter y CORS; el BearerTokenAuthenticationFilter con el JwtDecoder; el AuthorizationFilter con las reglas por rol; los controllers AuthController y VentaController; los servicios AuthService, JwtService y VentaService; y Oracle con las tablas USUARIOS y VENTAS. Los tres filtros forman la cadena de Spring Security. La petición viaja por arriba y la respuesta vuelve por abajo.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <rect class="zona" x="134" y="62" width="380" height="106" rx="12"></rect>
+          <text class="rotulo" x="142" y="182">Filtros: antes del DispatcherServlet</text>
+          <rect class="zona" x="518" y="62" width="250" height="106" rx="12"></rect>
+          <text class="rotulo" x="526" y="182">Tu código (solo si pasa)</text>
+          <g data-flechas></g>
+          <g data-nodos></g>
+          <g class="paquete" data-paquete>
+            <circle r="16" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>POST</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Laboratorio: decodificador ===================== -->
+    <section id="laboratorio" aria-labelledby="t-lab">
+      <h2 id="t-lab">2a. Laboratorio A: abre un JWT</h2>
+      <p class="bajada">Elige un token de ejemplo o pega el tuyo (el de <code>POST /api/v1/auth/login</code>). Los ejemplos son tokens reales firmados con la clave de <strong>desarrollo</strong> de la rama <code>semana-10</code>, con los mismos claims que dio el login de <code>vendedor</code>. La firma se verifica en tu navegador con la clave pública del JWKS.</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-jwt onsubmit="return false">
+          <div class="campo">
+            <span id="ej-titulo" style="font-weight:600;font-size:.92rem">Tokens de ejemplo</span>
+            <div class="ejemplos" role="group" aria-labelledby="ej-titulo">
+              <button class="boton chico" type="button" data-ejemplo="access">accessToken (vendedor)</button>
+              <button class="boton chico" type="button" data-ejemplo="refresh">refreshToken (vendedor)</button>
+              <button class="boton chico" type="button" data-ejemplo="falso">Manipulado: roles ADMIN</button>
+              <button class="boton chico" type="button" data-ejemplo="basura">abc.def.ghi</button>
+            </div>
+          </div>
+          <div class="campo">
+            <label for="jwt-token">Token (sin la palabra <code>Bearer</code>)</label>
+            <textarea id="jwt-token" name="token" spellcheck="false" autocomplete="off" aria-describedby="jwt-ayuda"></textarea>
+            <small id="jwt-ayuda" class="bajada">Tres partes separadas por puntos: header.payload.signature.</small>
+          </div>
+          <div class="campo">
+            <label for="jwt-reloj">Reloj del servidor cuando llega la petición</label>
+            <select id="jwt-reloj" name="reloj">
+              <option value="iat60" selected>1 min después de emitido (iat + 60 s)</option>
+              <option value="exp30">30 s después del exp (dentro de la tolerancia)</option>
+              <option value="exp61">61 s después del exp</option>
+              <option value="iat9h">9 h después de emitido</option>
+              <option value="real">La hora real de tu computadora</option>
+            </select>
+          </div>
+        </form>
+
+        <div class="tarjeta" aria-live="polite" data-jwt-salida>
+          <h3>Las tres partes</h3>
+          <div class="token-color" data-jwt-color></div>
+          <h3>Header</h3>
+          <pre class="compacto" data-jwt-header></pre>
+          <h3>Payload (claims)</h3>
+          <div class="tabla-scroll"><table class="claims" data-jwt-claims></table></div>
+          <h3>Firma</h3>
+          <div data-jwt-firma></div>
+          <h3>Respuesta de <code>GET /api/v1/productos</code> con este token</h3>
+          <div class="http-linea" data-jwt-estado></div>
+          <pre class="compacto" data-jwt-cuerpo></pre>
+          <p class="bajada" style="margin-top:.75rem" data-jwt-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2b. Laboratorio: reglas ===================== -->
+    <section id="reglas" aria-labelledby="t-reglas">
+      <h2 id="t-reglas">2b. Laboratorio B: ¿200, 401 o 403?</h2>
+      <p class="bajada">Elige quién llama y qué pide. El simulador recorre la cadena igual que el <code>SecurityConfig</code> real: primero el filtro del Bearer, después las reglas en orden (gana la primera que coincide). Los mensajes y cabeceras son los del backend de la rama <code>semana-10</code>.</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-sim onsubmit="return false">
+          <fieldset class="campo">
+            <legend>Quién llama</legend>
+            <div class="opciones">
+              <label><input type="radio" name="quien" value="anonimo"> Sin token</label>
+              <label><input type="radio" name="quien" value="invalido"> Bearer vencido o alterado</label>
+              <label><input type="radio" name="quien" value="vendedor" checked> vendedor (VENDEDOR)</label>
+              <label><input type="radio" name="quien" value="supervisor"> supervisor (SUPERVISOR, VENDEDOR)</label>
+              <label><input type="radio" name="quien" value="admin"> admin (ADMIN, SUPERVISOR, VENDEDOR)</label>
+            </div>
+          </fieldset>
+          <div class="campo">
+            <label for="sim-peticion">Petición</label>
+            <select id="sim-peticion" name="peticion"></select>
+          </div>
+          <label class="interruptor"><input type="checkbox" name="resolver" checked> <span><code>BearerTokenResolver</code> que ignora el Bearer en login y refresh</span></label>
+
+          <h3>Reglas de <code>authorizeHttpRequests</code></h3>
+          <ol class="reglas" data-sim-reglas></ol>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>Recorrido</h3>
+          <ul class="capas" data-sim-capas></ul>
+          <h3>Respuesta</h3>
+          <div class="http-linea" data-sim-estado></div>
+          <pre class="compacto" data-sim-cuerpo></pre>
+          <p class="bajada" style="margin-top:.75rem" data-sim-leccion></p>
+        </div>
+      </div>
+
+      <div class="tarjeta" style="margin-top:1rem">
+        <h3 id="t-matriz">Matriz completa</h3>
+        <p class="bajada">Cada celda es el código HTTP que daría esa petición. Pulsa una celda para ver el detalle arriba.</p>
+        <div class="tabla-scroll" role="region" aria-labelledby="t-matriz" tabindex="0">
+          <table class="matriz" data-sim-matriz></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">3. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 10;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    // ---------- Diagrama ----------
+    var nodos = [
+      { titulo: 'Cliente', sub: 'curl · SPA' },
+      { titulo: 'CorrelationId', sub: '+ CORS' },
+      { titulo: 'BearerToken', sub: 'JwtDecoder' },
+      { titulo: 'Authorization', sub: 'reglas por rol' },
+      { titulo: 'Controllers', sub: 'Auth · Venta' },
+      { titulo: 'Servicios', sub: 'Auth · Jwt · Venta' },
+      { titulo: 'Oracle', sub: 'USUARIOS · VENTAS' }
+    ];
+    var ANCHO = 116, ALTO = 64, Y = 83, X0 = 10, PASO = 128;
+    function cx(i) { return X0 + i * PASO + ANCHO / 2; }
+
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = [];
+    var ida = [], vuelta = [];
+
+    nodos.forEach(function (n, i) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo');
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', X0 + i * PASO); r.setAttribute('y', Y);
+      r.setAttribute('width', ANCHO); r.setAttribute('height', ALTO); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', cx(i)); t.setAttribute('y', Y + 28); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', cx(i)); s.setAttribute('y', Y + 47); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo.push(g);
+    });
+
+    function flecha(i, esIda) {
+      var p = document.createElementNS(NS, 'path');
+      var x1 = X0 + i * PASO + ANCHO, x2 = X0 + (i + 1) * PASO;
+      var y = esIda ? Y + 18 : Y + ALTO - 18;
+      p.setAttribute('d', esIda ? 'M' + (x1 + 1) + ',' + y + ' L' + (x2 - 3) + ',' + y : 'M' + (x2 - 1) + ',' + y + ' L' + (x1 + 3) + ',' + y);
+      p.setAttribute('class', 'flecha ' + (esIda ? 'ida' : 'vuelta'));
+      p.setAttribute('marker-end', 'url(#punta)');
+      gFlechas.appendChild(p);
+      return p;
+    }
+    for (var i = 0; i < nodos.length - 1; i++) {
+      ida.push(flecha(i, true));
+      vuelta.push(flecha(i, false));
+    }
+    [['petición →', 40], ['← respuesta', 222]].forEach(function (e) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', 452); t.setAttribute('y', e[1]); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('class', 'rotulo');
+      t.textContent = e[0];
+      gFlechas.appendChild(t);
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var colores = { peticion: 'var(--acento)', error: 'var(--error)', ok: 'var(--ok)' };
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre class="compacto"><code>' + esc(texto) + '</code></pre>';
+    }
+
+    var pasos = [
+      { titulo: 'Login: usuario y contraseña, todavía sin token', nodo: 0, ida: true, carga: 'peticion', etiqueta: 'POST',
+        html: '<p>El cliente pide un token. <code>username</code> acepta el nombre de usuario <strong>o</strong> el correo. Es una de las pocas rutas públicas (<code>permitAll</code>).</p>' +
+          codigo('terminal', "curl -s -X POST http://localhost:8080/api/v1/auth/login \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"username\":\"vendedor\",\"password\":\"vende123\"}'") },
+      { titulo: 'Los filtros: traceId primero, y en login no se lee ningún Bearer', nodo: 2, ida: true, carga: 'peticion', etiqueta: 'POST',
+        html: '<p><code>CorrelationIdFilter</code> tiene <code>@Order(HIGHEST_PRECEDENCE)</code>: corre <strong>antes</strong> que Spring Security (orden -100), así hasta un 401 lleva <code>X-Trace-ID</code>. Luego, el <code>BearerTokenAuthenticationFilter</code> pregunta al <code>BearerTokenResolver</code> si hay token; en login y refresh responde <code>null</code>, aunque la petición traiga un Bearer vencido.</p>' +
+          codigo('seguridad/config/SecurityConfig.java', 'private static final Set<String> SIN_BEARER = Set.of("/api/v1/auth/login", "/api/v1/auth/refresh");\n\n@Bean\npublic BearerTokenResolver bearerTokenResolver() {\n    DefaultBearerTokenResolver porDefecto = new DefaultBearerTokenResolver();\n    return request -> SIN_BEARER.contains(request.getRequestURI()) ? null : porDefecto.resolve(request);\n}') },
+      { titulo: 'permitAll → AuthController → BCrypt contra Oracle', nodo: 6, ida: true, carga: 'peticion', etiqueta: 'SQL',
+        html: '<p>La regla <code>POST /api/v1/auth/login</code> es <code>permitAll()</code>. <code>AuthServiceImpl.login</code> llama al <code>AuthenticationManager</code> (<code>DaoAuthenticationProvider</code>), que usa <code>UsuarioDetailsService</code> para traer al usuario con sus roles en un solo SELECT (<code>@EntityGraph</code>) y compara la contraseña con el hash BCrypt.</p>' +
+          codigo('USUARIOS (vendedor)', 'USERNAME  vendedor\nPASSWORD  $2a$10$4qKpXQlctjQT0y7A5kr0C.eGyywxPidEIp2MuQaNjMcMQa5TPxHni\nACTIVO    TRUE\nROLES     VENDEDOR   (por USUARIOS_ROLES)') +
+          '<p>Si falla por cualquier motivo (usuario inexistente, contraseña mala, desactivado), la respuesta es la misma: <code>401 "Usuario o contraseña incorrectos"</code>. Así no se revela qué usuarios existen.</p>' },
+      { titulo: 'JwtService firma dos tokens con la clave privada', nodo: 5, ida: false, carga: 'ok', etiqueta: 'JWT',
+        html: '<p>El accessToken lleva los roles (formato Keycloak) y dura 15 min. El refreshToken no lleva roles, tiene un <code>jti</code> único y dura 8 h. Ambos llevan el claim propio <code>tipo</code> y van firmados con <strong>RS256</strong>.</p>' +
+          codigo('seguridad/auth/service/JwtService.java', 'JwtClaimsSet claims = base(usuario, Duration.ofMinutes(props.expiracionMinutos()), TIPO_ACCESS)\n        .claim("email", usuario.getEmail())\n        .claim("nombre", usuario.getNombre())\n        .claim("realm_access", Map.of("roles", roles))\n        .build();\n\nJwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(rsaKey.getKeyID()).build();\nreturn jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();') },
+      { titulo: '200: el cliente recibe accessToken y refreshToken', nodo: 0, ida: false, carga: 'ok', etiqueta: '200',
+        html: '<p>Este es el <code>TokenResponse</code> real. <code>expiresIn: 900</code> son los 15 min del accessToken. Ábrelo en el Laboratorio A: el header es <code>{"kid":"Zj4Uk8N7…","alg":"RS256"}</code> y el payload se puede leer <strong>sin ninguna clave</strong>.</p>' +
+          codigo('respuesta', '{"accessToken":"eyJraWQiOiJaajRVazhON2x…","tokenType":"Bearer","expiresIn":900,\n "refreshToken":"eyJraWQiOiJaajRVazhON2x…",\n "usuario":{"id":3,"username":"vendedor","email":"vendedor@minimarket.pe",\n            "nombre":"Valeria Vendedora","activo":true,"roles":["VENDEDOR"]}}') },
+      { titulo: 'Con Bearer: el filtro verifica firma, exp, iss y tipo', nodo: 2, ida: true, carga: 'peticion', etiqueta: 'JWT',
+        html: '<p>En cada petición protegida, <code>JwtDecoder</code> verifica la firma con la clave <strong>pública</strong> y luego los validadores. Si todo pasa, el converter transforma <code>realm_access.roles</code> en <code>ROLE_VENDEDOR</code>. El backend <strong>no consulta Oracle</strong> para saber quién eres.</p>' +
+          codigo('seguridad/config/JwtKeyConfig.java', 'NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(rsaKey.toRSAPublicKey()).build();\ndecoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(\n        JwtValidators.createDefaultWithIssuer(props.issuer()),            // firma + exp/nbf (±60 s) + iss\n        new JwtClaimValidator<String>(CLAIM_TIPO, TIPO_ACCESS::equals))); // un refreshToken no sirve aquí') },
+      { titulo: 'Firma alterada o token vencido: 401 en el filtro', nodo: 0, ida: false, carga: 'error', etiqueta: '401',
+        html: '<p>El token no sirve, así que la petición ni siquiera llega a las reglas. <code>JsonAuthenticationEntryPoint</code> delega en el de Spring (cabecera RFC 6750) y escribe el JSON de siempre.</p>' +
+          codigo('respuesta real (token vencido)', 'HTTP/1.1 401\nWWW-Authenticate: Bearer error="invalid_token", error_description="An error occurred while attempting\n  to decode the Jwt: Jwt expired at 2026-12-07T23:01:54Z", error_uri="https://tools.ietf.org/html/rfc6750#section-3.1",\n  resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"\n\n{"status":401,"error":"Unauthorized","message":"Token inválido o vencido: An error occurred while attempting\n to decode the Jwt: Jwt expired at 2026-12-07T23:01:54Z","path":"/api/v1/productos"}') +
+          '<p>Ojo: el token venció a las 23:01:54 y a las 23:02:12 todavía daba 200. <code>JwtTimestampValidator</code> tolera <strong>60 s</strong> de diferencia de relojes.</p>' },
+      { titulo: 'Token válido: las reglas deciden (PATCH /anular como VENDEDOR)', nodo: 3, ida: true, carga: 'peticion', etiqueta: 'PATCH',
+        html: '<p>Ahora sí se sabe quién es: <code>sub=vendedor</code>, con <code>ROLE_VENDEDOR</code>. El <code>AuthorizationFilter</code> recorre las reglas <strong>en orden</strong> y se queda con la primera que coincide:</p>' +
+          codigo('SecurityConfig.java', '.requestMatchers(HttpMethod.PATCH, "/api/v1/ventas/*/anular").hasAnyRole("SUPERVISOR", "ADMIN")') },
+      { titulo: 'Rol insuficiente: 403 antes de tocar tu código', nodo: 0, ida: false, carga: 'error', etiqueta: '403',
+        html: '<p>El controller y el servicio <strong>no se ejecutan</strong> (las pruebas lo comprueban con <code>verifyNoInteractions(ventaService)</code>). Volver a iniciar sesión no arregla un 403.</p>' +
+          codigo('respuesta real', 'HTTP/1.1 403\nWWW-Authenticate: Bearer error="insufficient_scope", error_description="The request requires higher\n  privileges than provided by the access token.", error_uri="https://tools.ietf.org/html/rfc6750#section-3.1"\n\n{"status":403,"error":"Forbidden","message":"El usuario \'vendedor\' no tiene permiso para esta operación",\n "path":"/api/v1/ventas/1/anular"}') },
+      { titulo: 'POST /ventas como VENDEDOR: el vendedor sale del token', nodo: 6, ida: true, carga: 'peticion', etiqueta: 'TX',
+        html: '<p><code>POST /api/v1/ventas</code> admite VENDEDOR, SUPERVISOR y ADMIN. El controller recibe <code>Authentication</code> y pasa <code>getName()</code> (el claim <code>sub</code>). <strong>Nunca</strong> se toma del JSON: si viniera en el cuerpo, cualquiera vendería a nombre de otro.</p>' +
+          codigo('ventas/venta/controller/VentaController.java', 'public VentaResponse crear(@Valid @RequestBody VentaRequest request, Authentication authentication) {\n    return ventaService.crear(request, authentication.getName());   // getName() = claim "sub"\n}') +
+          codigo('log', 'INFO p.e.u.s.v.v.service.VentaServiceImpl - Venta registrada id=7 vendedor=vendedor lineas=2 total=9.9') },
+      { titulo: '201 con "vendedor":"vendedor"', nodo: 0, ida: false, carga: 'ok', etiqueta: '201',
+        html: '<p>La venta guarda el username en <code>VENTAS.VENDEDOR</code> (texto, sin FK: <code>ventas</code> no depende del módulo <code>seguridad</code>).</p>' +
+          codigo('respuesta', '{"id":7,"fecha":"2026-12-07T17:59:41.73819","estado":"REGISTRADA","total":9.9,"vendedor":"vendedor",\n "detalles":[{"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidad":2,"precioUnitario":1.5,"subtotal":3.0},\n            {"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidad":1,"precioUnitario":6.9,"subtotal":6.9}]}') },
+      { titulo: 'A los 15 min: refresh, sin pedir la contraseña', nodo: 5, ida: true, carga: 'peticion', etiqueta: 'RT',
+        html: '<p><code>POST /api/v1/auth/refresh</code> con <code>{"refreshToken":"…"}</code> en el <strong>cuerpo</strong>. <code>JwtService.validarRefreshToken</code> usa un decoder propio que exige <code>tipo=refresh</code>; luego relee al usuario y sus roles de Oracle (si lo desactivaron: 401) y entrega tokens nuevos. 🎯</p>' +
+          codigo('respuestas reales', 'refreshToken vigente    → 200 {"accessToken":"…","tokenType":"Bearer","expiresIn":900,"refreshToken":"…",...}\naccessToken como refresh → 401 "refreshToken inválido o vencido: ... The tipo claim is not valid"\n"basura"                 → 401 "refreshToken inválido o vencido: ... Malformed token"') }
+    ];
+
+    function mostrar(i, paso) {
+      refNodo.forEach(function (g, k) {
+        g.classList.toggle('activo', k === paso.nodo && paso.carga !== 'error');
+        g.classList.toggle('error', k === paso.nodo && paso.carga === 'error');
+      });
+      ida.concat(vuelta).forEach(function (f) { f.classList.remove('activa', 'error'); });
+      var visitados = {};
+      for (var j = 0; j <= i; j++) {
+        var p = pasos[j];
+        visitados[p.nodo] = true;
+        if (j === 0) continue;
+        var prev = pasos[j - 1].nodo, k;
+        if (p.ida && p.nodo > prev) {
+          for (k = prev; k < p.nodo; k++) ida[k].classList.add('activa');
+        }
+        if (!p.ida && p.nodo < prev) {
+          for (k = p.nodo; k < prev; k++) {
+            vuelta[k].classList.add('activa');
+            if (p.carga === 'error') vuelta[k].classList.add('error');
+          }
+        }
+      }
+      refNodo.forEach(function (g, k) { g.classList.toggle('visitado', !!visitados[k] && k !== paso.nodo); });
+      var y = paso.ida ? 38 : 204;
+      paquete.setAttribute('transform', 'translate(' + cx(paso.nodo) + ',' + y + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ---------- Laboratorio A: decodificador ----------
+    // Tokens reales firmados con keys/dev-private.pem de la rama semana-10 (clave de DESARROLLO, pública en el repo).
+    var EJEMPLOS = {
+      access: 'eyJraWQiOiJaajRVazhON2xvSDZ6QkM2VTVvaEtTSGRkWHRVa1FhajNXazNzMGJUT1dVIiwiYWxnIjoiUlMyNTYifQ.eyJzdWIiOiJ2ZW5kZWRvciIsInRpcG8iOiJhY2Nlc3MiLCJyZWFsbV9hY2Nlc3MiOnsicm9sZXMiOlsiVkVOREVET1IiXX0sImlzcyI6InNhbGVzLWJhY2tlbmQiLCJleHAiOjE3OTY2ODUyODAsImlhdCI6MTc5NjY4NDM4MCwibm9tYnJlIjoiVmFsZXJpYSBWZW5kZWRvcmEiLCJlbWFpbCI6InZlbmRlZG9yQG1pbmltYXJrZXQucGUifQ.D7YHCrxxmdfGl1meWgSoAeuSMujo13joOSkxvJBTNf0Hc1NTHYFgU2gkxihLy1k6uUdo7ds6aUrNF5U5g8DxpUM-Vxmrp_o_DNUXIux5dB8cynEISMAeCoUbOEHNvISQjMg-TxUiZLTeeDJmFzFln4bo5bNyHvEY2vuGM-IqmJKzJXNWaN7UXPcMYedvzf17lEl15ZK1Srv5nPMArf3C9SqznieVrutslknK4OwgixfHeIkiKDFlKogX5GnSn8GjbyFweyZiFrt46BO5VyKVwRlIMQqxjASsWL1CT4Zio4fm-vJilTcd3fWS__6pmOUCL0EB66bBs6leLg2DaY-b7A',
+      refresh: 'eyJraWQiOiJaajRVazhON2xvSDZ6QkM2VTVvaEtTSGRkWHRVa1FhajNXazNzMGJUT1dVIiwiYWxnIjoiUlMyNTYifQ.eyJpc3MiOiJzYWxlcy1iYWNrZW5kIiwic3ViIjoidmVuZGVkb3IiLCJ0aXBvIjoicmVmcmVzaCIsImV4cCI6MTc5NjcxMzE4MCwiaWF0IjoxNzk2Njg0MzgwLCJqdGkiOiIyNmU0MjBhNC1lM2ZiLTQwODQtODA2MC05YzVkNWQwZWExMDQifQ.ZVKkIu1FKkaQQC30ROIT8ljZRiugH3gj29b2WkG2H4wluP2sYXyI9AsTI5CUFDiXKuhd9v82twwo3Omg1i88CRNgNRUp1gIWnw_uHEIw1g4cGzcZOYhApmXb8jJvDLy7nDzEwiHKEW9pOI_1r7QBKB5rFPslClVMP9sWH1MCpBlf5r4xLtRQJhmAe8sSsrAx8pycqNki5LN-Zt860MzQxxD2UU6xc2UFLmnSP-ux3Ds_013ulptxIw9w2oh4QhsEMXmGxuNeR-9oUeOUtN6lacvUGZHkXO0h-__g3DZFlMYMAI2UEpx55H1xpCgA7dgGCB9zi3F-I2jLV_ztyifj-A',
+      falso: 'eyJraWQiOiJaajRVazhON2xvSDZ6QkM2VTVvaEtTSGRkWHRVa1FhajNXazNzMGJUT1dVIiwiYWxnIjoiUlMyNTYifQ.eyJzdWIiOiJ2ZW5kZWRvciIsInRpcG8iOiJhY2Nlc3MiLCJyZWFsbV9hY2Nlc3MiOnsicm9sZXMiOlsiQURNSU4iXX0sImlzcyI6InNhbGVzLWJhY2tlbmQiLCJleHAiOjE3OTY2ODUyODAsImlhdCI6MTc5NjY4NDM4MCwibm9tYnJlIjoiVmFsZXJpYSBWZW5kZWRvcmEiLCJlbWFpbCI6InZlbmRlZG9yQG1pbmltYXJrZXQucGUifQ.D7YHCrxxmdfGl1meWgSoAeuSMujo13joOSkxvJBTNf0Hc1NTHYFgU2gkxihLy1k6uUdo7ds6aUrNF5U5g8DxpUM-Vxmrp_o_DNUXIux5dB8cynEISMAeCoUbOEHNvISQjMg-TxUiZLTeeDJmFzFln4bo5bNyHvEY2vuGM-IqmJKzJXNWaN7UXPcMYedvzf17lEl15ZK1Srv5nPMArf3C9SqznieVrutslknK4OwgixfHeIkiKDFlKogX5GnSn8GjbyFweyZiFrt46BO5VyKVwRlIMQqxjASsWL1CT4Zio4fm-vJilTcd3fWS__6pmOUCL0EB66bBs6leLg2DaY-b7A',
+      basura: 'abc.def.ghi'
+    };
+    // Firma conocida de los ejemplos (por si el navegador no ofrece crypto.subtle).
+    var FIRMA_CONOCIDA = {};
+    FIRMA_CONOCIDA[EJEMPLOS.access] = true;
+    FIRMA_CONOCIDA[EJEMPLOS.refresh] = true;
+    FIRMA_CONOCIDA[EJEMPLOS.falso] = false;
+    // Clave pública de desarrollo, tal como la publica GET /.well-known/jwks.json.
+    var JWK_DEV = { kty: 'RSA', e: 'AQAB', alg: 'RS256', ext: true,
+      n: 'tfkXagaQYpK1Nbz-o1LsL72WPUoiRVEQmqZNVAuPC2L2Y73Jk00oKbLFPsIDuQJd0V87d0a1Lio_CaZsNq97OUiMHFwsvKcRIVqrUW-zyoPdCnvmm5qX9QuqYEBrHejgI97DZMoopuYxHorUpu2dZ3JCIL44ufPLvMH4_qKkoFkNDzwgMGDPEly7Ha5sk1LKL1Z9OfbKEfzvWN1DVav-YoMpqnkZnDm6XbDHTcoA2AV5WHCvBdtpVr2Np3gCYH_2vwR5DpILLm4k4sdZjG12aaimz_Psx3v9bh5FI3ZyeqEwU9lCTAim53_a1zyCNSTcTO26-OX7Fl9vdSi7cUzI5w' };
+    var ISSUER = 'sales-backend';
+    var WWW_BASE = 'error_uri="https://tools.ietf.org/html/rfc6750#section-3.1", resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"';
+    var PREFIJO_DECODE = 'An error occurred while attempting to decode the Jwt: ';
+    var PRODUCTOS_OK = '{"content":[{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120,"categoria":{"id":1,"nombre":"Bebidas"}},\n            {"id":2,"nombre":"Gaseosa 1.5 L","precio":6.9,"stock":60,"categoria":{"id":1,"nombre":"Bebidas"}}],\n "page":0,"size":2,"totalElements":8,"totalPages":4,"first":true,"last":false}';
+
+    var formJwt = document.querySelector('[data-jwt]');
+    var jSal = {
+      color: document.querySelector('[data-jwt-color]'),
+      header: document.querySelector('[data-jwt-header]'),
+      claims: document.querySelector('[data-jwt-claims]'),
+      firma: document.querySelector('[data-jwt-firma]'),
+      estado: document.querySelector('[data-jwt-estado]'),
+      cuerpo: document.querySelector('[data-jwt-cuerpo]'),
+      leccion: document.querySelector('[data-jwt-leccion]')
+    };
+
+    function b64urlABytes(s) {
+      if (!/^[A-Za-z0-9_-]*$/.test(s)) throw new Error('base64url inválido');
+      var b = s.replace(/-/g, '+').replace(/_/g, '/');
+      while (b.length % 4) b += '=';
+      var bin = atob(b);
+      var bytes = new Uint8Array(bin.length);
+      for (var k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+      return bytes;
+    }
+    function b64urlAJson(s) {
+      var txt = new TextDecoder('utf-8', { fatal: true }).decode(b64urlABytes(s));
+      var obj = JSON.parse(txt);
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('no es un objeto JSON');
+      return obj;
+    }
+    function instante(seg) { return new Date(seg * 1000).toISOString().replace('.000Z', 'Z'); }
+    function lima(seg) {
+      try {
+        return new Date(seg * 1000).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'medium', timeStyle: 'medium' }) + ' (Lima)';
+      } catch (e) { return instante(seg); }
+    }
+    function duracion(seg) {
+      var h = Math.floor(seg / 3600), m = Math.floor((seg % 3600) / 60), s = seg % 60;
+      return ((h ? h + ' h ' : '') + (m ? m + ' min ' : '') + (s || (!h && !m) ? s + ' s' : '')).trim();
+    }
+
+    var EXPLICA = {
+      iss: 'Emisor. El decoder exige "sales-backend".',
+      sub: 'Usuario. Es authentication.getName() en los controllers.',
+      iat: 'Emitido.',
+      exp: 'Vence.',
+      nbf: 'No válido antes de.',
+      jti: 'Id único del refreshToken.',
+      tipo: 'Claim propio: access o refresh.',
+      realm_access: 'Roles (formato Keycloak). El converter los vuelve ROLE_*.',
+      email: 'Dato para mostrar.',
+      nombre: 'Dato para mostrar.'
+    };
+
+    var verificacionPendiente = 0;
+
+    function verificarFirma(partes) {
+      var token = partes.join('.');
+      if (Object.prototype.hasOwnProperty.call(FIRMA_CONOCIDA, token) && !(window.crypto && window.crypto.subtle)) {
+        return Promise.resolve({ ok: FIRMA_CONOCIDA[token], como: 'conocida' });
+      }
+      if (!(window.crypto && window.crypto.subtle && window.TextEncoder)) {
+        return Promise.resolve({ ok: null, como: 'sin-subtle' });
+      }
+      var firma;
+      try { firma = b64urlABytes(partes[2]); } catch (e) { return Promise.resolve({ ok: false, como: 'subtle' }); }
+      var datos = new TextEncoder().encode(partes[0] + '.' + partes[1]);
+      var alg = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+      return window.crypto.subtle.importKey('jwk', JWK_DEV, alg, false, ['verify'])
+        .then(function (clave) { return window.crypto.subtle.verify(alg, clave, firma, datos); })
+        .then(function (ok) { return { ok: ok, como: 'subtle' }; })
+        .catch(function () { return { ok: null, como: 'sin-subtle' }; });
+    }
+
+    function respuesta401(descripcion, leccion) {
+      jSal.estado.innerHTML = '<span class="c4">HTTP/1.1 401 Unauthorized</span>';
+      jSal.cuerpo.textContent = 'WWW-Authenticate: Bearer error="invalid_token", error_description="' + PREFIJO_DECODE + descripcion + '", ' + WWW_BASE +
+        '\n\n{"status":401,"error":"Unauthorized","message":"Token inválido o vencido: ' + PREFIJO_DECODE + descripcion + '","path":"/api/v1/productos"}';
+      jSal.leccion.textContent = '💡 ' + leccion;
+    }
+
+    function decodificar() {
+      var token = formJwt.token.value.replace(/^\s*Bearer\s+/i, '').trim();
+      var partes = token.split('.');
+      var id = ++verificacionPendiente;
+      jSal.claims.innerHTML = '';
+      jSal.firma.innerHTML = '';
+
+      if (!token) {
+        jSal.color.textContent = '(vacío)';
+        jSal.header.textContent = '';
+        jSal.estado.innerHTML = '<span class="c4">HTTP/1.1 401 Unauthorized</span>';
+        jSal.cuerpo.textContent = 'WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"\n\n{"status":401,"error":"Unauthorized","message":"Debes iniciar sesión: envía el token en la cabecera Authorization: Bearer <token>","path":"/api/v1/productos"}';
+        jSal.leccion.textContent = '💡 Sin token no hay a quién verificar: el filtro deja pasar la petición como anónima y la regla authenticated() la rechaza.';
+        return;
+      }
+
+      jSal.color.innerHTML = partes.length === 3
+        ? '<span class="t-h">' + esc(partes[0]) + '</span>.<span class="t-p">' + esc(partes[1]) + '</span>.<span class="t-s">' + esc(partes[2]) + '</span>'
+        : esc(token);
+
+      var header, payload;
+      try {
+        if (partes.length !== 3) throw new Error('partes');
+        header = b64urlAJson(partes[0]);
+        payload = b64urlAJson(partes[1]);
+      } catch (e) {
+        jSal.header.textContent = '(no se puede decodificar)';
+        jSal.claims.innerHTML = '<tr><td>—</td><td>Las partes no son JSON en base64url.</td></tr>';
+        jSal.firma.innerHTML = '<div class="estado error"><span class="icono" aria-hidden="true">⛔</span><div><strong>Ni siquiera es un JWT.</strong>Nimbus no puede leerlo, así que no llega a revisar la firma.</div></div>';
+        respuesta401('Malformed token', 'Es el mismo 401 que da Authorization: Bearer abc.def.ghi en la rama. También lo da un refresh con "basura".');
+        return;
+      }
+
+      jSal.header.textContent = JSON.stringify(header, null, 2);
+
+      var reloj = formJwt.reloj.value;
+      var ahora = Math.floor(Date.now() / 1000);
+      var t = ahora;
+      if (typeof payload.iat === 'number' && reloj === 'iat60') t = payload.iat + 60;
+      if (typeof payload.iat === 'number' && reloj === 'iat9h') t = payload.iat + 9 * 3600;
+      if (typeof payload.exp === 'number' && reloj === 'exp30') t = payload.exp + 30;
+      if (typeof payload.exp === 'number' && reloj === 'exp61') t = payload.exp + 61;
+
+      var filas = '<tr><th scope="col">Claim</th><th scope="col">Valor</th><th scope="col">Qué es</th></tr>';
+      Object.keys(payload).forEach(function (k) {
+        var v = payload[k];
+        var valor = esc(JSON.stringify(v));
+        var nota = EXPLICA[k] || 'Claim no estándar.';
+        if ((k === 'iat' || k === 'exp' || k === 'nbf') && typeof v === 'number') {
+          valor += '<br><small>' + esc(instante(v)) + '<br>' + esc(lima(v)) + '</small>';
+        }
+        if (k === 'exp' && typeof payload.iat === 'number' && typeof v === 'number') {
+          nota += ' Vida: ' + duracion(v - payload.iat) + '.';
+        }
+        filas += '<tr><td>' + esc(k) + '</td><td>' + valor + '</td><td>' + esc(nota) + '</td></tr>';
+      });
+      jSal.claims.innerHTML = filas;
+
+      jSal.firma.innerHTML = '<p class="bajada">Verificando con la clave pública…</p>';
+      jSal.estado.innerHTML = '';
+      jSal.cuerpo.textContent = '';
+      jSal.leccion.textContent = '';
+
+      verificarFirma(partes).then(function (r) {
+        if (id !== verificacionPendiente) return;   // el usuario ya cambió el token
+        var firmaOk = r.ok;
+        if (header.alg !== 'RS256') firmaOk = false;
+        if (firmaOk === true) {
+          jSal.firma.innerHTML = '<div class="estado ok"><span class="icono" aria-hidden="true">✅</span><div><strong>Firma válida (RS256).</strong>Coincide con la clave pública de desarrollo <code>kid=' + esc(String(header.kid || '')).slice(0, 12) + '…</code>. Nadie cambió el header ni el payload.</div></div>';
+        } else if (firmaOk === false) {
+          jSal.firma.innerHTML = '<div class="estado error"><span class="icono" aria-hidden="true">⛔</span><div><strong>Firma inválida.</strong>' +
+            (header.alg !== 'RS256' ? 'El header dice <code>alg=' + esc(String(header.alg)) + '</code>; el backend solo acepta RS256 con su clave.' : 'La firma no corresponde a este header y payload: alguien los cambió, o lo firmó otra clave.') + '</div></div>';
+        } else {
+          jSal.firma.innerHTML = '<div class="estado aviso"><span class="icono" aria-hidden="true">⚠️</span><div><strong>Este navegador no pudo verificar la firma.</strong>Se asume válida para seguir con el resto de las validaciones.</div></div>';
+        }
+
+        // Mismo orden que el backend: firma → iss → exp (±60 s) → tipo.
+        if (firmaOk === false) {
+          if (header.alg !== 'RS256') {
+            respuesta401('Signed JWT rejected: Another algorithm expected, or no matching key(s) found',
+              'El decoder está configurado con una clave RSA: no acepta otro algoritmo. (Este caso no se capturó en la rama; el mensaje es el de Nimbus.)');
+          } else {
+            respuesta401('Signed JWT rejected: Invalid signature',
+              'Es 401, no 403: con la firma rota el backend no sabe quién eres, así que ni mira el rol. Para fabricar una firma válida hace falta la clave privada… y la de desarrollo está en el repositorio: por eso no sirve en producción.');
+          }
+          return;
+        }
+        if (payload.iss !== ISSUER) {
+          respuesta401('The iss claim is not valid', 'El decoder se creó con JwtValidators.createDefaultWithIssuer("sales-backend"): un token de otro emisor no sirve aunque la firma sea válida.');
+          return;
+        }
+        if (typeof payload.exp === 'number' && t - 60 > payload.exp) {
+          respuesta401('Jwt expired at ' + instante(payload.exp),
+            'Reloj del servidor: ' + instante(t) + '. El exp fue hace ' + duracion(t - payload.exp) + ', más que los 60 s de tolerancia (clockSkew). Hay que renovar con el refreshToken.');
+          return;
+        }
+        if (payload.tipo !== 'access') {
+          respuesta401('The tipo claim is not valid',
+            'La firma y la fecha están bien, pero tipo=' + String(payload.tipo) + '. El JwtClaimValidator exige tipo=access: un refreshToken robado no sirve para llamar a la API.');
+          return;
+        }
+        var roles = payload.realm_access && Array.isArray(payload.realm_access.roles) ? payload.realm_access.roles : [];
+        jSal.estado.innerHTML = '<span class="c2">HTTP/1.1 200 OK</span> · <span>application/json</span>';
+        jSal.cuerpo.textContent = PRODUCTOS_OK;
+        var tolerancia = typeof payload.exp === 'number' && t > payload.exp
+          ? ' Ojo: el exp ya pasó hace ' + duracion(t - payload.exp) + ', pero sigue dentro de los 60 s de tolerancia.' : '';
+        jSal.leccion.textContent = '💡 Autenticado como "' + String(payload.sub) + '" con ' +
+          (roles.length ? roles.map(function (x) { return 'ROLE_' + x; }).join(', ') : 'ninguna authority') +
+          '. GET /productos solo pide un token válido (authenticated()).' + tolerancia;
+      });
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ejemplo]'), function (b) {
+      b.addEventListener('click', function () {
+        formJwt.token.value = EJEMPLOS[b.getAttribute('data-ejemplo')];
+        decodificar();
+      });
+    });
+    formJwt.token.addEventListener('input', decodificar);
+    formJwt.reloj.addEventListener('change', decodificar);
+    formJwt.token.value = EJEMPLOS.access;
+    decodificar();
+
+    // ---------- Laboratorio B: simulador de reglas ----------
+    var CATALOGO = ['/api/v1/productos/**', '/api/v1/categorias/**'];
+    var REGLAS = [
+      { m: 'POST', p: ['/api/v1/auth/login', '/api/v1/auth/refresh'], acceso: 'permitAll', txt: '.requestMatchers(POST, "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()' },
+      { m: 'GET', p: ['/.well-known/jwks.json'], acceso: 'permitAll', txt: '.requestMatchers(GET, "/.well-known/jwks.json").permitAll()' },
+      { m: null, p: ['/swagger-ui.html', '/swagger-ui/**', '/v3/api-docs/**'], acceso: 'permitAll', txt: '.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()' },
+      { m: null, p: ['/actuator/health', '/actuator/health/**'], acceso: 'permitAll', txt: '.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()' },
+      { m: null, p: ['/error'], acceso: 'permitAll', txt: '.requestMatchers("/error").permitAll()' },
+      { m: null, p: ['/actuator/**'], roles: ['ADMIN'], txt: '.requestMatchers("/actuator/**").hasRole("ADMIN")' },
+      { m: 'POST', p: ['/api/v1/auth/registro'], roles: ['ADMIN'], txt: '.requestMatchers(POST, "/api/v1/auth/registro").hasRole("ADMIN")' },
+      { m: 'GET', p: CATALOGO, acceso: 'authenticated', txt: '.requestMatchers(GET, CATALOGO).authenticated()' },
+      { m: null, p: CATALOGO, roles: ['ADMIN'], txt: '.requestMatchers(CATALOGO).hasRole("ADMIN")' },
+      { m: 'GET', p: ['/api/v1/ventas/reporte', '/api/v1/ventas/top-productos'], roles: ['SUPERVISOR', 'ADMIN'], txt: '.requestMatchers(GET, "/api/v1/ventas/reporte", "/api/v1/ventas/top-productos").hasAnyRole("SUPERVISOR", "ADMIN")' },
+      { m: 'PATCH', p: ['/api/v1/ventas/*/anular'], roles: ['SUPERVISOR', 'ADMIN'], txt: '.requestMatchers(PATCH, "/api/v1/ventas/*/anular").hasAnyRole("SUPERVISOR", "ADMIN")' },
+      { m: 'POST', p: ['/api/v1/ventas'], roles: ['VENDEDOR', 'SUPERVISOR', 'ADMIN'], txt: '.requestMatchers(POST, "/api/v1/ventas").hasAnyRole("VENDEDOR", "SUPERVISOR", "ADMIN")' },
+      { m: null, p: ['/**'], acceso: 'authenticated', txt: '.anyRequest().authenticated()' }
+    ];
+    var SIN_BEARER = ['/api/v1/auth/login', '/api/v1/auth/refresh'];
+
+    var USUARIOS = {
+      vendedor: { roles: ['VENDEDOR'], me: '{"id":3,"username":"vendedor","email":"vendedor@minimarket.pe","nombre":"Valeria Vendedora","activo":true,"roles":["VENDEDOR"]}' },
+      supervisor: { roles: ['SUPERVISOR', 'VENDEDOR'], me: '{"id":2,"username":"supervisor","email":"supervisor@minimarket.pe","nombre":"Sergio Supervisor","activo":true,"roles":["SUPERVISOR","VENDEDOR"]}' },
+      admin: { roles: ['ADMIN', 'SUPERVISOR', 'VENDEDOR'], me: '{"id":1,"username":"admin","email":"admin@minimarket.pe","nombre":"Ana Administradora","activo":true,"roles":["ADMIN","SUPERVISOR","VENDEDOR"]}' }
+    };
+
+    var TOKENS_OK = '{"accessToken":"eyJraWQiOiJaajRVazhON2x…","tokenType":"Bearer","expiresIn":900,"refreshToken":"eyJraWQiOiJaajRVazhON2x…",\n "usuario":{"id":3,"username":"vendedor","email":"vendedor@minimarket.pe","nombre":"Valeria Vendedora","activo":true,"roles":["VENDEDOR"]}}';
+    var PETICIONES = [
+      { id: 'login', m: 'POST', ruta: '/api/v1/auth/login', etiqueta: 'POST /api/v1/auth/login', ok: 200, cuerpo: function () { return '(con {"username":"vendedor","password":"vende123"})\n' + TOKENS_OK; } },
+      { id: 'refresh', m: 'POST', ruta: '/api/v1/auth/refresh', etiqueta: 'POST /api/v1/auth/refresh', ok: 200, cuerpo: function () { return '(con {"refreshToken":"…"} vigente en el cuerpo)\n' + TOKENS_OK; } },
+      { id: 'jwks', m: 'GET', ruta: '/.well-known/jwks.json', etiqueta: 'GET /.well-known/jwks.json', ok: 200, cuerpo: function () { return '{"keys":[{"kty":"RSA","e":"AQAB","kid":"Zj4Uk8N7loH6zBC6U5ohKSHddXtUkQaj3Wk3s0bTOWU","n":"tfkXagaQYpK1Nbz-o1LsL72WPUoiRVEQmqZNVAuPC2L2Y73Jk00oKbLFPsIDuQJd…"}]}\n(sin "d": la parte privada no se publica)'; } },
+      { id: 'health', m: 'GET', ruta: '/actuator/health', etiqueta: 'GET /actuator/health', ok: 200, cuerpo: function () { return '{"components":{"db":{"details":{"database":"Oracle",...},"status":"UP"},...},"status":"UP"}'; } },
+      { id: 'metrics', m: 'GET', ruta: '/actuator/metrics', etiqueta: 'GET /actuator/metrics', ok: 200, cuerpo: function () { return '(pasa la seguridad: responde Actuator con la lista de métricas)'; } },
+      { id: 'registro', m: 'POST', ruta: '/api/v1/auth/registro', etiqueta: 'POST /api/v1/auth/registro', ok: 201, cuerpo: function () { return '(con {"username":"cajero2",...,"roles":["VENDEDOR"]})\n{"id":4,"username":"cajero2","email":"cajero2@minimarket.pe","nombre":"Carlos Cajero","activo":true,"roles":["VENDEDOR"]}'; } },
+      { id: 'me', m: 'GET', ruta: '/api/v1/auth/me', etiqueta: 'GET /api/v1/auth/me', ok: 200, cuerpo: function (q) { return USUARIOS[q].me; } },
+      { id: 'hello', m: 'GET', ruta: '/api/v1/hello', etiqueta: 'GET /api/v1/hello', ok: 200, cuerpo: function () { return 'Hola Sistema de Ventas'; } },
+      { id: 'productos', m: 'GET', ruta: '/api/v1/productos', etiqueta: 'GET /api/v1/productos?size=2', ok: 200, cuerpo: function () { return PRODUCTOS_OK; } },
+      { id: 'crearProd', m: 'POST', ruta: '/api/v1/productos', etiqueta: 'POST /api/v1/productos', ok: 201, cuerpo: function () { return '(pasa la seguridad: responde ProductoController.crear, igual que en la semana 2)'; } },
+      { id: 'editarProd', m: 'PUT', ruta: '/api/v1/productos/1', etiqueta: 'PUT /api/v1/productos/1', ok: 200, cuerpo: function () { return '(pasa la seguridad: responde ProductoController.actualizar, igual que en la semana 2)'; } },
+      { id: 'ventas', m: 'GET', ruta: '/api/v1/ventas', etiqueta: 'GET /api/v1/ventas', ok: 200, cuerpo: function () { return '(pasa la seguridad: la lista de ventas; cada una trae ahora "vendedor")'; } },
+      { id: 'venta1', m: 'GET', ruta: '/api/v1/ventas/1', etiqueta: 'GET /api/v1/ventas/1', ok: 200, cuerpo: function () { return '{"id":1,"fecha":"2026-11-03T09:15:00","estado":"REGISTRADA","total":22.8,"vendedor":"vendedor","detalles":[...]}'; } },
+      { id: 'crearVenta', m: 'POST', ruta: '/api/v1/ventas', etiqueta: 'POST /api/v1/ventas', ok: 201, cuerpo: function (q) { return '{"id":7,"fecha":"2026-12-07T17:59:41.73819","estado":"REGISTRADA","total":9.9,"vendedor":"' + q + '","detalles":[...]}\n(el vendedor sale del claim "sub" del token, no del JSON)'; } },
+      { id: 'anular', m: 'PATCH', ruta: '/api/v1/ventas/1/anular', etiqueta: 'PATCH /api/v1/ventas/1/anular', ok: 200, cuerpo: function () { return '(pasa la seguridad: VentaServiceImpl.anular repone el stock y responde la venta con "estado":"ANULADA", semana 9)'; } },
+      { id: 'reporte', m: 'GET', ruta: '/api/v1/ventas/reporte', etiqueta: 'GET /api/v1/ventas/reporte?desde=2026-12-01&hasta=2026-12-07', ok: 200, cuerpo: function () { return '{"desde":"2026-12-01","hasta":"2026-12-07","agregado":{"cantidadVentas":2,"totalVendido":87.1,"ticketPromedio":43.55},"ventas":[...]}'; } },
+      { id: 'top', m: 'GET', ruta: '/api/v1/ventas/top-productos', etiqueta: 'GET /api/v1/ventas/top-productos', ok: 200, cuerpo: function () { return '(pasa la seguridad: el top de productos de la semana 5)'; } },
+      { id: 'preflight', m: 'OPTIONS', ruta: '/api/v1/ventas/7/anular', etiqueta: 'OPTIONS /api/v1/ventas/7/anular (preflight)', ok: 200, preflight: true, cuerpo: function () { return 'Access-Control-Allow-Origin: http://localhost:4200\nAccess-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE\nAccess-Control-Allow-Headers: authorization\nAccess-Control-Expose-Headers: X-Trace-ID\nAccess-Control-Max-Age: 3600'; } }
+    ];
+
+    function coincide(patron, ruta) {
+      var ps = patron.split('/').filter(Boolean), rs = ruta.split('/').filter(Boolean);
+      function desde(a, b) {
+        if (a === ps.length) return b === rs.length;
+        if (ps[a] === '**') {
+          for (var k = b; k <= rs.length; k++) if (desde(a + 1, k)) return true;
+          return false;
+        }
+        if (b === rs.length) return false;
+        if (ps[a] === '*' || ps[a] === rs[b]) return desde(a + 1, b + 1);
+        return false;
+      }
+      return desde(0, 0);
+    }
+    function reglaDe(pet) {
+      for (var k = 0; k < REGLAS.length; k++) {
+        var r = REGLAS[k];
+        if (r.m && r.m !== pet.m) continue;
+        if (r.p.some(function (pt) { return coincide(pt, pet.ruta); })) return k;
+      }
+      return REGLAS.length - 1;
+    }
+
+    // Devuelve { codigo, cabecera, cuerpo, leccion, capas: [...], falla, regla }
+    function evaluar(pet, quien, conResolver) {
+      var r = { regla: -1, capas: ['Cliente', 'CorrelationIdFilter', 'CORS'] };
+      if (pet.preflight) {
+        r.codigo = 200; r.cabecera = ''; r.cuerpo = pet.cuerpo();
+        r.leccion = 'El preflight lo responde el filtro CORS de Spring Security ANTES de autenticar: el navegador nunca manda Authorization en el preflight. Por eso pasa sin token, sea quien sea.';
+        r.falla = null;
+        return r;
+      }
+      r.capas.push('BearerTokenAuthenticationFilter');
+      var ignorado = conResolver && SIN_BEARER.indexOf(pet.ruta) >= 0;
+      if (quien === 'invalido' && !ignorado) {
+        r.codigo = 401; r.falla = 'BearerTokenAuthenticationFilter';
+        var d = PREFIJO_DECODE + 'Jwt expired at 2026-12-07T23:01:54Z';
+        r.cabecera = 'WWW-Authenticate: Bearer error="invalid_token", error_description="' + d + '", ' + WWW_BASE;
+        r.cuerpo = '{"status":401,"error":"Unauthorized","message":"Token inválido o vencido: ' + d + '","path":"' + pet.ruta + '"}';
+        r.leccion = SIN_BEARER.indexOf(pet.ruta) >= 0
+          ? 'Sin el BearerTokenResolver, permitAll() no basta: el filtro valida cualquier Bearer ANTES de mirar las reglas. Es el error 4 real de la rama: un refresh con el accessToken vencido en la cabecera daba 401.'
+          : 'Si llega un Bearer, el filtro lo valida antes de mirar las reglas, aunque la ruta sea pública. Un token malo siempre es 401, nunca 403.';
+        return r;
+      }
+      var anonimo = quien === 'anonimo' || quien === 'invalido';
+      r.capas.push('AuthorizationFilter');
+      var k = reglaDe(pet); r.regla = k;
+      var regla = REGLAS[k];
+      var permitido;
+      if (regla.acceso === 'permitAll') permitido = true;
+      else if (anonimo) permitido = 'anonimo';
+      else if (regla.acceso === 'authenticated') permitido = true;
+      else permitido = USUARIOS[quien].roles.some(function (x) { return regla.roles.indexOf(x) >= 0; });
+
+      if (permitido === 'anonimo') {
+        r.codigo = 401; r.falla = 'AuthorizationFilter';
+        r.cabecera = 'WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"';
+        r.cuerpo = '{"status":401,"error":"Unauthorized","message":"Debes iniciar sesión: envía el token en la cabecera Authorization: Bearer <token>","path":"' + pet.ruta + '"}';
+        r.leccion = 'Sin token la petición es anónima; la regla que coincide exige autenticación, así que JsonAuthenticationEntryPoint responde 401.' + (quien === 'invalido' ? ' (El Bearer se ignoró en esta ruta, así que cuenta como anónima.)' : '');
+        return r;
+      }
+      if (permitido === false) {
+        r.codigo = 403; r.falla = 'AuthorizationFilter';
+        r.cabecera = 'WWW-Authenticate: Bearer error="insufficient_scope", error_description="The request requires higher privileges than provided by the access token.", error_uri="https://tools.ietf.org/html/rfc6750#section-3.1"';
+        r.cuerpo = '{"status":403,"error":"Forbidden","message":"El usuario \'' + quien + '\' no tiene permiso para esta operación","path":"' + pet.ruta + '"}';
+        r.leccion = 'El token es válido (se sabe quién es) pero ' + USUARIOS[quien].roles.map(function (x) { return 'ROLE_' + x; }).join(', ') + ' no está entre los que pide la regla. El controller no se ejecuta.';
+        return r;
+      }
+      r.capas.push(pet.ruta.indexOf('/actuator') === 0 ? 'Actuator' : 'Controller');
+      r.codigo = pet.ok; r.falla = null; r.cabecera = '';
+      r.cuerpo = pet.cuerpo(anonimo ? 'vendedor' : quien);
+      if (regla.acceso === 'permitAll') {
+        r.leccion = 'Ruta pública: la primera regla que coincide es permitAll().' + (quien === 'invalido' ? ' El BearerTokenResolver devolvió null en esta ruta: el Bearer vencido se ignoró.' : '');
+      } else if (regla.acceso === 'authenticated') {
+        r.leccion = 'Basta con un token válido: la regla que coincide es authenticated().';
+      } else {
+        r.leccion = 'La regla pide ' + regla.roles.join(' o ') + ' y el token trae ' + USUARIOS[quien].roles.map(function (x) { return 'ROLE_' + x; }).join(', ') + '.';
+      }
+      return r;
+    }
+
+    var formSim = document.querySelector('[data-sim]');
+    var selPet = formSim.peticion;
+    PETICIONES.forEach(function (p) { selPet.appendChild(Curso.el('option', { value: p.id, texto: p.etiqueta })); });
+    selPet.value = 'anular';
+    var listaReglas = document.querySelector('[data-sim-reglas]');
+    REGLAS.forEach(function (r) { listaReglas.appendChild(Curso.el('li', { texto: r.txt })); });
+    var sSal = {
+      capas: document.querySelector('[data-sim-capas]'),
+      estado: document.querySelector('[data-sim-estado]'),
+      cuerpo: document.querySelector('[data-sim-cuerpo]'),
+      leccion: document.querySelector('[data-sim-leccion]')
+    };
+    var CAPAS_SIM = ['Cliente', 'CorrelationIdFilter', 'CORS', 'BearerTokenAuthenticationFilter', 'AuthorizationFilter', 'Controller', 'Actuator'];
+    var TEXTO = { 200: 'OK', 201: 'Created', 401: 'Unauthorized', 403: 'Forbidden' };
+    var QUIENES = [['anonimo', 'Sin token'], ['invalido', 'Bearer malo'], ['vendedor', 'vendedor'], ['supervisor', 'supervisor'], ['admin', 'admin']];
+
+    function peticion(id) { return PETICIONES.filter(function (p) { return p.id === id; })[0]; }
+
+    function simular() {
+      var pet = peticion(selPet.value), quien = formSim.quien.value, conResolver = formSim.resolver.checked;
+      var r = evaluar(pet, quien, conResolver);
+      Array.prototype.forEach.call(listaReglas.children, function (li, k) {
+        li.className = '';
+        if (r.regla >= 0 && k < r.regla) li.className = 'revisada';
+        if (k === r.regla) li.className = 'gana' + (r.codigo >= 400 ? ' mal' : '');
+        if (k === r.regla) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current');
+      });
+      sSal.capas.innerHTML = '';
+      CAPAS_SIM.forEach(function (c) {
+        var li = document.createElement('li');
+        li.textContent = c;
+        if (c === r.falla) li.className = 'falla';
+        else if (r.capas.indexOf(c) >= 0) li.className = 'usada';
+        sSal.capas.appendChild(li);
+      });
+      sSal.estado.innerHTML = '<span class="c' + String(r.codigo)[0] + '">HTTP/1.1 ' + r.codigo + ' ' + TEXTO[r.codigo] + '</span>';
+      sSal.cuerpo.textContent = (r.cabecera ? r.cabecera + '\n\n' : '') + r.cuerpo;
+      sSal.leccion.textContent = '💡 ' + r.leccion;
+      dibujarMatriz();
+    }
+
+    var tabla = document.querySelector('[data-sim-matriz]');
+    function dibujarMatriz() {
+      var conResolver = formSim.resolver.checked, actualQ = formSim.quien.value, actualP = selPet.value;
+      tabla.innerHTML = '';
+      var cab = Curso.el('tr', {}, [Curso.el('th', { scope: 'col', texto: 'Petición' })]);
+      QUIENES.forEach(function (q) { cab.appendChild(Curso.el('th', { scope: 'col', texto: q[1] })); });
+      tabla.appendChild(Curso.el('thead', {}, [cab]));
+      var cuerpo = Curso.el('tbody');
+      PETICIONES.forEach(function (p) {
+        var fila = Curso.el('tr', {}, [Curso.el('th', { scope: 'row', texto: p.etiqueta.replace(/\?.*$/, '') })]);
+        QUIENES.forEach(function (q) {
+          var r = evaluar(p, q[0], conResolver);
+          var b = Curso.el('button', { type: 'button', class: 'c' + String(r.codigo)[0], texto: String(r.codigo),
+            'aria-label': p.etiqueta + ', ' + q[1] + ': ' + r.codigo,
+            'aria-pressed': (p.id === actualP && q[0] === actualQ) ? 'true' : 'false' });
+          b.addEventListener('click', function () {
+            selPet.value = p.id;
+            Array.prototype.forEach.call(formSim.quien, function (x) { x.checked = x.value === q[0]; });
+            simular();
+            formSim.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          fila.appendChild(Curso.el('td', {}, [b]));
+        });
+        cuerpo.appendChild(fila);
+      });
+      tabla.appendChild(cuerpo);
+    }
+
+    formSim.addEventListener('change', simular);
+    simular();
+
+    // ---------- Quiz ----------
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'Un VENDEDOR con un token válido llama a <code>PATCH /api/v1/ventas/1/anular</code>. ¿Qué responde el backend?',
+          opciones: ['401, porque no está autenticado', '403, porque está autenticado pero su rol no alcanza', '404, porque la regla oculta la ruta', '200, porque el controller decide'], correcta: 1,
+          explicacion: 'Se sabe quién es (<code>sub=vendedor</code>), pero la regla exige SUPERVISOR o ADMIN: <code>403 "El usuario \'vendedor\' no tiene permiso para esta operación"</code> con <code>error="insufficient_scope"</code>. El controller no se ejecuta.' },
+        { texto: 'Cambias <code>"VENDEDOR"</code> por <code>"ADMIN"</code> en el payload, sin tocar la firma, y llamas a <code>POST /api/v1/productos</code>. ¿Resultado?',
+          opciones: ['201: el payload dice ADMIN', '403: el backend detecta que mentiste sobre el rol', '401 <code>Signed JWT rejected: Invalid signature</code>', '400: el JSON del token es inválido'], correcta: 2,
+          explicacion: 'La firma RS256 cubre header y payload. Al cambiar el payload ya no coincide, y el filtro responde 401 antes de mirar las reglas: el backend no sabe quién eres, así que no llega a evaluar el rol.' },
+        { texto: '¿Por qué el backend usa RS256 (par de claves) y publica <code>/.well-known/jwks.json</code>?',
+          opciones: ['Porque RS256 cifra el payload y nadie puede leerlo', 'Para que otros puedan verificar los tokens con la clave pública sin poder fabricarlos', 'Porque HS256 no funciona con Spring Boot 4', 'Para que el frontend firme sus propios tokens'], correcta: 1,
+          explicacion: 'La privada firma (solo <code>sales-backend</code>) y la pública verifica. El JWKS publica la pública, sin el campo <code>d</code>. Ninguno de los dos algoritmos cifra: el payload siempre se puede leer.' },
+        { texto: 'Con <code>expiracion-minutos=1</code>, el token venció a las 23:01:54 y a las 23:02:12 <code>GET /productos</code> todavía dio 200. ¿Por qué?',
+          opciones: ['Hay un error en <code>JwtService</code>', '<code>JwtTimestampValidator</code> tolera 60 s de diferencia de relojes', 'El backend cachea los tokens válidos por 5 min', 'DevTools reinició la app y regeneró la clave'], correcta: 1,
+          explicacion: 'El <code>clockSkew</code> por defecto es de 60 s. Recién a las 23:03:07 respondió <code>401 "Jwt expired at 2026-12-07T23:01:54Z"</code>.' },
+        { texto: 'El interceptor de la SPA manda <code>Authorization: Bearer &lt;vencido&gt;</code> también a <code>POST /api/v1/auth/refresh</code>, que es <code>permitAll()</code>. Sin el <code>BearerTokenResolver</code>, ¿qué pasa?',
+          opciones: ['200: permitAll ignora la cabecera', '403: el refresh no acepta Bearer', '401 <code>Jwt expired at ...</code>: el filtro valida el Bearer antes de mirar las reglas', '400: falta el refreshToken'], correcta: 2,
+          explicacion: 'El <code>BearerTokenAuthenticationFilter</code> valida cualquier Bearer presente antes de llegar a <code>permitAll()</code>. El resolver devuelve <code>null</code> en login y refresh, y así el refresh da 200.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>
