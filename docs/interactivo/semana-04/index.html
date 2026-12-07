@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 4 · Venta cabecera–detalle · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Sigue una venta de agua y detergente dentro de una transacción, mira cómo el stock baja en memoria y vuelve con el rollback, prueba las peticiones reales y arma tu propia venta.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .flecha.error.activa { stroke: var(--error); }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 11px; font-family: var(--fuente); }
+    .diagrama .tx rect { fill: none; stroke: var(--borde); stroke-width: 2; stroke-dasharray: 7 5; transition: stroke .3s, fill .3s; }
+    .diagrama .tx text { fill: var(--texto-suave); font-family: var(--mono); font-size: 12px; font-weight: 700; }
+    .diagrama .tx.abierta rect { stroke: var(--acento); fill: color-mix(in srgb, var(--acento-suave) 35%, transparent); }
+    .diagrama .tx.abierta text { fill: var(--acento); }
+    .diagrama .tx.commit rect { stroke: var(--ok); fill: color-mix(in srgb, var(--ok-suave) 45%, transparent); }
+    .diagrama .tx.commit text { fill: var(--ok); }
+    .diagrama .tx.rollback rect { stroke: var(--error); fill: color-mix(in srgb, var(--error-suave) 45%, transparent); stroke-dasharray: none; }
+    .diagrama .tx.rollback text { fill: var(--error); }
+    .diagrama .tx.ninguna rect { opacity: .5; }
+
+    /* Panel de stock: lo que hay en memoria frente a lo que hay en Oracle */
+    .stock-panel { margin-top: 1rem; border: 1px solid var(--borde); border-radius: 10px; padding: .75rem; background: var(--superficie-2); }
+    .stock-cabecera { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+    .stock-cabecera strong { font-size: .95rem; }
+    .insignia-tx { font-family: var(--mono); font-size: .8rem; font-weight: 700; padding: .2rem .6rem; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto-suave); }
+    .insignia-tx.abierta { border-color: var(--acento); color: var(--acento); background: var(--acento-suave); }
+    .insignia-tx.commit { border-color: var(--ok); color: var(--ok); background: var(--ok-suave); }
+    .insignia-tx.rollback { border-color: var(--error); color: var(--error); background: var(--error-suave); }
+    table.stock { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    table.stock th, table.stock td { padding: .35rem .5rem; border-bottom: 1px solid var(--borde); text-align: left; }
+    table.stock th[scope="col"] { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: var(--texto-suave); }
+    table.stock td.num { font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1rem; }
+    table.stock td.cambio { color: var(--aviso); background: var(--aviso-suave); }
+    table.stock td.descartado { color: var(--error); background: var(--error-suave); }
+    table.stock td.descartado .valor { text-decoration: line-through; }
+    table.stock td.confirmado { color: var(--ok); background: var(--ok-suave); }
+    table.stock td.igual-rollback { color: var(--ok); }
+    table.stock .marca { display: block; font-family: var(--fuente); font-size: .72rem; font-weight: 600; }
+    .tabla-marco { overflow-x: auto; }
+    .stock-nota { font-size: .85rem; color: var(--texto-suave); margin: .5rem 0 0; }
+
+    .lab select, .lab input[type="number"] { width: 100%; max-width: 100%; }
+    .lab input[type="number"] {
+      font: inherit; min-height: 40px; padding: .3rem .6rem;
+      border: 1px solid var(--borde); border-radius: 8px;
+      background: var(--superficie); color: var(--texto);
+    }
+    .lab input:focus-visible, .lab select:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+    .linea-venta { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: .5rem; align-items: end; margin-bottom: .6rem; }
+    .linea-venta .campo { margin-bottom: 0; }
+    .lab .ayuda { font-size: .82rem; color: var(--texto-suave); margin: 0 0 .6rem; }
+    .botonera { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+    .subtitulo { margin-top: 1.75rem; }
+    pre.compacto { white-space: pre-wrap; word-break: break-word; }
+    ol.traza { margin: .25rem 0 .75rem; padding-left: 1.4rem; font-size: .9rem; }
+    ol.traza li { margin: .15rem 0; }
+    ol.traza li.mal { color: var(--error); font-weight: 600; }
+    ol.traza li.bien { color: var(--ok); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 1 · Semana 4 · <span data-dato="fecha"></span></span>
+      <h1>Operación cabecera–detalle: Venta y DetalleVenta</h1>
+      <p>Una venta de <strong>5 aguas y 100 detergentes</strong> cuando solo hay 25 detergentes. Sigue la petición dentro de la transacción, mira cómo el stock del agua baja <strong>en memoria</strong> y cómo el <strong>rollback</strong> lo deja intacto en Oracle. Después ejecuta las peticiones reales de la rama, arma tu propia venta y comprueba lo que entendiste.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-04</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. Una venta que no puede completarse</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. El recuadro punteado es la <strong>transacción</strong>: azul mientras está abierta, roja si termina en rollback y verde si termina en commit. Debajo del diagrama, el panel compara el stock que Hibernate tiene <strong>en memoria</strong> con el que está <strong>confirmado en Oracle</strong>.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama del flujo (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 870 320" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Flujo de POST /api/v1/ventas dentro de una transacción</title>
+          <desc id="svg-desc">Arriba, de izquierda a derecha: Cliente, VentaController, VentaServiceImpl y VentaRepository; a la derecha, Oracle ocupa las dos filas. Abajo: GlobalExceptionHandler bajo el controlador y ProductoService, la API pública del catálogo, bajo el servicio de ventas. Un recuadro punteado, la transacción, encierra VentaServiceImpl, VentaRepository y ProductoService.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <g class="tx ninguna" data-tx>
+            <rect x="355" y="14" width="330" height="296" rx="14"></rect>
+            <text x="677" y="32" text-anchor="end" data-tx-texto>@Transactional</text>
+          </g>
+          <g data-flechas></g>
+          <g data-nodos></g>
+          <g class="paquete" data-paquete>
+            <circle r="17" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>POST</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="stock-panel" aria-live="polite">
+          <div class="stock-cabecera">
+            <strong>Stock: memoria frente a Oracle</strong>
+            <span class="insignia-tx" data-insignia-tx>Sin transacción</span>
+          </div>
+          <div class="tabla-marco">
+            <table class="stock">
+              <caption class="sr-only" style="position:absolute;left:-9999px">Stock en memoria y en Oracle en este paso</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Producto</th>
+                  <th scope="col">En memoria (Hibernate)</th>
+                  <th scope="col">En Oracle (confirmado)</th>
+                </tr>
+              </thead>
+              <tbody data-stock-recorrido></tbody>
+            </table>
+          </div>
+          <p class="stock-nota" data-stock-nota></p>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Laboratorio ===================== -->
+    <section id="laboratorio" aria-labelledby="t-lab">
+      <h2 id="t-lab">2. Laboratorio: vende, falla, comprueba</h2>
+      <p class="bajada">Primero, las peticiones reales de la rama <code>semana-04</code>, en el orden en que se capturaron (base recién creada: agua 120, gaseosa 60, detergente 25, lejía 50 y ninguna venta). Para cada una verás el stock <strong>antes</strong>, <strong>durante</strong> la transacción y <strong>después</strong>. Luego arma tu propia venta.</p>
+
+      <h3 class="subtitulo" id="t-casos">2a. Peticiones reales</h3>
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-casos onsubmit="return false" aria-labelledby="t-casos">
+          <div class="campo">
+            <label for="caso">Petición (en orden de captura)</label>
+            <select id="caso" name="caso">
+              <optgroup label="Vender">
+                <option value="listar0">1 · GET /api/v1/ventas (vacío)</option>
+                <option value="crear1">2 · POST venta 1: agua x2, gaseosa x3, lejía x4</option>
+                <option value="obtener1">3 · GET /api/v1/ventas/1</option>
+                <option value="obtener99">4 · GET /api/v1/ventas/99</option>
+              </optgroup>
+              <optgroup label="Rollback">
+                <option value="rollback" selected>5 · POST agua x5 + detergente x100 ⟲</option>
+                <option value="producto99">6 · POST agua x1 + producto 99 ⟲</option>
+              </optgroup>
+              <optgroup label="Validación">
+                <option value="vacio">7 · POST {"detalles":[]}</option>
+                <option value="nulo">8 · POST {}</option>
+                <option value="anidado">9 · POST cantidad 0 y sin productoId</option>
+              </optgroup>
+              <optgroup label="Al límite del stock">
+                <option value="det25">10 · POST detergente x25 (todo el stock)</option>
+                <option value="det1">11 · POST detergente x1 (ya no queda)</option>
+                <option value="listarFin">12 · GET /api/v1/ventas (final)</option>
+              </optgroup>
+              <optgroup label="Efectos colaterales">
+                <option value="delete8">13 · DELETE /api/v1/productos/8 (lejía vendida)</option>
+                <option value="abc">14 · GET /api/v1/ventas/abc</option>
+              </optgroup>
+            </select>
+          </div>
+          <p class="archivo">terminal</p>
+          <pre class="compacto"><code data-caso-curl></code></pre>
+          <h3 style="margin-top:1rem">Stock en Oracle</h3>
+          <div class="tabla-marco" aria-live="polite">
+            <table class="stock">
+              <thead>
+                <tr>
+                  <th scope="col">Fila</th>
+                  <th scope="col">Antes</th>
+                  <th scope="col">Durante (memoria)</th>
+                  <th scope="col">Después (Oracle)</th>
+                </tr>
+              </thead>
+              <tbody data-caso-stock></tbody>
+            </table>
+          </div>
+          <p class="stock-nota" data-caso-stock-nota></p>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>Piezas que intervienen</h3>
+          <ul class="capas" data-caso-capas></ul>
+          <h3>Respuesta</h3>
+          <div class="http-linea" data-caso-estado></div>
+          <pre class="compacto" data-caso-cuerpo></pre>
+          <div data-caso-log></div>
+          <p class="bajada" style="margin-top:.75rem" data-caso-leccion></p>
+        </div>
+      </div>
+
+      <h3 class="subtitulo" id="t-sim">2b. Arma tu propia venta</h3>
+      <p class="bajada">Simulación con las reglas y mensajes reales de <code>VentaRequest</code>, <code>VentaServiceImpl</code> y <code>ProductoServiceImpl.descontarStock</code>, y con los precios y el stock reales de los 8 productos. Las ventas que respondan <code>201</code> quedan "confirmadas" en esta página hasta que reinicies la base. <code>fecha</code> y <code>timestamp</code> salen del reloj de tu navegador.</p>
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-simulador onsubmit="return false" aria-labelledby="t-sim">
+          <p class="ayuda">Cada fila es un <code>DetalleVentaRequest</code>. Deja una fila en "no enviar" para omitirla. Cantidad: <code>@NotNull</code> · <code>@Positive</code> (vacío = <code>null</code>).</p>
+          <div data-lineas></div>
+          <div class="botonera">
+            <button class="boton primario" type="button" data-sim-enviar>Enviar POST /api/v1/ventas</button>
+            <button class="boton" type="button" data-sim-reiniciar>Reiniciar la base (down -v)</button>
+          </div>
+          <p class="archivo">cuerpo enviado</p>
+          <pre class="compacto"><code data-sim-enviado></code></pre>
+          <h3 style="margin-top:1rem">Stock de los productos</h3>
+          <div class="tabla-marco" aria-live="polite">
+            <table class="stock">
+              <thead>
+                <tr>
+                  <th scope="col">Producto</th>
+                  <th scope="col">Precio</th>
+                  <th scope="col">Antes</th>
+                  <th scope="col">Durante (memoria)</th>
+                  <th scope="col">Después (Oracle)</th>
+                </tr>
+              </thead>
+              <tbody data-sim-stock></tbody>
+            </table>
+          </div>
+          <p class="stock-nota" data-sim-conteo></p>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <div data-sim-resumen></div>
+          <h3>Qué pasó, línea por línea</h3>
+          <ol class="traza" data-sim-traza></ol>
+          <h3>Respuesta</h3>
+          <div class="http-linea" data-sim-estado></div>
+          <pre class="compacto" data-sim-cuerpo></pre>
+          <p class="bajada" style="margin-top:.75rem" data-sim-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">3. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 4;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    // ---------- Diagrama ----------
+    var ANCHO = 130, ALTO = 64, X0 = 20, PASO = 175, Y_ARRIBA = 50, Y_ABAJO = 220;
+    function xIzq(col) { return X0 + col * PASO; }
+    function cx(col) { return xIzq(col) + ANCHO / 2; }
+
+    var nodos = [
+      { id: 'cli', titulo: 'Cliente', sub: 'curl · caja', col: 0, fila: 0 },
+      { id: 'ctl', titulo: 'VentaController', sub: '@Valid VentaRequest', col: 1, fila: 0 },
+      { id: 'srv', titulo: 'VentaServiceImpl', sub: 'crear()', col: 2, fila: 0 },
+      { id: 'rep', titulo: 'VentaRepository', sub: 'save + cascade', col: 3, fila: 0 },
+      { id: 'bd', titulo: 'Oracle', sub: 'PRODUCTOS · VENTAS', col: 4, fila: 0, alto: Y_ABAJO + ALTO - Y_ARRIBA },
+      { id: 'hdl', titulo: 'Handler global', sub: '409 · 404 · 400', col: 1, fila: 1 },
+      { id: 'ps', titulo: 'ProductoService', sub: 'catalogo (API)', col: 2, fila: 1 }
+    ];
+    var porId = {};
+    nodos.forEach(function (n) { porId[n.id] = n; });
+    function yNodo(n) { return n.fila === 0 ? Y_ARRIBA : Y_ABAJO; }
+
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = {};
+    var refFlecha = {};
+
+    nodos.forEach(function (n) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo');
+      var y = yNodo(n);
+      var alto = n.alto || ALTO;
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', xIzq(n.col)); r.setAttribute('y', y);
+      r.setAttribute('width', ANCHO); r.setAttribute('height', alto); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', cx(n.col)); t.setAttribute('y', y + alto / 2 - 4); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', cx(n.col)); s.setAttribute('y', y + alto / 2 + 15); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo[n.id] = g;
+    });
+
+    function flecha(id, d, dosPuntas) {
+      var p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', d);
+      p.setAttribute('class', 'flecha');
+      p.setAttribute('marker-end', 'url(#punta)');
+      if (dosPuntas) p.setAttribute('marker-start', 'url(#punta)');
+      gFlechas.appendChild(p);
+      refFlecha[id] = p;
+    }
+    var yMedio = Y_ARRIBA + ALTO / 2;
+    var yMedioAbajo = Y_ABAJO + ALTO / 2;
+    // fila superior
+    [['cli', 'ctl', 0], ['ctl', 'srv', 1], ['srv', 'rep', 2], ['rep', 'bd', 3]].forEach(function (f) {
+      flecha(f[0] + '-' + f[1], 'M' + (xIzq(f[2]) + ANCHO + 4) + ',' + yMedio + ' L' + (xIzq(f[2] + 1) - 4) + ',' + yMedio, true);
+    });
+    // servicio de ventas ⇄ catálogo (vertical)
+    flecha('srv-ps', 'M' + cx(2) + ',' + (Y_ARRIBA + ALTO + 4) + ' L' + cx(2) + ',' + (Y_ABAJO - 4), true);
+    // catálogo ⇄ Oracle (fila inferior)
+    flecha('ps-bd', 'M' + (xIzq(2) + ANCHO + 4) + ',' + yMedioAbajo + ' L' + (xIzq(4) - 4) + ',' + yMedioAbajo, true);
+    // servicio → manejador (la excepción sale de crear)
+    flecha('srv-hdl', 'M' + (xIzq(2) + 10) + ',' + (Y_ARRIBA + ALTO + 4) + ' L' + (xIzq(1) + ANCHO - 10) + ',' + (Y_ABAJO - 4), false);
+    // manejador → cliente
+    flecha('hdl-cli', 'M' + (xIzq(1) - 4) + ',' + yMedioAbajo + ' L' + cx(0) + ',' + yMedioAbajo + ' L' + cx(0) + ',' + (Y_ARRIBA + ALTO + 4), false);
+
+    [['respuesta de error', 100, yMedioAbajo - 8], ['SELECT · UPDATE stock', 610, yMedioAbajo - 8]].forEach(function (e) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', e[1]); t.setAttribute('y', e[2]); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('class', 'rotulo');
+      t.textContent = e[0];
+      gFlechas.appendChild(t);
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var gTx = document.querySelector('[data-tx]');
+    var textoTx = document.querySelector('[data-tx-texto]');
+    var insignia = document.querySelector('[data-insignia-tx]');
+    var tbodyRec = document.querySelector('[data-stock-recorrido]');
+    var notaRec = document.querySelector('[data-stock-nota]');
+    var colores = { peticion: 'var(--acento)', entidad: 'var(--aviso)', dto: 'var(--ok)', sql: '#7c3aed', error: 'var(--error)' };
+    var TX = {
+      ninguna: ['@Transactional', 'Sin transacción'],
+      abierta: ['@Transactional · ABIERTA', 'Transacción ABIERTA'],
+      rollback: ['@Transactional · ROLLBACK', '⟲ ROLLBACK'],
+      commit: ['@Transactional · COMMIT', '✔ COMMIT']
+    };
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre><code>' + esc(texto) + '</code></pre>';
+    }
+
+    // Estado de Oracle antes del intento: después de la venta 1 (agua 118, detergente 25, 1 venta, 3 detalles).
+    var BD = { agua: 118, det: 25, ventas: 1, detalles: 3 };
+    var LOG_FALLA = '2026-12-07 16:42:49.370 [78b64374-88ed-40f4-bedc-49a1b35f5a94] DEBUG p.e.u.s.c.p.s.ProductoServiceImpl - Stock descontado productoId=1 cantidad=5 nuevoStock=113';
+    var IDA = ['cli-ctl', 'ctl-srv'];
+
+    var pasos = [
+      { titulo: 'La caja envía la venta: 5 aguas y 100 detergentes', nodo: 'cli', carga: 'peticion', etiqueta: 'POST', ruta: ['cli'], activas: [], tx: 'ninguna',
+        mem: null, bd: BD, nota: 'Ya existe la venta 1 (agua x2, gaseosa x3, lejía x4). Por eso el agua está en 118 y no en 120.',
+        html: '<p>El cliente solo envía <strong>qué</strong> producto y <strong>cuántas</strong> unidades. Ni precios ni totales: eso lo decide el servidor.</p>' +
+          codigo('terminal', "curl -s -w '\\nHTTP %{http_code}\\n' -X POST http://localhost:8080/api/v1/ventas \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"detalles\":[{\"productoId\":1,\"cantidad\":5},{\"productoId\":5,\"cantidad\":100}]}'") },
+      { titulo: '@Valid revisa la cabecera y cada línea', nodo: 'ctl', carga: 'peticion', etiqueta: 'REQ', ruta: ['cli', 'ctl'], activas: ['cli-ctl'], tx: 'ninguna',
+        mem: null, bd: BD, nota: 'Todavía no hay transacción: la validación ocurre en la frontera, antes del servicio.',
+        html: '<p>La lista no está vacía (<code>@NotEmpty</code>) y, gracias al <code>@Valid</code> <strong>sobre la lista</strong>, cada <code>DetalleVentaRequest</code> se valida también: ambos tienen <code>productoId</code> y una cantidad positiva. Pasa.</p>' +
+          codigo('ventas/venta/dto/VentaRequest.java', 'public record VentaRequest(\n        @NotEmpty(message = "La venta debe tener al menos un detalle")\n        @Valid\n        List<DetalleVentaRequest> detalles) {\n}') +
+          '<p>Que el detergente no alcance <strong>no</strong> es un error de formato: los datos son válidos, chocan con el estado del stock. Eso lo descubrirá el servicio.</p>' },
+      { titulo: 'crear() abre la transacción', nodo: 'srv', carga: 'entidad', etiqueta: 'TX', ruta: ['cli', 'ctl', 'srv'], activas: IDA, tx: 'abierta',
+        mem: {}, bd: BD, nota: 'Transacción abierta. Hibernate aún no ha cargado ningún producto.',
+        html: '<p>Al entrar a un método <code>@Transactional</code>, Spring abre una transacción. Todo lo que pase hasta que el método termine es <strong>una sola unidad</strong>: o se confirma completa, o se deshace completa.</p>' +
+          codigo('ventas/venta/service/VentaServiceImpl.java', '@Override\n@Transactional\npublic VentaResponse crear(VentaRequest request) {\n    Venta venta = new Venta();\n    venta.setFecha(LocalDateTime.now());\n    venta.setEstado(EstadoVenta.REGISTRADA);\n    BigDecimal total = BigDecimal.ZERO;\n    for (DetalleVentaRequest linea : request.detalles()) {\n        ...') },
+      { titulo: 'Línea 1: pide el agua al catálogo', nodo: 'ps', carga: 'sql', etiqueta: 'SQL', ruta: ['cli', 'ctl', 'srv', 'ps', 'bd'], activas: IDA.concat(['srv-ps', 'ps-bd']), tx: 'abierta',
+        mem: { agua: 118 }, bd: BD, nota: 'El agua ya está en el contexto de persistencia (memoria), con el mismo valor que en Oracle.',
+        html: '<p><code>ventas</code> no puede tocar <code>ProductoRepository</code> ni la entidad <code>Producto</code>: son internos de <code>catalogo</code>. Usa la puerta pública <code>ProductoService</code> (<code>@NamedInterface("producto-service")</code>). <code>obtener(1)</code> hace 2 <code>SELECT</code>: el producto y su categoría.</p>' +
+          codigo('consola (show-sql)', 'Hibernate: select p1_0.id, p1_0.id_categoria, p1_0.nombre, p1_0.precio, p1_0.stock from productos p1_0 where p1_0.id=?\nHibernate: select c1_0.id, c1_0.descripcion, c1_0.nombre from categorias c1_0 where c1_0.id=?') },
+      { titulo: 'Línea 1: descontarStock(1, 5) baja el agua… en memoria', nodo: 'ps', carga: 'entidad', etiqueta: '−5', ruta: ['cli', 'ctl', 'srv', 'ps', 'bd'], activas: IDA.concat(['srv-ps']), tx: 'abierta',
+        mem: { agua: 113 }, bd: BD, nota: '⚠️ Memoria 113, Oracle 118: el UPDATE todavía no se envió. Hibernate lo hará en el flush, justo antes del commit.',
+        html: '<p><code>descontarStock</code> también es <code>@Transactional</code>, pero con la propagación por defecto (<code>REQUIRED</code>) <strong>se une</strong> a la transacción de <code>crear</code>. No llama a <code>save()</code>: cambia la entidad <em>managed</em> y Hibernate recuerda el cambio (<em>dirty checking</em>).</p>' +
+          codigo('catalogo/producto/service/ProductoServiceImpl.java', 'Producto producto = buscarOFallar(id);\nif (producto.getStock() < cantidad) {\n    throw new StockInsuficienteException(...);\n}\nproducto.setStock(producto.getStock() - cantidad);   // 118 - 5 = 113') +
+          codigo('logs (real)', LOG_FALLA) },
+      { titulo: 'Línea 1: agregarDetalle arma la primera línea', nodo: 'srv', carga: 'entidad', etiqueta: 'ENT', ruta: ['cli', 'ctl', 'srv', 'ps', 'bd'], activas: IDA, tx: 'abierta',
+        mem: { agua: 113, venta: 'Venta en memoria: 1 detalle (agua x5, subtotal 7.5)' }, bd: BD, nota: 'La venta y su detalle existen solo como objetos Java: todavía no hay INSERT.',
+        html: '<p>El precio sale del catálogo (<code>1.5</code>), no del cliente. <code>agregarDetalle</code> mete el detalle en la lista <strong>y</strong> le asigna su venta: así el lado dueño (<code>DetalleVenta.venta</code>, la FK <code>ID_VENTA</code>) no queda en <code>null</code>.</p>' +
+          codigo('VentaServiceImpl.java', 'BigDecimal subtotal = producto.precio().multiply(BigDecimal.valueOf(linea.cantidad()));   // 1.5 x 5\nDetalleVenta detalle = new DetalleVenta();\ndetalle.setProductoId(producto.id());\ndetalle.setNombreProducto(producto.nombre());\ndetalle.setCantidad(linea.cantidad());\ndetalle.setPrecioUnitario(producto.precio());   // precio vigente\ndetalle.setSubtotal(subtotal);\nventa.agregarDetalle(detalle);') +
+          codigo('ventas/venta/entity/Venta.java', 'public void agregarDetalle(DetalleVenta detalle) {\n    detalles.add(detalle);\n    detalle.setVenta(this);\n}') },
+      { titulo: 'Línea 2: pide el detergente', nodo: 'ps', carga: 'sql', etiqueta: 'SQL', ruta: ['cli', 'ctl', 'srv', 'ps', 'bd'], activas: IDA.concat(['srv-ps', 'ps-bd']), tx: 'abierta',
+        mem: { agua: 113, det: 25, venta: 'Venta en memoria: 1 detalle' }, bd: BD, nota: 'El detergente entra a memoria con 25. El agua sigue en 113 en memoria y en 118 en Oracle.',
+        html: '<p>Otra vez <code>obtener(5)</code>: dos <code>SELECT</code> más. Detergente 2 kg, precio <code>18.9</code>, stock <strong>25</strong>.</p>' },
+      { titulo: '💥 Línea 2: 25 < 100, StockInsuficienteException', nodo: 'ps', carga: 'error', etiqueta: '409', ruta: ['cli', 'ctl', 'srv', 'ps', 'bd'], activas: IDA, errores: ['srv-ps'], error: true, tx: 'abierta',
+        mem: { agua: 113, det: 25, venta: 'Venta en memoria: 1 detalle' }, bd: BD, nota: 'La excepción viaja hacia arriba. La transacción queda marcada para rollback.',
+        html: '<p><code>descontarStock(5, 100)</code> compara y lanza la excepción. Es una <code>RuntimeException</code> (vía <code>ConflictException</code>): por defecto, Spring hace rollback con estas, <strong>no</strong> con las <em>checked</em>.</p>' +
+          codigo('exception/StockInsuficienteException.java', 'public class StockInsuficienteException extends ConflictException {\n    public StockInsuficienteException(String mensaje) {\n        super(mensaje);\n    }\n}') +
+          '<p><code>crear</code> no la atrapa (¡no debe!): la deja salir. Nunca se llega al <code>save</code>.</p>' },
+      { titulo: '⟲ ROLLBACK: el 113 desaparece', nodo: 'srv', carga: 'error', etiqueta: '⟲', ruta: ['cli', 'ctl', 'srv', 'ps', 'bd'], activas: IDA, errores: ['srv-ps'], error: true, tx: 'rollback',
+        mem: 'descartada', bd: BD, nota: '✅ Oracle nunca recibió el UPDATE del agua ni ningún INSERT. El 113 se perdió junto con el contexto de persistencia.',
+        html: '<p>La excepción sale de <code>crear</code>, el proxy de Spring la ve y hace <strong>rollback</strong>. Hibernate descarta todo lo que tenía en memoria: el agua a 113, la venta y su detalle. En la consola <strong>no hay ningún</strong> <code>update productos</code> ni <code>insert</code> para esta petición.</p>' +
+          codigo('logs (real)', LOG_FALLA + '\n... (SELECT del detergente) ...\n2026-12-07 16:42:49.373 [78b64374-88ed-40f4-bedc-49a1b35f5a94] WARN  o.s.w.s.m.m.a.ExceptionHandlerExceptionResolver - Resolved [pe.edu.upeu.sales.exception.StockInsuficienteException: Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100]') },
+      { titulo: 'El manejador global responde 409', nodo: 'cli', carga: 'error', etiqueta: '409', ruta: ['cli', 'ctl', 'srv', 'ps', 'bd', 'hdl'], activas: IDA, errores: ['srv-hdl', 'hdl-cli'], error: true, tx: 'ninguna',
+        mem: null, bd: BD, nota: 'La transacción ya terminó. El cliente recibe un mensaje que el cajero entiende.',
+        html: '<p>No hizo falta un handler nuevo: el <code>@ExceptionHandler(ConflictException.class)</code> de la semana 3 también atrapa a sus subclases. Respuesta real:</p>' +
+          codigo('respuesta HTTP 409', '{"timestamp":"2026-12-07T21:42:49.372893Z","status":409,"error":"Conflict",\n "message":"Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100",\n "path":"/api/v1/ventas"}') },
+      { titulo: 'Compruébalo en Oracle: el agua sigue en 118', nodo: 'bd', carga: 'sql', etiqueta: 'SQL', ruta: ['bd'], activas: [], tx: 'ninguna',
+        mem: null, bd: BD, nota: 'Sigue habiendo 1 venta y 3 detalles: no quedó una venta "a medias".',
+        html: '<p>La prueba de fuego, en <code>sqlplus</code>:</p>' +
+          codigo('docker exec -i sales-oracle sqlplus -s SALES_APP/123456@localhost/FREEPDB1', '  ID NOMBRE                  STOCK\n   1 Agua mineral 625 ml       118     ← no 113\n   2 Gaseosa 1.5 L              57\n   5 Detergente 2 kg            25\n   8 Lejía 1 L                  46\n\nVENTAS DETALLES\n------ --------\n     1        3') +
+          '<p><code>VentaRollbackTest</code> comprueba exactamente esto en cada <code>./mvnw verify</code>, y por eso <strong>no</strong> es <code>@Transactional</code>.</p>' },
+      { titulo: 'Contraste: así terminó la venta 1 (COMMIT)', nodo: 'cli', carga: 'dto', etiqueta: '201', ruta: ['cli', 'ctl', 'srv', 'ps', 'rep', 'bd'], activas: IDA.concat(['srv-ps', 'ps-bd', 'srv-rep', 'rep-bd']), tx: 'commit',
+        mem: { agua: 118, det: 25, venta: 'Venta 1: 3 detalles (agua x2, gaseosa x3, lejía x4)' }, bd: { agua: 118, det: 25, ventas: 1, detalles: 3, aguaAntes: 120, ventasAntes: 0, detallesAntes: 0 },
+        nota: 'Venta 1: el agua pasó de 120 a 118 en Oracle, y se crearon 1 venta y 3 detalles. Todo en el mismo commit.',
+        html: '<p>Cuando todas las líneas tienen stock, <code>save(venta)</code> inserta la cabecera y, por <code>cascade = ALL</code>, sus 3 detalles. Los <code>UPDATE</code> del stock salen <strong>al final</strong>, en el flush del commit:</p>' +
+          codigo('logs (real, venta 1)', 'Hibernate: insert into ventas (estado, fecha, total, id) values (?, ?, ?, default)\nHibernate: insert into detalle_ventas (...) values (?, ?, ?, ?, ?, ?, default)   (x3)\n... INFO  p.e.u.s.v.v.service.VentaServiceImpl - Venta registrada id=1 lineas=3 total=37.7\nHibernate: update productos set id_categoria=?, nombre=?, precio=?, stock=? where id=?   (x3, en el commit)') +
+          codigo('respuesta HTTP 201', '{"id":1,"fecha":"2026-12-07T16:42:49.151899","estado":"REGISTRADA","total":37.7,"detalles":[\n {"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidad":2,"precioUnitario":1.5,"subtotal":3.0},\n {"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidad":3,"precioUnitario":6.9,"subtotal":20.7},\n {"productoId":8,"nombreProducto":"Lejía 1 L","cantidad":4,"precioUnitario":3.5,"subtotal":14.0}]}') }
+    ];
+
+    function celda(td, valor, clase, marca) {
+      td.className = 'num' + (clase ? ' ' + clase : '');
+      td.innerHTML = '<span class="valor">' + esc(valor) + '</span>' + (marca ? '<span class="marca">' + esc(marca) + '</span>' : '');
+    }
+
+    function pintarStockRecorrido(paso) {
+      tbodyRec.innerHTML = '';
+      var filas = [
+        { nombre: 'Agua mineral 625 ml (id 1)', clave: 'agua', antes: 'aguaAntes' },
+        { nombre: 'Detergente 2 kg (id 5)', clave: 'det' },
+        { nombre: 'VENTAS (filas)', clave: 'ventas', antes: 'ventasAntes', soloBd: true },
+        { nombre: 'DETALLE_VENTAS (filas)', clave: 'detalles', antes: 'detallesAntes', soloBd: true }
+      ];
+      filas.forEach(function (f) {
+        var tr = document.createElement('tr');
+        var th = document.createElement('th');
+        th.scope = 'row'; th.textContent = f.nombre;
+        var tdMem = document.createElement('td');
+        var tdBd = document.createElement('td');
+        var bd = paso.bd[f.clave];
+        // Memoria
+        if (f.soloBd) {
+          var textoVenta = paso.mem && typeof paso.mem === 'object' && paso.mem.venta && f.clave === 'ventas' ? paso.mem.venta : '—';
+          if (paso.mem === 'descartada' && f.clave === 'ventas') { celda(tdMem, 'venta y detalle', 'descartado', 'descartados'); }
+          else { tdMem.className = ''; tdMem.textContent = textoVenta; tdMem.style.fontSize = '.82rem'; }
+        } else if (paso.mem === 'descartada') {
+          var previo = f.clave === 'agua' ? 113 : 25;
+          celda(tdMem, String(previo), f.clave === 'agua' ? 'descartado' : '', f.clave === 'agua' ? 'descartado por el rollback' : 'descartado');
+        } else if (!paso.mem || paso.mem[f.clave] === undefined) {
+          celda(tdMem, '—', '', paso.mem ? 'aún no cargado' : 'sin transacción');
+        } else {
+          var m = paso.mem[f.clave];
+          celda(tdMem, String(m), m !== bd ? 'cambio' : '', m !== bd ? 'sin confirmar' : 'igual que Oracle');
+        }
+        // Oracle
+        var antes = f.antes ? paso.bd[f.antes] : undefined;
+        if (antes !== undefined && antes !== bd) celda(tdBd, antes + ' → ' + bd, 'confirmado', 'confirmado en el commit');
+        else if (paso.tx === 'rollback' && f.clave === 'agua') celda(tdBd, String(bd), 'igual-rollback', 'intacto ✔');
+        else celda(tdBd, String(bd), '', '');
+        tr.appendChild(th); tr.appendChild(tdMem); tr.appendChild(tdBd);
+        tbodyRec.appendChild(tr);
+      });
+      notaRec.textContent = paso.nota || '';
+    }
+
+    function mostrar(i, paso) {
+      var enRuta = {};
+      (paso.ruta || []).forEach(function (id) { enRuta[id] = true; });
+      nodos.forEach(function (n) {
+        var g = refNodo[n.id];
+        var activo = n.id === paso.nodo;
+        g.classList.toggle('activo', activo && !paso.error);
+        g.classList.toggle('error', activo && !!paso.error);
+        g.classList.toggle('visitado', !activo && !!enRuta[n.id]);
+      });
+      Object.keys(refFlecha).forEach(function (k) {
+        var f = refFlecha[k];
+        f.classList.remove('activa', 'ida', 'vuelta', 'error');
+        if ((paso.errores || []).indexOf(k) >= 0) { f.classList.add('activa', 'error'); }
+        else if (paso.activas.indexOf(k) >= 0) { f.classList.add('activa', paso.carga === 'dto' ? 'vuelta' : 'ida'); }
+      });
+      var n = porId[paso.nodo];
+      var y = n.fila === 0 ? Y_ARRIBA - 22 : Y_ABAJO + ALTO + 20;
+      paquete.setAttribute('transform', 'translate(' + cx(n.col) + ',' + y + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+      gTx.setAttribute('class', 'tx ' + paso.tx);
+      textoTx.textContent = TX[paso.tx][0];
+      insignia.className = 'insignia-tx ' + paso.tx;
+      insignia.textContent = TX[paso.tx][1];
+      pintarStockRecorrido(paso);
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ---------- Laboratorio 2a: peticiones reales ----------
+    var PIEZAS = ['Cliente', '@Valid', 'VentaController', 'VentaServiceImpl', 'ProductoService', 'VentaRepository', 'Oracle', 'GlobalExceptionHandler'];
+    var BASE = 'http://localhost:8080';
+    var W = "-s -w '\\nHTTP %{http_code}\\n'";
+    var JSONH = "-H 'Content-Type: application/json'";
+    function post(cuerpo) { return 'curl ' + W + ' -X POST ' + BASE + '/api/v1/ventas ' + JSONH + " \\\n  -d '" + cuerpo + "'"; }
+    var LECTURA = ['Cliente', 'VentaController', 'VentaServiceImpl', 'VentaRepository', 'Oracle'];
+    var VENTA_OK = ['Cliente', '@Valid', 'VentaController', 'VentaServiceImpl', 'ProductoService', 'VentaRepository', 'Oracle'];
+    var VENTA_FALLA = ['Cliente', '@Valid', 'VentaController', 'VentaServiceImpl', 'ProductoService', 'Oracle', 'GlobalExceptionHandler'];
+    var VALIDACION = ['Cliente', '@Valid', 'GlobalExceptionHandler'];
+    var FILAS = ['Agua (1)', 'Gaseosa (2)', 'Detergente (5)', 'Lejía (8)', 'VENTAS', 'DETALLE_VENTAS'];
+    var S0 = [120, 60, 25, 50, 0, 0];
+    var S1 = [118, 57, 25, 46, 1, 3];
+    var S2 = [118, 57, 0, 46, 2, 4];
+    var VENTA1 = '{"id":1,"fecha":"2026-12-07T16:42:49.151899","estado":"REGISTRADA","total":37.7,"detalles":[{"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidad":2,"precioUnitario":1.5,"subtotal":3},{"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidad":3,"precioUnitario":6.9,"subtotal":20.7},{"productoId":8,"nombreProducto":"Lejía 1 L","cantidad":4,"precioUnitario":3.5,"subtotal":14}]}';
+    var VENTA2 = '{"id":2,"fecha":"2026-12-07T16:42:49.506434","estado":"REGISTRADA","total":472.5,"detalles":[{"productoId":5,"nombreProducto":"Detergente 2 kg","cantidad":25,"precioUnitario":18.9,"subtotal":472.5}]}';
+
+    var CASOS = {
+      listar0: { curl: 'curl ' + W + ' ' + BASE + '/api/v1/ventas', usadas: LECTURA, codigo: 200, antes: S0, durante: null, despues: S0,
+        nota: 'Solo lectura (@Transactional(readOnly = true)): no cambia nada.',
+        cuerpo: '[]', leccion: 'Todavía no hay ventas: una lista vacía es un 200, no un 404.' },
+      crear1: { curl: post('{"detalles":[{"productoId":1,"cantidad":2},{"productoId":2,"cantidad":3},{"productoId":8,"cantidad":4}]}'), usadas: VENTA_OK, codigo: 201,
+        antes: S0, durante: [118, 57, 25, 46, '+1 sin confirmar', '+3 sin confirmar'], despues: S1,
+        nota: 'COMMIT: los 3 descuentos y los 4 INSERT se confirman juntos.',
+        cuerpo: '{"id":1,"fecha":"2026-12-07T16:42:49.151899","estado":"REGISTRADA","total":37.7,"detalles":[\n {"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidad":2,"precioUnitario":1.5,"subtotal":3.0},\n {"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidad":3,"precioUnitario":6.9,"subtotal":20.7},\n {"productoId":8,"nombreProducto":"Lejía 1 L","cantidad":4,"precioUnitario":3.5,"subtotal":14.0}]}',
+        log: 'Hibernate: insert into ventas (estado, fecha, total, id) values (?, ?, ?, default)\nHibernate: insert into detalle_ventas (cantidad, nombre_producto, precio_unitario, id_producto, subtotal, id_venta, id) values (?, ?, ?, ?, ?, ?, default)   (x3)\n2026-12-07 16:42:49.219 [6d5573aa-f32a-401d-ad36-e2a1b0948117] INFO  p.e.u.s.v.v.service.VentaServiceImpl - Venta registrada id=1 lineas=3 total=37.7\nHibernate: update productos set id_categoria=?, nombre=?, precio=?, stock=? where id=?   (x3, en el commit)',
+        leccion: '2 × 1.5 + 3 × 6.9 + 4 × 3.5 = 37.7. Los precios los puso el servidor. Fíjate en el orden del log: los UPDATE del stock salen después del INSERT, en el commit.' },
+      obtener1: { curl: 'curl ' + W + ' ' + BASE + '/api/v1/ventas/1', usadas: LECTURA, codigo: 200, antes: S1, durante: null, despues: S1,
+        nota: 'Solo lectura. findById con @EntityGraph trae la venta y sus detalles en un SELECT con JOIN.',
+        cuerpo: VENTA1, leccion: 'En el GET el subtotal sale 3 y 14 (no 3.0 y 14.0): es el NUMBER que devuelve Oracle, sin ceros a la derecha. Numéricamente es lo mismo.' },
+      obtener99: { curl: 'curl ' + W + ' ' + BASE + '/api/v1/ventas/99', usadas: LECTURA.concat(['GlobalExceptionHandler']), falla: 'VentaServiceImpl', codigo: 404, antes: S1, durante: null, despues: S1,
+        nota: 'Solo lectura: no cambia nada.',
+        cuerpo: '{"timestamp":"2026-12-07T21:42:49.355190Z","status":404,"error":"Not Found",\n "message":"Venta no encontrada: 99","path":"/api/v1/ventas/99"}',
+        leccion: 'Mismo patrón que en productos: Optional vacío → ResourceNotFoundException → 404.' },
+      rollback: { curl: post('{"detalles":[{"productoId":1,"cantidad":5},{"productoId":5,"cantidad":100}]}'), usadas: VENTA_FALLA, falla: 'ProductoService', codigo: 409,
+        antes: S1, durante: [113, 57, 25, 46, '—', '—'], despues: S1,
+        nota: '⟲ ROLLBACK: el agua llegó a 113 en memoria y volvió a 118. La venta nunca llegó al save.',
+        cuerpo: '{"timestamp":"2026-12-07T21:42:49.372893Z","status":409,"error":"Conflict",\n "message":"Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100","path":"/api/v1/ventas"}',
+        log: '2026-12-07 16:42:49.370 [78b64374-88ed-40f4-bedc-49a1b35f5a94] DEBUG p.e.u.s.c.p.s.ProductoServiceImpl - Stock descontado productoId=1 cantidad=5 nuevoStock=113\n2026-12-07 16:42:49.373 [78b64374-88ed-40f4-bedc-49a1b35f5a94] WARN  o.s.w.s.m.m.a.ExceptionHandlerExceptionResolver - Resolved [pe.edu.upeu.sales.exception.StockInsuficienteException: Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100]',
+        leccion: 'Todo o nada: la excepción salió de crear() y Spring deshizo también el descuento del agua. En el log no hay ningún "update productos".' },
+      producto99: { curl: post('{"detalles":[{"productoId":1,"cantidad":1},{"productoId":99,"cantidad":1}]}'), usadas: VENTA_FALLA, falla: 'ProductoService', codigo: 404,
+        antes: S1, durante: [117, 57, 25, 46, '—', '—'], despues: S1,
+        nota: '⟲ ROLLBACK: en el log se vio nuevoStock=117 para el agua; en Oracle siguió en 118.',
+        cuerpo: '{"timestamp":"2026-12-07T21:42:49.457942Z","status":404,"error":"Not Found",\n "message":"Producto no encontrado: 99","path":"/api/v1/ventas"}',
+        leccion: 'No es solo el 409: cualquier RuntimeException que salga de crear() provoca rollback. Aquí fue ResourceNotFoundException en la 2.ª línea.' },
+      vacio: { curl: post('{"detalles":[]}'), usadas: VALIDACION, falla: '@Valid', codigo: 400, antes: S1, durante: null, despues: S1,
+        nota: '@Valid falló en el controlador: no se abrió ninguna transacción.',
+        cuerpo: '{"timestamp":"2026-12-07T21:42:49.471369Z","status":400,"error":"Bad Request",\n "message":"Error de validación en los datos enviados","path":"/api/v1/ventas",\n "errores":{"detalles":"La venta debe tener al menos un detalle"}}',
+        leccion: '@NotEmpty sobre la lista. El servicio no se llama: VentaControllerTest lo comprueba con verifyNoInteractions(ventaService).' },
+      nulo: { curl: post('{}'), usadas: VALIDACION, falla: '@Valid', codigo: 400, antes: S1, durante: null, despues: S1,
+        nota: '@Valid falló en el controlador: no se abrió ninguna transacción.',
+        cuerpo: '{"timestamp":"2026-12-07T21:42:49.482861Z","status":400,"error":"Bad Request",\n "message":"Error de validación en los datos enviados","path":"/api/v1/ventas",\n "errores":{"detalles":"La venta debe tener al menos un detalle"}}',
+        leccion: 'Sin la clave "detalles" la lista llega null. Para @NotEmpty, null y [] son igual de vacíos: mismo mensaje.' },
+      anidado: { curl: post('{"detalles":[{"productoId":1,"cantidad":0},{"cantidad":2}]}'), usadas: VALIDACION, falla: '@Valid', codigo: 400, antes: S1, durante: null, despues: S1,
+        nota: '@Valid falló en el controlador: no se abrió ninguna transacción.',
+        cuerpo: '{"timestamp":"2026-12-07T21:42:49.495304Z","status":400,"error":"Bad Request",\n "message":"Error de validación en los datos enviados","path":"/api/v1/ventas",\n "errores":{"detalles[0].cantidad":"La cantidad debe ser mayor que cero",\n           "detalles[1].productoId":"El producto es obligatorio"}}',
+        leccion: 'Gracias al @Valid sobre la lista, cada error trae la ruta exacta: detalles[0].cantidad. Sin ese @Valid, cantidad 0 llegaría hasta Oracle.' },
+      det25: { curl: post('{"detalles":[{"productoId":5,"cantidad":25}]}'), usadas: VENTA_OK, codigo: 201,
+        antes: S1, durante: [118, 57, 0, 46, '+1 sin confirmar', '+1 sin confirmar'], despues: S2,
+        nota: 'COMMIT: el detergente queda en 0. Vender exactamente el stock disponible está permitido (la regla es stock < cantidad).',
+        cuerpo: VENTA2, leccion: '18.9 × 25 = 472.5. Es la venta 2: el id lo asignó la columna IDENTITY.' },
+      det1: { curl: post('{"detalles":[{"productoId":5,"cantidad":1}]}'), usadas: VENTA_FALLA, falla: 'ProductoService', codigo: 409,
+        antes: S2, durante: [118, 57, 0, 46, '—', '—'], despues: S2,
+        nota: '⟲ ROLLBACK, aunque esta vez no había nada que deshacer: la única línea falló antes de descontar.',
+        cuerpo: '{"timestamp":"2026-12-07T21:42:49.528793Z","status":409,"error":"Conflict",\n "message":"Stock insuficiente para Detergente 2 kg: disponible 0, solicitado 1","path":"/api/v1/ventas"}',
+        leccion: 'El mensaje dice "disponible 0": el cajero sabe exactamente por qué no pudo vender.' },
+      listarFin: { curl: 'curl ' + W + ' ' + BASE + '/api/v1/ventas', usadas: LECTURA, codigo: 200, antes: S2, durante: null, despues: S2,
+        nota: 'Solo lectura: 2 ventas y 4 detalles. Los dos intentos fallidos no dejaron rastro.',
+        cuerpo: '[' + VENTA1 + ',\n ' + VENTA2 + ']',
+        leccion: 'Ordenadas por id (findAll(Sort.by("id"))) y con sus detalles en un solo SELECT gracias a @EntityGraph.' },
+      delete8: { curl: 'curl ' + W + ' -X DELETE ' + BASE + '/api/v1/productos/8', usadas: ['Cliente', 'Oracle', 'GlobalExceptionHandler'], falla: 'Oracle', codigo: 409, antes: S2, durante: null, despues: S2,
+        nota: 'Oracle rechazó el DELETE: la lejía aparece en DETALLE_VENTAS.',
+        cuerpo: '{"timestamp":"2026-12-07T21:42:49.567461Z","status":409,"error":"Conflict",\n "message":"La operación entra en conflicto con los datos existentes","path":"/api/v1/productos/8"}',
+        log: 'WARN p.e.u.s.e.GlobalExceptionHandler - Restricción de base de datos violada: ORA-02292: restricción de integridad (SALES_APP.FK_DETALLE_VENTAS_PRODUCTO) violada - registro secundario encontrado',
+        leccion: 'La FK nueva FK_DETALLE_VENTAS_PRODUCTO protege el historial. La red de seguridad de la semana 3 (DataIntegrityViolationException → 409) lo traduce sin filtrar el ORA al cliente.' },
+      abc: { curl: 'curl ' + W + ' ' + BASE + '/api/v1/ventas/abc', usadas: ['Cliente', 'GlobalExceptionHandler'], falla: 'VentaController', codigo: 400, antes: S2, durante: null, despues: S2,
+        nota: 'Ni siquiera se entró al controlador.',
+        cuerpo: '{"timestamp":"2026-12-07T21:42:49.580696Z","status":400,"error":"Bad Request",\n "message":"El parámetro \'id\' tiene un valor inválido: abc","path":"/api/v1/ventas/abc"}',
+        leccion: '"abc" no se convierte al Long del @PathVariable. Es el mismo handler de la semana 2, ahora también para ventas.' }
+    };
+    var TEXTO_ESTADO = { 200: 'OK', 201: 'Created', 400: 'Bad Request', 404: 'Not Found', 409: 'Conflict' };
+
+    var formCasos = document.querySelector('[data-casos]');
+    var sCaso = {
+      curl: document.querySelector('[data-caso-curl]'),
+      stock: document.querySelector('[data-caso-stock]'),
+      stockNota: document.querySelector('[data-caso-stock-nota]'),
+      capas: document.querySelector('[data-caso-capas]'),
+      estado: document.querySelector('[data-caso-estado]'),
+      cuerpo: document.querySelector('[data-caso-cuerpo]'),
+      log: document.querySelector('[data-caso-log]'),
+      leccion: document.querySelector('[data-caso-leccion]')
+    };
+
+    function pintarCapas(ul, usadas, falla) {
+      ul.innerHTML = '';
+      PIEZAS.forEach(function (c) {
+        var li = document.createElement('li');
+        li.textContent = c;
+        if (c === falla) li.className = 'falla';
+        else if (usadas.indexOf(c) >= 0) li.className = 'usada';
+        ul.appendChild(li);
+      });
+    }
+    function lineaHttp(codigo, extra) {
+      return '<span class="c' + String(codigo)[0] + '">HTTP/1.1 ' + codigo + ' ' + TEXTO_ESTADO[codigo] + '</span>' + (extra ? ' · <span>' + extra + '</span>' : '');
+    }
+
+    // Una fila de la tabla antes / durante / después, con colores que delatan el rollback.
+    function filaTresTiempos(tbody, nombre, antes, durante, despues, extras) {
+      var tr = document.createElement('tr');
+      var th = document.createElement('th');
+      th.scope = 'row'; th.textContent = nombre;
+      tr.appendChild(th);
+      (extras || []).forEach(function (x) { var td = document.createElement('td'); td.textContent = x; tr.appendChild(td); });
+      var tdA = document.createElement('td'); celda(tdA, String(antes), '', '');
+      var tdD = document.createElement('td');
+      var tdF = document.createElement('td');
+      var sinDato = durante === null || durante === undefined || durante === '—';
+      var cambioDurante = !sinDato && String(durante) !== String(antes);
+      if (sinDato) celda(tdD, '—', '', '');
+      else if (typeof durante === 'string') celda(tdD, durante, 'cambio', '');
+      else celda(tdD, String(durante), cambioDurante ? 'cambio' : '', cambioDurante ? 'sin confirmar' : '');
+      if (String(despues) !== String(antes)) celda(tdF, String(despues), 'confirmado', '✔ commit');
+      else if (cambioDurante && typeof durante === 'number') celda(tdF, String(despues), 'igual-rollback', '⟲ rollback: intacto');
+      else celda(tdF, String(despues), '', '');
+      if (cambioDurante && String(despues) === String(antes) && typeof durante === 'number') { tdD.className = 'num descartado'; tdD.innerHTML = '<span class="valor">' + esc(durante) + '</span><span class="marca">descartado</span>'; }
+      tr.appendChild(tdA); tr.appendChild(tdD); tr.appendChild(tdF);
+      tbody.appendChild(tr);
+    }
+
+    function mostrarCaso() {
+      var c = CASOS[formCasos.caso.value];
+      sCaso.curl.textContent = c.curl;
+      sCaso.stock.innerHTML = '';
+      FILAS.forEach(function (nombre, i) {
+        filaTresTiempos(sCaso.stock, nombre, c.antes[i], c.durante ? c.durante[i] : null, c.despues[i]);
+      });
+      sCaso.stockNota.textContent = c.nota;
+      pintarCapas(sCaso.capas, c.usadas, c.falla);
+      sCaso.estado.innerHTML = lineaHttp(c.codigo, 'application/json');
+      sCaso.cuerpo.textContent = c.cuerpo;
+      sCaso.log.innerHTML = c.log ? '<p class="archivo">consola / logs/sales.log</p><pre class="compacto"><code>' + esc(c.log) + '</code></pre>' : '';
+      sCaso.leccion.textContent = '💡 ' + c.leccion;
+    }
+    formCasos.addEventListener('change', mostrarCaso);
+    mostrarCaso();
+
+    // ---------- Laboratorio 2b: simulador de ventas ----------
+    // Precios en décimos de sol (todos tienen un decimal en Oracle): así el cálculo es exacto.
+    var CATALOGO = [
+      { id: 1, nombre: 'Agua mineral 625 ml', precio: 15, stock: 120 },
+      { id: 2, nombre: 'Gaseosa 1.5 L', precio: 69, stock: 60 },
+      { id: 3, nombre: 'Arroz extra 5 kg', precio: 225, stock: 40 },
+      { id: 4, nombre: 'Aceite vegetal 1 L', precio: 98, stock: 35 },
+      { id: 5, nombre: 'Detergente 2 kg', precio: 189, stock: 25 },
+      { id: 6, nombre: 'Jugo de naranja 1 L', precio: 54, stock: 45 },
+      { id: 7, nombre: 'Azúcar rubia 1 kg', precio: 42, stock: 80 },
+      { id: 8, nombre: 'Lejía 1 L', precio: 35, stock: 50 }
+    ];
+    function decimos(n) { return (n / 10).toFixed(1); }
+    var bdSim;
+    function reiniciarBd() {
+      bdSim = { stock: {}, ventas: 0, detalles: 0, siguienteId: 1 };
+      CATALOGO.forEach(function (p) { bdSim.stock[p.id] = p.stock; });
+    }
+    reiniciarBd();
+    function porIdCat(id) { return CATALOGO.filter(function (p) { return p.id === id; })[0]; }
+
+    var formSim = document.querySelector('[data-simulador]');
+    var contLineas = formSim.querySelector('[data-lineas]');
+    var INICIALES = [['1', '5'], ['5', '100'], ['', '1']];
+    INICIALES.forEach(function (ini, i) {
+      var fila = document.createElement('div');
+      fila.className = 'linea-venta';
+      var opciones = '<option value="">— no enviar esta línea —</option>' +
+        CATALOGO.map(function (p) { return '<option value="' + p.id + '">' + p.id + ' · ' + esc(p.nombre) + ' (S/ ' + decimos(p.precio) + ')</option>'; }).join('') +
+        '<option value="99">99 · (no existe)</option><option value="null">sin productoId (null)</option>';
+      fila.innerHTML = '<div class="campo"><label for="sim-p' + i + '">Línea ' + (i + 1) + ': producto</label><select id="sim-p' + i + '" name="p' + i + '">' + opciones + '</select></div>' +
+        '<div class="campo"><label for="sim-c' + i + '">cantidad</label><input type="number" id="sim-c' + i + '" name="c' + i + '" step="1" inputmode="numeric" autocomplete="off"></div>';
+      contLineas.appendChild(fila);
+      fila.querySelector('select').value = ini[0];
+      fila.querySelector('input').value = ini[1];
+    });
+
+    var sSim = {
+      enviado: formSim.querySelector('[data-sim-enviado]'),
+      stock: formSim.querySelector('[data-sim-stock]'),
+      conteo: formSim.querySelector('[data-sim-conteo]'),
+      resumen: document.querySelector('[data-sim-resumen]'),
+      traza: document.querySelector('[data-sim-traza]'),
+      estado: document.querySelector('[data-sim-estado]'),
+      cuerpo: document.querySelector('[data-sim-cuerpo]'),
+      leccion: document.querySelector('[data-sim-leccion]')
+    };
+
+    function leerLineas() {
+      var lineas = [];
+      for (var i = 0; i < INICIALES.length; i++) {
+        var p = formSim['p' + i].value;
+        if (p === '') continue;
+        var cTexto = formSim['c' + i].value.trim();
+        lineas.push({ productoId: p === 'null' ? null : Number(p), cantidadTexto: cTexto, cantidad: cTexto === '' ? null : Number(cTexto) });
+      }
+      return lineas;
+    }
+    function cuerpoJson(lineas) {
+      return '{"detalles":[' + lineas.map(function (l) {
+        var partes = [];
+        if (l.productoId !== null) partes.push('"productoId":' + l.productoId);
+        partes.push('"cantidad":' + (l.cantidad === null ? 'null' : l.cantidadTexto));
+        return '{' + partes.join(',') + '}';
+      }).join(',') + ']}';
+    }
+    function estadoHtml(clase, icono, titulo, detalle) {
+      return '<div class="estado ' + clase + '"><span class="icono" aria-hidden="true">' + icono + '</span><div><strong>' + titulo + '</strong>' + detalle + '</div></div>';
+    }
+    function ahoraLocal() {
+      var d = new Date();
+      function p(n, k) { return String(n).padStart(k || 2, '0'); }
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + '.' + p(d.getMilliseconds(), 3) + '000';
+    }
+    function errorJson(codigo, mensaje, errores) {
+      var t = '{"timestamp":"' + new Date().toISOString() + '","status":' + codigo + ',"error":"' + TEXTO_ESTADO[codigo] + '",\n "message":' + JSON.stringify(mensaje) + ',"path":"/api/v1/ventas"';
+      if (errores) t += ',\n "errores":' + errores;
+      return t + '}';
+    }
+
+    function pintarStockSim(antes, durante, despues) {
+      sSim.stock.innerHTML = '';
+      CATALOGO.forEach(function (p) {
+        var d = durante ? durante[p.id] : null;
+        filaTresTiempos(sSim.stock, p.id + ' · ' + p.nombre, antes[p.id], d === undefined ? null : d, despues[p.id], ['S/ ' + decimos(p.precio)]);
+      });
+      sSim.conteo.textContent = 'En Oracle: VENTAS = ' + bdSim.ventas + ' · DETALLE_VENTAS = ' + bdSim.detalles + '.';
+    }
+    function copia(o) { var r = {}; Object.keys(o).forEach(function (k) { r[k] = o[k]; }); return r; }
+
+    function vistaPrevia() {
+      var lineas = leerLineas();
+      sSim.enviado.textContent = 'POST /api/v1/ventas\n' + cuerpoJson(lineas);
+    }
+
+    function enviar() {
+      var lineas = leerLineas();
+      vistaPrevia();
+      var antes = copia(bdSim.stock);
+      var traza = [];
+      function paso(texto, clase) { traza.push('<li' + (clase ? ' class="' + clase + '"' : '') + '>' + texto + '</li>'); }
+      function terminar(resumen, codigo, cuerpo, leccion, durante, despues) {
+        sSim.resumen.innerHTML = resumen;
+        sSim.traza.innerHTML = traza.join('');
+        sSim.estado.innerHTML = lineaHttp(codigo, 'application/json');
+        sSim.cuerpo.textContent = cuerpo;
+        sSim.leccion.textContent = '💡 ' + leccion;
+        pintarStockSim(antes, durante, despues);
+      }
+
+      // Cantidades no enteras: caso que no se capturó en la rama.
+      var raras = lineas.filter(function (l) { return l.cantidad !== null && !/^-?\d+$/.test(l.cantidadTexto); });
+      if (raras.length) {
+        traza = [];
+        sSim.resumen.innerHTML = estadoHtml('aviso', '⚠️', 'Caso no incluido en el laboratorio.', 'Usa cantidades enteras: <code>cantidad</code> es un <code>Integer</code>.');
+        sSim.traza.innerHTML = ''; sSim.estado.innerHTML = ''; sSim.cuerpo.textContent = '—'; sSim.leccion.textContent = '';
+        pintarStockSim(antes, null, antes);
+        return;
+      }
+
+      // 1) Bean Validation (@NotEmpty + @Valid sobre la lista).
+      paso('Jackson arma el <code>VentaRequest</code> y <code>@Valid</code> revisa la lista y cada línea.');
+      var errores = [];
+      if (!lineas.length) errores.push(['detalles', 'La venta debe tener al menos un detalle']);
+      lineas.forEach(function (l, i) {
+        if (l.productoId === null) errores.push(['detalles[' + i + '].productoId', 'El producto es obligatorio']);
+        if (l.cantidad === null) errores.push(['detalles[' + i + '].cantidad', 'La cantidad es obligatoria']);
+        else if (l.cantidad <= 0) errores.push(['detalles[' + i + '].cantidad', 'La cantidad debe ser mayor que cero']);
+      });
+      if (errores.length) {
+        paso('Falla la validación: <code>MethodArgumentNotValidException</code>. No se abre ninguna transacción.', 'mal');
+        var mapa = '{' + errores.map(function (e) { return JSON.stringify(e[0]) + ':' + JSON.stringify(e[1]); }).join(',') + '}';
+        terminar(estadoHtml('error', '⛔', 'Falla @Valid: 400.', ' El servicio no se llama y el stock no se toca.'), 400,
+          errorJson(400, 'Error de validación en los datos enviados', mapa),
+          lineas.length ? 'Los errores traen la ruta de la línea (detalles[i].campo) gracias al @Valid sobre la lista.' : '@NotEmpty: una venta sin líneas no tiene sentido.',
+          null, antes);
+        return;
+      }
+
+      // 2) Servicio transaccional: línea por línea sobre una copia "en memoria".
+      paso('<code>crear()</code> abre la <strong>transacción</strong>.');
+      var memoria = copia(bdSim.stock);
+      var tocados = {};
+      var detalles = [];
+      var total = 0;
+      for (var i = 0; i < lineas.length; i++) {
+        var l = lineas[i];
+        var prod = porIdCat(l.productoId);
+        if (!prod) {
+          paso('Línea ' + (i + 1) + ': <code>obtener(' + l.productoId + ')</code> no lo encuentra → <code>ResourceNotFoundException</code>.', 'mal');
+          paso('⟲ <strong>ROLLBACK</strong>: se descarta todo lo descontado en memoria.', 'mal');
+          terminar(estadoHtml('error', '⟲', 'Producto inexistente: 404 y rollback.', hayCambios(tocados) ? ' Lo que se descontó en las líneas anteriores se deshizo.' : ''), 404,
+            errorJson(404, 'Producto no encontrado: ' + l.productoId),
+            'Cualquier RuntimeException que salga de crear() provoca rollback, no solo la de stock.', soloTocados(memoria, tocados), antes);
+          return;
+        }
+        var disponible = memoria[prod.id];
+        paso('Línea ' + (i + 1) + ': <code>obtener(' + prod.id + ')</code> → ' + esc(prod.nombre) + ', precio ' + decimos(prod.precio) + ', stock en memoria ' + disponible + '.');
+        if (disponible < l.cantidad) {
+          paso('Línea ' + (i + 1) + ': <code>descontarStock(' + prod.id + ', ' + l.cantidad + ')</code>: ' + disponible + ' &lt; ' + l.cantidad + ' → <code>StockInsuficienteException</code>.', 'mal');
+          paso('⟲ <strong>ROLLBACK</strong>: ningún UPDATE ni INSERT llega a Oracle.', 'mal');
+          tocados[prod.id] = true;
+          terminar(estadoHtml('error', '⟲', 'Stock insuficiente: 409 y rollback.', hayCambios(tocados, memoria, antes) ? ' Mira la columna "Durante": lo descontado en memoria se descartó.' : ' No había nada que deshacer: falló antes de descontar.'), 409,
+            errorJson(409, 'Stock insuficiente para ' + prod.nombre + ': disponible ' + disponible + ', solicitado ' + l.cantidad),
+            'Todo o nada: la excepción sale de crear() y Spring hace rollback de la transacción completa.', soloTocados(memoria, tocados), antes);
+          return;
+        }
+        memoria[prod.id] = disponible - l.cantidad;
+        tocados[prod.id] = true;
+        var subtotal = prod.precio * l.cantidad;
+        total += subtotal;
+        detalles.push({ productoId: prod.id, nombreProducto: prod.nombre, cantidad: l.cantidad, precioUnitario: decimos(prod.precio), subtotal: decimos(subtotal) });
+        paso('Línea ' + (i + 1) + ': stock ' + disponible + ' → ' + memoria[prod.id] + ' <em>en memoria</em>; subtotal ' + decimos(prod.precio) + ' × ' + l.cantidad + ' = ' + decimos(subtotal) + '; <code>agregarDetalle</code>.');
+      }
+      paso('<code>save(venta)</code>: INSERT en VENTAS y ' + detalles.length + ' INSERT en DETALLE_VENTAS (cascade).');
+      paso('✔ <strong>COMMIT</strong>: el flush envía ' + Object.keys(tocados).length + ' UPDATE de PRODUCTOS.', 'bien');
+      var id = bdSim.siguienteId++;
+      bdSim.stock = memoria;
+      bdSim.ventas += 1;
+      bdSim.detalles += detalles.length;
+      var cuerpo = '{"id":' + id + ',"fecha":"' + ahoraLocal() + '","estado":"REGISTRADA","total":' + decimos(total) + ',"detalles":[\n' +
+        detalles.map(function (d) {
+          return ' {"productoId":' + d.productoId + ',"nombreProducto":' + JSON.stringify(d.nombreProducto) + ',"cantidad":' + d.cantidad + ',"precioUnitario":' + d.precioUnitario + ',"subtotal":' + d.subtotal + '}';
+        }).join(',\n') + ']}';
+      terminar(estadoHtml('ok', '✅', 'Venta ' + id + ' registrada: 201.', ' El stock descontado ya está confirmado en Oracle.'), 201, cuerpo,
+        'El precio lo tomó el servidor del catálogo. Envía otra venta: el stock de partida ya es el nuevo.', soloTocados(memoria, tocados), bdSim.stock);
+    }
+    function soloTocados(memoria, tocados) {
+      var r = {};
+      Object.keys(tocados).forEach(function (k) { r[k] = memoria[k]; });
+      return r;
+    }
+    function hayCambios(tocados, memoria, antes) {
+      if (!memoria) return Object.keys(tocados).length > 0;
+      return Object.keys(tocados).some(function (k) { return memoria[k] !== antes[k]; });
+    }
+
+    formSim.querySelector('[data-sim-enviar]').addEventListener('click', enviar);
+    formSim.querySelector('[data-sim-reiniciar]').addEventListener('click', function () {
+      reiniciarBd();
+      sSim.resumen.innerHTML = estadoHtml('aviso', '🔄', 'Base reiniciada.', ' Stock original y ninguna venta, como tras <code>down -v</code> y <code>up -d</code>.');
+      sSim.traza.innerHTML = ''; sSim.estado.innerHTML = ''; sSim.cuerpo.textContent = '—'; sSim.leccion.textContent = '';
+      pintarStockSim(bdSim.stock, null, bdSim.stock);
+    });
+    formSim.addEventListener('input', vistaPrevia);
+    formSim.addEventListener('change', vistaPrevia);
+    vistaPrevia();
+    sSim.resumen.innerHTML = estadoHtml('aviso', '👉', 'Listo para vender.', ' Las líneas vienen con el caso del recorrido (agua x5 + detergente x100). Pulsa "Enviar" y mira la columna "Durante".');
+    sSim.cuerpo.textContent = '—';
+    pintarStockSim(bdSim.stock, null, bdSim.stock);
+
+    // ---------- Quiz ----------
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'Con agua en 118, envías agua x5 + detergente x100 (hay 25). Responde 409. ¿Cuánta agua hay en Oracle?',
+          opciones: ['113: la línea del agua ya se había procesado', '118: el rollback deshizo también el descuento del agua', '0: el rollback vacía el stock', 'Depende de si se llamó a <code>save()</code> en <code>descontarStock</code>'], correcta: 1,
+          explicacion: 'El 113 solo existió en memoria. La excepción salió de <code>crear()</code>, Spring hizo rollback y el <code>UPDATE</code> nunca se confirmó. <code>VentaRollbackTest</code> lo verifica.' },
+        { texto: 'Si <code>StockInsuficienteException</code> heredara de <code>Exception</code> (checked) en lugar de <code>RuntimeException</code>, ¿qué pasaría con la regla por defecto de <code>@Transactional</code>?',
+          opciones: ['Nada cambia: Spring hace rollback con cualquier excepción', 'No habría rollback: por defecto Spring solo lo hace con <code>RuntimeException</code> y <code>Error</code>', 'La aplicación no compilaría', 'Spring respondería 500 pero haría rollback igual'], correcta: 1,
+          explicacion: 'Con excepciones checked, Spring hace commit por defecto (a menos que uses <code>rollbackFor</code>). Por eso la excepción hereda de <code>ConflictException</code>, que es una <code>RuntimeException</code>.' },
+        { texto: 'Escribes <code>venta.getDetalles().add(detalle)</code> sin <code>detalle.setVenta(venta)</code>. ¿Qué ocurre al guardar?',
+          opciones: ['Funciona: <code>cascade = ALL</code> completa la FK', 'Hibernate intenta guardar el detalle con <code>ID_VENTA</code> nulo, porque la FK la decide el lado dueño (<code>DetalleVenta.venta</code>)', 'Se guarda la venta sin total', '<code>orphanRemoval</code> borra el detalle'], correcta: 1,
+          explicacion: 'Con <code>mappedBy</code>, la lista es el lado <strong>inverso</strong>: Hibernate ignora la lista para escribir la FK. Por eso existe <code>agregarDetalle</code>, que sincroniza los dos lados.' },
+        { texto: '<code>ModularityTests</code> falla con <i>Module \'ventas\' depends on non-exposed type ...ProductoService within module \'catalogo\'</i>. ¿Qué corrige el problema sin romper las fronteras?',
+          opciones: ['Inyectar <code>ProductoRepository</code> en lugar de <code>ProductoService</code>', 'Mover <code>Venta</code> al paquete <code>catalogo</code>', 'Un <code>package-info.java</code> con <code>@NamedInterface("producto-service")</code> en <code>catalogo/producto/service</code> (y otro para <code>producto/dto</code>)', 'Borrar <code>ModularityTests</code>'], correcta: 2,
+          explicacion: 'Por defecto, solo el paquete raíz del módulo es API pública. <code>@NamedInterface</code> abre una puerta con nombre y <code>allowedDependencies</code> en <code>ventas</code> declara cuáles puede usar.' },
+        { texto: '¿Por qué <code>VentaRollbackTest</code> <strong>no</strong> lleva <code>@Transactional</code>?',
+          opciones: ['Porque las pruebas con Oracle no admiten transacciones', 'Para que <code>crear()</code> abra y cierre su propia transacción, como en una petición real, y el rollback que se mide sea el suyo', 'Porque así se ejecuta más rápido', 'Porque <code>@SpringBootTest</code> ya es transaccional'], correcta: 1,
+          explicacion: 'Con <code>@Transactional</code> en el test, <code>crear()</code> se uniría a la transacción del test y todo se desharía al final de todas formas: no probarías nada. Y como la venta falla, la base queda limpia sola.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>
