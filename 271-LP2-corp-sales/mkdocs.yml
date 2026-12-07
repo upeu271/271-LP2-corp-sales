@@ -1,0 +1,65 @@
+site_name: "{{PROYECTO}}"
+site_url: "https://upeu271.github.io/271siglacurso-corp-proyecto/"
+repo_url: "https://github.com/upeu271/271siglacurso-corp-proyecto"
+repo_name: "upeu271/271siglacurso-corp-proyecto"
+docs_dir: docs
+
+nav:
+  - Inicio: index.md
+  - Guía de Proyecto Sello:
+      - Guía del proyecto: proyecto-sello/index.md
+      - Brief técnico: proyecto-sello/brief.md
+      - Producto U1: proyecto-sello/u1-producto.md
+      - Producto U2: proyecto-sello/u2-producto.md
+      - Producto U3 / Producto Final: proyecto-sello/u3-producto.md
+      - Matriz de competencias: proyecto-sello/matriz-competencias.md
+  - Silabos:
+      - Silabo 2026-2: silabo_curso_2026_2.md
+      # Descomentar cuando termine la revisión (y quitar la línea del .gitignore):
+      # - Silabo 2027-1: silabo_curso_2027_1.md
+  - "I. {{NOMBRE_UNIDAD_1}}":
+      - "S1 - {{TEMA_S1}}": sesiones/S01_Tema.md
+      - "S2 - {{TEMA_S2}}": sesiones/S02_Tema.md
+      - "S3 - {{TEMA_S3}}": sesiones/S03_Tema.md
+      - "S4 - {{TEMA_S4}}": sesiones/S04_Tema.md
+      - "S5 - Evaluación de la Unidad I": sesiones/S05_Evaluacion_Unidad_1.md
+  - "II. {{NOMBRE_UNIDAD_2}}":
+      - "S6 - {{TEMA_S6}}": sesiones/S06_Tema.md
+      - "S7 - {{TEMA_S7}}": sesiones/S07_Tema.md
+      - "S8 - {{TEMA_S8}}": sesiones/S08_Tema.md
+      - "S9 - {{TEMA_S9}}": sesiones/S09_Tema.md
+      - "S10 - {{TEMA_S10}}": sesiones/S10_Tema.md
+      - "S11 - {{TEMA_S11}}": sesiones/S11_Tema.md
+      - "S12 - Evaluación de la Unidad II": sesiones/S12_Evaluacion_Unidad_2.md
+  - "III. {{NOMBRE_UNIDAD_3}}":
+      - "S13 - {{TEMA_S13}}": sesiones/S13_Tema.md
+      - "S14 - {{TEMA_S14}}": sesiones/S14_Tema.md
+      - "S15 - Evaluación de la Unidad III": sesiones/S15_Evaluacion_Unidad_3.md
+      - "S16 - Continuación de la evaluación de la Unidad III": sesiones/S16_Continuacion_Evaluacion.md
+
+theme:
+  name: material
+  custom_dir: overrides
+  language: es
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.top
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - pymdownx.magiclink
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - toc:
+      permalink: true
+
+plugins:
+  - search
