@@ -7,7 +7,12 @@ import { NotificacionService } from '../../shared/notificacion/notificacion-serv
 import { AuthService } from '../auth/auth-service';
 import { TokenResponse } from '../auth/auth.model';
 import { jwtDePrueba } from '../auth/testing/auth-falso';
-import { MENSAJE_SESION_EXPIRADA, MENSAJE_SIN_PERMISO, authInterceptor } from './auth-interceptor';
+import {
+  MENSAJE_SESION_EXPIRADA,
+  MENSAJE_SIN_PERMISO,
+  authInterceptor,
+  rutaDelBackend,
+} from './auth-interceptor';
 
 const API = environment.apiBaseUrl;
 const PRODUCTOS = `${API}/api/v1/productos`;
@@ -169,5 +174,21 @@ describe('authInterceptor', () => {
     expect(error).toHaveBeenCalled();
     expect(auth.autenticado()).toBe(true);
     expect(navegar).not.toHaveBeenCalled();
+  });
+});
+
+describe('rutaDelBackend (semana 13)', () => {
+  it('con apiBaseUrl absoluta (desarrollo) solo reconoce URLs de esa base', () => {
+    const base = 'http://localhost:8080';
+    expect(rutaDelBackend('http://localhost:8080/api/v1/productos?page=0', base)).toBe(
+      '/api/v1/productos?page=0',
+    );
+    expect(rutaDelBackend('https://cdn.ejemplo.com/x.json', base)).toBeNull();
+  });
+
+  it('con apiBaseUrl vacía (producción detrás de nginx) solo reconoce rutas relativas', () => {
+    expect(rutaDelBackend('/api/v1/productos', '')).toBe('/api/v1/productos');
+    expect(rutaDelBackend('https://cdn.ejemplo.com/x.json', '')).toBeNull();
+    expect(rutaDelBackend('//cdn.ejemplo.com/x.json', '')).toBeNull();
   });
 });

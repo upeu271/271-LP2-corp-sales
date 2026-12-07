@@ -12,13 +12,24 @@ const SIN_TOKEN = ['/api/v1/auth/login', '/api/v1/auth/refresh'];
 export const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta operación.';
 export const MENSAJE_SESION_EXPIRADA = 'Tu sesión expiró. Vuelve a iniciar sesión.';
 
+/**
+ * Ruta de la petición dentro de NUESTRO backend, o null si va a otro sitio.
+ * - apiBaseUrl = 'http://localhost:8080' (desarrollo): la URL debe empezar con esa base.
+ * - apiBaseUrl = '' (producción, semana 13: nginx sirve la SPA y reenvía /api al backend en el MISMO
+ *   origen): solo rutas relativas '/api/...'. "startsWith('')" sería siempre true y el token viajaría
+ *   a cualquier dominio; por eso el caso vacío se trata aparte ('//cdn...' tampoco es relativa).
+ */
+export function rutaDelBackend(url: string, base = environment.apiBaseUrl): string | null {
+  if (base) {
+    return url.startsWith(base) ? url.slice(base.length) : null;
+  }
+  return url.startsWith('/') && !url.startsWith('//') ? url : null;
+}
+
 function necesitaToken(req: HttpRequest<unknown>): boolean {
   // Solo a NUESTRO backend: el token no debe viajar a otros dominios (CDN, APIs de terceros).
-  if (!req.url.startsWith(environment.apiBaseUrl)) {
-    return false;
-  }
-  const ruta = req.url.slice(environment.apiBaseUrl.length).split('?')[0];
-  return !SIN_TOKEN.includes(ruta);
+  const ruta = rutaDelBackend(req.url)?.split('?')[0];
+  return ruta !== undefined && !SIN_TOKEN.includes(ruta);
 }
 
 /**
