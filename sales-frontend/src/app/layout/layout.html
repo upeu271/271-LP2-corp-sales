@@ -1,0 +1,29 @@
+<mat-toolbar class="toolbar">
+  <button matIconButton aria-label="Mostrar u ocultar el menú" (click)="alternarMenu()">
+    <mat-icon>menu</mat-icon>
+  </button>
+  <a routerLink="/inicio" class="marca">Sistema de Ventas</a>
+</mat-toolbar>
+
+<mat-sidenav-container class="contenedor">
+  <mat-sidenav mode="side" [opened]="menuAbierto()" class="sidenav">
+    <mat-nav-list>
+      @for (opcion of opciones; track opcion.ruta) {
+        <a
+          mat-list-item
+          [routerLink]="opcion.ruta"
+          routerLinkActive
+          #rla="routerLinkActive"
+          [activated]="rla.isActive"
+        >
+          <mat-icon matListItemIcon>{{ opcion.icono }}</mat-icon>
+          <span matListItemTitle>{{ opcion.texto }}</span>
+        </a>
+      }
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="contenido">
+    <router-outlet />
+  </mat-sidenav-content>
+</mat-sidenav-container>

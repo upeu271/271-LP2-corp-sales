@@ -1,0 +1,17 @@
+/* Estilos globales. El tema de Angular Material está en material-theme.scss. */
+html,
+body {
+  height: 100%;
+}
+
+.alerta-error {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.snack-error {
+  --mat-snack-bar-container-color: var(--mat-sys-error-container);
+  --mat-snack-bar-supporting-text-color: var(--mat-sys-on-error-container);
+}
