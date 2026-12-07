@@ -1,0 +1,7 @@
+package pe.edu.upeu.sales.ventas.venta.dto;
+
+import java.math.BigDecimal;
+
+public record DetalleVentaResponse(Long productoId, String nombreProducto, Integer cantidad,
+                                   BigDecimal precioUnitario, BigDecimal subtotal) {
+}
