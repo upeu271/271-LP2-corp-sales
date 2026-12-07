@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LP2 · Sistema de Ventas · Explicaciones interactivas</title>
+  <meta name="description" content="Mapa de las 16 semanas del curso Lenguaje de Programación II con tu progreso en las explicaciones interactivas.">
+  <link rel="stylesheet" href="assets/curso.css">
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="indice" href="#">📘 Índice en GitHub</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta" data-dato="semestre"></span>
+      <h1>Lenguaje de Programación II</h1>
+      <p>En 16 semanas construyes un <strong>Sistema de Ventas</strong> Full-Stack: backend REST con Spring Boot y Oracle, una SPA con Angular, seguridad JWT, optimización y pruebas. Cada semana tiene una guía paso a paso, una rama con el código resuelto y una explicación interactiva.</p>
+      <div class="tarjeta" style="display:flex;gap:1.5rem;flex-wrap:wrap;align-items:center">
+        <div>
+          <div class="estado-semana">Tu progreso en este navegador</div>
+          <div style="font-size:1.8rem;font-weight:700" data-progreso-total>0 %</div>
+        </div>
+        <div style="flex:1 1 240px">
+          <div class="barra-progreso" style="height:10px" role="progressbar" aria-label="Progreso total" aria-valuemin="0" aria-valuemax="100" data-progreso-barra><span></span></div>
+          <div class="estado-semana" style="margin-top:.4rem">70 % por recorrer los pasos del diagrama y 30 % por el quiz de cada semana publicada.</div>
+        </div>
+        <button class="boton chico" type="button" data-accion="reiniciar">Borrar mi progreso</button>
+      </div>
+    </div>
+
+    <div data-unidades></div>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU · El progreso se guarda solo en tu navegador (localStorage).
+    </div>
+  </footer>
+
+  <script src="assets/calendario.js"></script>
+  <script src="assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var C = window.CURSO;
+    var el = Curso.el;
+    var nn = function (n) { return String(n).padStart(2, '0'); };
+
+    document.querySelector('[data-dato="semestre"]').textContent = 'Semestre ' + C.semestre + ' · UPeU · EP Ingeniería de Sistemas';
+    document.querySelector('[data-enlace="indice"]').href = C.urlRepo + '/blob/main/curso/README.md';
+
+    function dibujar() {
+      var cont = document.querySelector('[data-unidades]');
+      cont.innerHTML = '';
+      var suma = 0, publicadas = 0;
+
+      C.unidades.forEach(function (u) {
+        var lista = el('ul', { class: 'semanas' });
+        C.semanas.filter(function (s) { return s.unidad === u.numero; }).forEach(function (s) {
+          var pct = s.publicada ? Curso.progreso.porcentaje(s.numero) : 0;
+          if (s.publicada) { suma += pct; publicadas++; }
+          var p = Curso.progreso.de(s.numero);
+          var detalle = !s.publicada ? 'Próximamente'
+            : (p.pasosVistos.length + '/' + (p.totalPasos || '–') + ' pasos · quiz ' + (p.quiz ? p.quiz.correctas + '/' + p.quiz.total : 'pendiente'));
+          var barra = el('div', { class: 'barra-progreso', 'aria-hidden': 'true' }, [el('span', { style: 'width:' + pct + '%' })]);
+          var hijos = [
+            el('span', { class: 'num', texto: 'Semana ' + s.numero + (s.evaluacion ? ' · evaluación' : '') }),
+            el('span', { class: 'tema', texto: s.tema }),
+            el('span', { class: 'fecha', texto: 'Lunes ' + s.fecha }),
+            el('span', { class: 'estado-semana', texto: detalle }),
+            barra
+          ];
+          var clase = 'semana' + (s.publicada ? '' : ' pendiente') + (s.evaluacion ? ' eval' : '');
+          var tarjeta = s.publicada
+            ? el('a', { class: clase, href: 'semana-' + nn(s.numero) + '/index.html', 'aria-label': 'Semana ' + s.numero + ': ' + s.tema + ', ' + pct + ' % completado' }, hijos)
+            : el('div', { class: clase }, hijos);
+          lista.appendChild(el('li', {}, [tarjeta]));
+        });
+        cont.appendChild(el('section', { class: 'unidad', 'aria-labelledby': 'u' + u.numero }, [
+          el('h2', { id: 'u' + u.numero, texto: 'Unidad ' + u.numero + ' · ' + u.nombre }),
+          lista
+        ]));
+      });
+
+      var total = publicadas ? Math.round(suma / publicadas) : 0;
+      document.querySelector('[data-progreso-total]').textContent = total + ' %';
+      var b = document.querySelector('[data-progreso-barra]');
+      b.setAttribute('aria-valuenow', total);
+      b.firstElementChild.style.width = total + '%';
+    }
+
+    document.querySelector('[data-accion="reiniciar"]').addEventListener('click', function () {
+      C.semanas.forEach(function (s) { Curso.almacen.borrar('semana-' + nn(s.numero)); });
+      dibujar();
+    });
+    dibujar();
+  })();
+  </script>
+</body>
+</html>
