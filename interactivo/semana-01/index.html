@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 1 · Arquitectura backend REST · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Recorre una petición HTTP por las capas de un backend Spring Boot, experimenta con el arranque y las respuestas, y pon a prueba lo aprendido.">
+  <link rel="stylesheet" href="../assets/curso.css">
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 1 · Semana 1 · <span data-dato="fecha"></span></span>
+      <h1>Arquitectura backend REST profesional</h1>
+      <p>Sigue el viaje de <code>GET /api/v1/categorias</code> desde el cliente hasta Oracle y de vuelta como DTO. Después rompe el backend a propósito en el laboratorio y comprueba lo que entendiste con el quiz.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-01</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. El viaje de una petición</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. El círculo es tu petición; su color dice qué lleva encima.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama de capas (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 900 230" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Capas del backend</title>
+          <desc id="svg-desc">Cliente, CategoriaController, CategoriaService, CategoriaRepository, Hibernate con JDBC y Oracle, de izquierda a derecha. La petición viaja por arriba y la respuesta vuelve por abajo.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <!-- flechas de ida (arriba) y vuelta (abajo) -->
+          <g data-flechas></g>
+          <g data-nodos></g>
+          <g class="paquete" data-paquete>
+            <circle r="15" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>GET</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Laboratorio ===================== -->
+    <section id="laboratorio" aria-labelledby="t-lab">
+      <h2 id="t-lab">2. Laboratorio: arranca, pide y rompe</h2>
+      <p class="bajada">Cambia el estado del ambiente y la ruta. Las respuestas son las que da el <code>sales-backend</code> real de la rama <code>semana-01</code>.</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta" data-lab onsubmit="return false">
+          <fieldset class="campo">
+            <legend>Contenedor <code>sales-oracle</code></legend>
+            <div class="opciones">
+              <label><input type="radio" name="oracle" value="arriba" checked> Encendido (healthy)</label>
+              <label><input type="radio" name="oracle" value="apagado"> Apagado antes de arrancar</label>
+              <label><input type="radio" name="oracle" value="cae"> Se cae con la app corriendo</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="campo">
+            <legend>Script <code>db/01_catalogo.sql</code></legend>
+            <div class="opciones">
+              <label><input type="radio" name="tablas" value="si" checked> Se ejecutó (tablas creadas)</label>
+              <label><input type="radio" name="tablas" value="no"> No se ejecutó (volumen viejo)</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="campo">
+            <legend>Perfil activo</legend>
+            <div class="opciones">
+              <label><input type="radio" name="perfil" value="dev" checked> <code>dev</code></label>
+              <label><input type="radio" name="perfil" value="ninguno"> Ninguno (borraste <code>profiles.active</code>)</label>
+            </div>
+          </fieldset>
+
+          <div class="campo">
+            <label for="lab-ruta">Petición</label>
+            <select id="lab-ruta" name="ruta">
+              <option value="hello">GET /api/v1/hello</option>
+              <option value="categorias" selected>GET /api/v1/categorias</option>
+              <option value="productos">GET /api/v1/productos</option>
+              <option value="health">GET /actuator/health</option>
+              <option value="apidocs">GET /v3/api-docs</option>
+              <option value="clientes">GET /api/v1/clientes</option>
+            </select>
+          </div>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>Arranque</h3>
+          <div data-lab-arranque></div>
+          <h3>Capas que intervienen</h3>
+          <ul class="capas" data-lab-capas></ul>
+          <h3>Respuesta</h3>
+          <div class="http-linea" data-lab-estado></div>
+          <pre data-lab-cuerpo></pre>
+          <p class="bajada" style="margin-top:.75rem" data-lab-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">3. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 1;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    // ---------- Diagrama ----------
+    var nodos = [
+      { id: 'cli', titulo: 'Cliente', sub: 'curl · Swagger' },
+      { id: 'ctl', titulo: 'Controller', sub: 'HTTP ↔ Java' },
+      { id: 'srv', titulo: 'Service', sub: '@Transactional' },
+      { id: 'rep', titulo: 'Repository', sub: 'JpaRepository' },
+      { id: 'orm', titulo: 'Hibernate', sub: 'ojdbc11' },
+      { id: 'bd', titulo: 'Oracle', sub: 'SALES_APP' }
+    ];
+    var ANCHO = 120, ALTO = 64, Y = 83, X0 = 15, PASO = 147;
+    function cx(i) { return X0 + i * PASO + ANCHO / 2; }
+
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = {};
+    var refFlecha = {};
+
+    nodos.forEach(function (n, i) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo');
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', X0 + i * PASO); r.setAttribute('y', Y);
+      r.setAttribute('width', ANCHO); r.setAttribute('height', ALTO); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', cx(i)); t.setAttribute('y', Y + 28); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', cx(i)); s.setAttribute('y', Y + 47); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo[n.id] = g;
+    });
+
+    function flecha(i, ida) {
+      var p = document.createElementNS(NS, 'path');
+      var x1 = X0 + i * PASO + ANCHO, x2 = X0 + (i + 1) * PASO;
+      var y = ida ? Y + 18 : Y + ALTO - 18;
+      p.setAttribute('d', ida ? 'M' + (x1 + 2) + ',' + y + ' L' + (x2 - 4) + ',' + y : 'M' + (x2 - 2) + ',' + y + ' L' + (x1 + 4) + ',' + y);
+      p.setAttribute('class', 'flecha ' + (ida ? 'ida' : 'vuelta'));
+      p.setAttribute('marker-end', 'url(#punta)');
+      gFlechas.appendChild(p);
+      return p;
+    }
+    for (var i = 0; i < nodos.length - 1; i++) {
+      refFlecha['ida' + i] = flecha(i, true);
+      refFlecha['vuelta' + i] = flecha(i, false);
+    }
+    // etiquetas de ida / vuelta
+    [['petición →', 40], ['← respuesta', 205]].forEach(function (e) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', 450); t.setAttribute('y', e[1]); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('style', 'fill: var(--texto-suave); font-size: 12px; font-family: var(--fuente)');
+      t.textContent = e[0];
+      gFlechas.appendChild(t);
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var colores = { peticion: 'var(--acento)', entidad: 'var(--aviso)', dto: 'var(--ok)', sql: '#7c3aed' };
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre><code>' + esc(texto) + '</code></pre>';
+    }
+
+    var pasos = [
+      { titulo: 'El cliente envía la petición', nodo: 0, ida: true, carga: 'peticion', etiqueta: 'GET',
+        html: '<p>Un cliente (curl, Swagger UI o, desde la semana 7, la SPA) pide la lista de categorías. La ruta lleva la <strong>versión del contrato</strong>: <code>/api/v1</code>.</p>' +
+          codigo('terminal', 'curl http://localhost:8080/api/v1/categorias') },
+      { titulo: 'El controlador traduce HTTP a Java', nodo: 1, ida: true, carga: 'peticion', etiqueta: 'GET',
+        html: '<p>Spring busca qué método atiende <code>GET /api/v1/categorias</code> y llega a <code>CategoriaController.listar()</code>. El controlador <strong>no tiene lógica de negocio</strong>: solo delega y arma la respuesta HTTP.</p>' +
+          codigo('catalogo/categoria/controller/CategoriaController.java', '@RestController\n@RequestMapping("/api/v1/categorias")\n@RequiredArgsConstructor\npublic class CategoriaController {\n    private final CategoriaService categoriaService;\n\n    @GetMapping\n    public ResponseEntity<List<CategoriaResponse>> listar() {\n        return ResponseEntity.ok(categoriaService.listar());\n    }\n}') },
+      { titulo: 'El servicio abre la transacción', nodo: 2, ida: true, carga: 'peticion', etiqueta: 'GET',
+        html: '<p>El servicio es el dueño de las reglas y del límite transaccional. Como solo lee, usa <code>readOnly = true</code>: Hibernate no necesita vigilar cambios.</p>' +
+          codigo('catalogo/categoria/service/CategoriaServiceImpl.java', '@Override\n@Transactional(readOnly = true)\npublic List<CategoriaResponse> listar() {\n    return categoriaRepository.findAll()   // ← siguiente paso\n            .stream().map(this::toResponse).toList();\n}') },
+      { titulo: 'El repositorio: la única puerta a la base', nodo: 3, ida: true, carga: 'peticion', etiqueta: 'find',
+        html: '<p>No escribiste ninguna implementación: <code>JpaRepository</code> ya trae <code>findAll()</code>, <code>findById()</code>, <code>save()</code>… Spring Data genera la clase en tiempo de ejecución.</p>' +
+          codigo('catalogo/categoria/repository/CategoriaRepository.java', 'public interface CategoriaRepository extends JpaRepository<Categoria, Long> {\n}') },
+      { titulo: 'Hibernate genera el SQL', nodo: 4, ida: true, carga: 'sql', etiqueta: 'SQL',
+        html: '<p>El ORM convierte la llamada en SQL usando el mapeo de la entidad y lo envía por el driver JDBC <code>ojdbc11</code>. Este es el SQL real que aparece en la consola gracias a <code>show-sql: true</code>:</p>' +
+          codigo('consola de spring-boot:run', 'Hibernate: \n    select\n        c1_0.id,\n        c1_0.descripcion,\n        c1_0.nombre \n    from\n        categorias c1_0') },
+      { titulo: 'Oracle responde con filas', nodo: 5, ida: true, carga: 'sql', etiqueta: 'SQL',
+        html: '<p>Oracle ejecuta la consulta sobre <code>SALES_APP.CATEGORIAS</code>, la tabla que creó <code>db/01_catalogo.sql</code>. Con <code>ddl-auto: validate</code> Hibernate no creó nada: solo verificó al arrancar que la tabla coincide con la entidad.</p>' +
+          codigo('db/01_catalogo.sql', 'CREATE TABLE SALES_APP.CATEGORIAS (\n    ID          NUMBER(19) GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,\n    NOMBRE      VARCHAR2(80 CHAR)  NOT NULL,\n    DESCRIPCION VARCHAR2(200 CHAR),\n    CONSTRAINT UK_CATEGORIAS_NOMBRE UNIQUE (NOMBRE)\n);') },
+      { titulo: 'Las filas se convierten en entidades', nodo: 3, ida: false, carga: 'entidad', etiqueta: 'ENT',
+        html: '<p>Hibernate arma un objeto <code>Categoria</code> por fila. La entidad es el <strong>espejo de la tabla</strong>: si mañana la tabla tiene columnas internas, la entidad también las tendrá. Por eso <strong>no debe salir</strong> del backend.</p>' +
+          codigo('catalogo/categoria/entity/Categoria.java', '@Entity\n@Table(name = "CATEGORIAS")\npublic class Categoria {\n    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)\n    private Long id;\n    @Column(name = "NOMBRE", nullable = false, unique = true, length = 80)\n    private String nombre;\n    @Column(name = "DESCRIPCION", length = 200)\n    private String descripcion;\n}') },
+      { titulo: 'El servicio mapea entidad → DTO', nodo: 2, ida: false, carga: 'dto', etiqueta: 'DTO',
+        html: '<p>Antes de cerrar la transacción, el servicio copia lo que el contrato necesita a un <strong>DTO</strong>. En la semana 1 es un <code>record</code>: inmutable, con <code>equals</code>, <code>hashCode</code> y <code>toString</code> gratis.</p>' +
+          codigo('catalogo/categoria/dto/CategoriaResponse.java', 'public record CategoriaResponse(Long id, String nombre, String descripcion) {\n}') +
+          codigo('CategoriaServiceImpl.java', 'private CategoriaResponse toResponse(Categoria categoria) {\n    return new CategoriaResponse(categoria.getId(), categoria.getNombre(), categoria.getDescripcion());\n}') },
+      { titulo: 'El controlador responde 200 con JSON', nodo: 1, ida: false, carga: 'dto', etiqueta: '200',
+        html: '<p><code>ResponseEntity.ok(...)</code> fija el estado <strong>200 OK</strong> y Jackson serializa la lista de DTO a JSON.</p>' +
+          codigo('respuesta HTTP', 'HTTP/1.1 200\nContent-Type: application/json\n\n[{"id":1,"nombre":"Bebidas","descripcion":"Gaseosas, jugos y agua"},\n {"id":2,"nombre":"Abarrotes","descripcion":"Arroz, azúcar, aceite y menestras"},\n {"id":3,"nombre":"Limpieza","descripcion":"Detergentes y artículos de aseo"}]') },
+      { titulo: 'El cliente recibe el contrato, no la tabla', nodo: 0, ida: false, carga: 'dto', etiqueta: 'JSON',
+        html: '<p>El cliente solo conoce el contrato <code>v1</code>, documentado en <code>/v3/api-docs</code> y visible en <code>/swagger-ui.html</code>. Puedes cambiar tablas, entidades o consultas sin romperlo, siempre que el DTO se mantenga. 🎯</p>' }
+    ];
+
+    function mostrar(i, paso) {
+      // nodos
+      nodos.forEach(function (n, k) {
+        refNodo[n.id].classList.toggle('activo', k === paso.nodo);
+      });
+      // nodos visitados y flechas recorridas hasta este paso
+      var visitados = {};
+      Object.keys(refFlecha).forEach(function (k) { refFlecha[k].classList.remove('activa'); });
+      for (var j = 0; j <= i; j++) {
+        var p = pasos[j];
+        visitados[p.nodo] = true;
+        if (j > 0) {
+          var prev = pasos[j - 1].nodo;
+          if (p.ida && p.nodo > prev) refFlecha['ida' + prev].classList.add('activa');
+          if (!p.ida && p.nodo < prev) refFlecha['vuelta' + p.nodo].classList.add('activa');
+        }
+      }
+      nodos.forEach(function (n, k) { refNodo[n.id].classList.toggle('visitado', !!visitados[k] && k !== paso.nodo); });
+      // paquete
+      var y = paso.ida ? 40 : 190;
+      paquete.setAttribute('transform', 'translate(' + cx(paso.nodo) + ',' + y + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ---------- Laboratorio ----------
+    var form = document.querySelector('[data-lab]');
+    var salida = {
+      arranque: document.querySelector('[data-lab-arranque]'),
+      capas: document.querySelector('[data-lab-capas]'),
+      estado: document.querySelector('[data-lab-estado]'),
+      cuerpo: document.querySelector('[data-lab-cuerpo]'),
+      leccion: document.querySelector('[data-lab-leccion]')
+    };
+    var CAPAS = ['Cliente', 'Controller', 'Service', 'Repository', 'Hibernate + JDBC', 'Oracle', 'Actuator', 'SpringDoc'];
+
+    var RESP = {
+      hello: { capas: ['Cliente', 'Controller'], codigo: 200, tipo: 'text/plain', cuerpo: 'Hola Sistema de Ventas',
+        leccion: 'El endpoint de verificación no toca la base: sirve para saber que la aplicación está viva, aunque Oracle falle.' },
+      categorias: { capas: ['Cliente', 'Controller', 'Service', 'Repository', 'Hibernate + JDBC', 'Oracle'], bd: true, codigo: 200, tipo: 'application/json',
+        cuerpo: '[{"id":1,"nombre":"Bebidas","descripcion":"Gaseosas, jugos y agua"},\n {"id":2,"nombre":"Abarrotes","descripcion":"Arroz, azúcar, aceite y menestras"},\n {"id":3,"nombre":"Limpieza","descripcion":"Detergentes y artículos de aseo"}]',
+        leccion: 'Recorre todas las capas. Lo que ves es el DTO CategoriaResponse, no la entidad.' },
+      productos: { capas: ['Cliente', 'Controller', 'Service', 'Repository', 'Hibernate + JDBC', 'Oracle'], bd: true, codigo: 200, tipo: 'application/json',
+        cuerpo: '[{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120},\n {"id":2,"nombre":"Gaseosa 1.5 L","precio":6.9,"stock":60},\n {"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40},\n {"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35},\n {"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25}]',
+        leccion: 'La tabla PRODUCTOS tiene ID_CATEGORIA, pero no aparece: la entidad todavía no lo mapea (eso es la semana 3).' },
+      health: { capas: ['Cliente', 'Actuator', 'Hibernate + JDBC', 'Oracle'], codigo: 200, tipo: 'application/json',
+        cuerpo: '{"components":{"db":{"details":{"database":"Oracle","validationQuery":"isValid()"},"status":"UP"},\n  "diskSpace":{"status":"UP"},"ping":{"status":"UP"}, ...},\n "status":"UP"}',
+        leccion: 'El componente "db" con status UP es tu evidencia de que el ORM llegó a Oracle.' },
+      apidocs: { capas: ['Cliente', 'SpringDoc'], codigo: 200, tipo: 'application/json',
+        cuerpo: '{"openapi":"3.1.0",\n "info":{"title":"Sistema de Ventas API","description":"Contrato REST del backend del sistema de ventas (LP2)","version":"v1"},\n "paths":{"/api/v1/productos":{...},"/api/v1/hello":{...},"/api/v1/categorias":{...}}, ...}',
+        leccion: 'SpringDoc genera el contrato leyendo tus controladores y anotaciones (@Tag, @Operation). No lo escribes a mano.' },
+      clientes: { capas: ['Cliente'], codigo: 404, tipo: 'application/json',
+        cuerpo: '{"timestamp":"2026-12-07T20:08:16.177Z","status":404,"error":"Not Found",\n "trace":"org.springframework.web.servlet.resource.NoResourceFoundException: No static resource api/v1/clientes ...\\n\\tat org.springframework.web.servlet.resource.ResourceHttpRequestHandler.handleRequest(...)\\n\\tat ...",\n "message":"No static resource api/v1/clientes.","path":"/api/v1/clientes"}',
+        leccion: '¿Ves la traza "trace"? En desarrollo DevTools la incluye; en producción es una fuga de información. La semana 2 la reemplazas con un manejador global de excepciones.' }
+    };
+    var TEXTO_ESTADO = { 200: 'OK', 404: 'Not Found', 500: 'Internal Server Error', 503: 'Service Unavailable' };
+
+    function estado(clase, icono, titulo, detalle) {
+      return '<div class="estado ' + clase + '"><span class="icono" aria-hidden="true">' + icono + '</span><div><strong>' + titulo + '</strong>' + detalle + '</div></div>';
+    }
+
+    function simular() {
+      var oracle = form.oracle.value, tablas = form.tablas.value, perfil = form.perfil.value, ruta = form.ruta.value;
+      var r = RESP[ruta];
+      var arranca = true, motivo = '', falla = null;
+
+      if (perfil === 'ninguno') {
+        arranca = false; falla = 'Hibernate + JDBC';
+        motivo = estado('error', '⛔', 'La aplicación no arranca.', '<code>Failed to configure a DataSource: \'url\' attribute is not specified</code>. Sin el perfil <code>dev</code> no se carga <code>application-dev.yml</code>, que es donde está la conexión.');
+      } else if (oracle === 'apagado') {
+        arranca = false; falla = 'Oracle';
+        motivo = estado('error', '⛔', 'La aplicación no arranca.', 'Hibernate necesita conectarse a Oracle al iniciar (para conocer la base y validar el esquema) y no hay nadie escuchando: <code>ORA-12541: No se puede conectar. No hay ningún listener en host localhost port 1521</code> → <code>Application run failed</code>.');
+      } else if (tablas === 'no') {
+        arranca = false; falla = 'Hibernate + JDBC';
+        motivo = estado('error', '⛔', 'La aplicación no arranca.', 'Oracle responde, pero <code>ddl-auto: validate</code> falla: <code>Schema validation: missing table [categorias]</code>. El script solo corre al crear el volumen: <code>docker compose -f compose-dev.yml down -v</code> y vuelve a levantarlo.');
+      } else if (oracle === 'cae') {
+        motivo = estado('aviso', '⚠️', 'La aplicación arrancó, pero Oracle se cayó después.', 'Las rutas que no usan la base siguen respondiendo; las que sí, fallan.');
+      } else {
+        motivo = estado('ok', '✅', 'Started SalesBackendApplication', 'Tomcat escucha en el puerto 8080 y el esquema de Oracle coincide con las entidades.');
+      }
+      salida.arranque.innerHTML = motivo;
+
+      var codigo, cuerpo, tipo, capasUsadas = r.capas.slice(), leccion = r.leccion;
+      if (!arranca) {
+        codigo = null; capasUsadas = ['Cliente'];
+        cuerpo = 'curl: (7) Failed to connect to localhost port 8080: Connection refused';
+        leccion = 'Si la aplicación no arranca, no hay nadie escuchando: ni siquiera /api/v1/hello responde. Lee siempre el primer error del log.';
+      } else if (oracle === 'cae' && (r.bd || ruta === 'health')) {
+        if (ruta === 'health') {
+          codigo = 503; tipo = 'application/json';
+          cuerpo = '{"components":{"db":{"details":{"error":"org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection"},"status":"DOWN"}, ...},\n "status":"DOWN"}';
+          leccion = 'Actuator responde 503 cuando un componente está DOWN. Así un orquestador (Docker, Kubernetes) sabe que esta instancia no está sana.';
+        } else {
+          codigo = 500; tipo = 'application/json';
+          cuerpo = '(espera de ~30 s: Hikari intenta obtener una conexión)\n\n{"timestamp":"...","status":500,"error":"Internal Server Error",\n "trace":"org.springframework.transaction.CannotCreateTransactionException: Could not open JPA EntityManager for transaction ...",\n "path":"/api/v1/' + ruta + '"}';
+          leccion = 'El primer paso que necesita la base es abrir la transacción del servicio, y ahí falla tras 30 s de espera. Llega al cliente como un 500 genérico; un manejador global (semana 2) lo convertiría en un mensaje controlado.';
+        }
+        falla = 'Oracle';
+      } else {
+        codigo = r.codigo; cuerpo = r.cuerpo; tipo = r.tipo;
+      }
+
+      salida.capas.innerHTML = '';
+      CAPAS.forEach(function (c) {
+        var li = document.createElement('li');
+        li.textContent = c;
+        if (c === falla) li.className = 'falla';
+        else if (capasUsadas.indexOf(c) >= 0) li.className = 'usada';
+        salida.capas.appendChild(li);
+      });
+
+      salida.estado.innerHTML = codigo
+        ? '<span class="c' + String(codigo)[0] + '">HTTP/1.1 ' + codigo + ' ' + TEXTO_ESTADO[codigo] + '</span> · <span>' + tipo + '</span>'
+        : '<span class="c5">Sin respuesta HTTP</span>';
+      salida.cuerpo.textContent = cuerpo;
+      salida.leccion.textContent = '💡 ' + leccion;
+    }
+    form.addEventListener('change', simular);
+    simular();
+
+    // ---------- Quiz ----------
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: '¿Qué capa debe definir <code>@Transactional(readOnly = true)</code> en <code>listar()</code>?',
+          opciones: ['El controlador', 'El servicio', 'El repositorio', 'La entidad'], correcta: 1,
+          explicacion: 'El servicio es el dueño de la operación de negocio y, por lo tanto, de su límite transaccional.' },
+        { texto: 'La tabla PRODUCTOS tiene la columna <code>ID_CATEGORIA</code>, pero el JSON de <code>/api/v1/productos</code> no la muestra. ¿Por qué?',
+          opciones: ['Oracle la oculta por seguridad', 'Jackson ignora columnas numéricas', 'Ni la entidad ni el DTO la mapean todavía', 'Hay que activar <code>show-sql</code>'], correcta: 2,
+          explicacion: 'Con <code>validate</code> pueden existir columnas que la entidad no usa. Lo que sale es solo lo que tiene el DTO.' },
+        { texto: 'Borraste <code>spring.profiles.active: dev</code> de <code>application.yml</code>. ¿Qué pasa al arrancar?',
+          opciones: ['Arranca igual con valores por defecto', 'No arranca: no hay URL de conexión', 'Arranca pero sin Swagger', 'Usa automáticamente el perfil <code>prod</code>'], correcta: 1,
+          explicacion: 'La conexión vive en <code>application-dev.yml</code>. Sin ese perfil, Spring no sabe a qué base conectarse.' },
+        { texto: '¿Cuál es la mejor evidencia de que el ORM está conectado a Oracle?',
+          opciones: ['Que <code>/api/v1/hello</code> responda 200', 'Que compile con <code>mvnw compile</code>', 'El componente <code>db</code> en <code>UP</code> de <code>/actuator/health</code>', 'Que Swagger abra'], correcta: 2,
+          explicacion: 'Hello y Swagger no tocan la base. El health check de <code>db</code> sí valida la conexión real.' },
+        { texto: 'Necesitas cambiar <code>precio</code> por un objeto <code>{monto, moneda}</code> sin romper a los clientes actuales. ¿Qué haces?',
+          opciones: ['Cambias el DTO de <code>/api/v1</code> y avisas por correo', 'Publicas el nuevo formato en <code>/api/v2/productos</code> y mantienes <code>v1</code>', 'Devuelves la entidad para que tenga ambos campos', 'Cambias la columna en Oracle'], correcta: 1,
+          explicacion: 'El versionado en la ruta permite evolucionar el contrato sin romper a quien ya lo usa.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>
