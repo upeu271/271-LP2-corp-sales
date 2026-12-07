@@ -3,11 +3,12 @@
   "proyecto": "Sistema de Ventas",
   "semestre": "2027-1",
   "repositorio": "upeu271/271-LP2-corp-sales",
-  "urlPages": "https://upeu271.github.io/271-LP2-corp-sales/interactivo/",
+  "urlPages": "https://upeu271.github.io/271-LP2-corp-sales/",
   "duracionSesionHoras": 4,
   "horasTeoria": 2,
   "horasPractica": 2,
   "horasAutonomas": 1.5,
+  "minutosMeditacion": "3–5",
   "ruta": [
     { "bloque": "Reto de arranque", "peso": 10 },
     { "bloque": "Teoría en corto + explicación interactiva", "peso": 70 },
