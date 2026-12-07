@@ -51,6 +51,11 @@
 
 ---
 
+> [!TIP]
+> **Material del curso Lenguaje de Programación II:** [índice de las 16 semanas](curso/README.md) (guías paso a paso, ramas `semana-NN` y [explicaciones interactivas](https://upeu271.github.io/271-LP2-corp-sales/interactivo/)).
+
+---
+
 ## Descripción general
 
 **{{PROYECTO}}** es {{QUE_ES_Y_PARA_QUIEN}}:

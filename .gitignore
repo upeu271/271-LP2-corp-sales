@@ -11,3 +11,6 @@ docs/examenes/*
 # Sílabo 2027-1: en revisión. Quitar esta línea para subirlo.
 docs/**/silabo_*_2027_1.md
 docs/silabo_*_2027_1.md
+
+# IDE
+.idea/
