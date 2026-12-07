@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 7 · Arquitectura SPA con Angular · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Sigue la eliminación de una categoría por los componentes, servicios e interceptores de la SPA Angular hasta el 409 del backend, prueba CORS y errores en el laboratorio y pon a prueba lo aprendido.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .flecha.vuelta.activa.error { stroke: var(--error); }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .zona { fill: none; stroke: var(--borde); stroke-width: 1.5; stroke-dasharray: 6 5; }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 11px; font-family: var(--fuente); }
+
+    /* Maqueta de la pantalla de la SPA */
+    .maqueta { border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; background: var(--superficie); font-size: .88rem; position: relative; }
+    .maqueta .m-barra { background: #0b5cbf; color: #fff; padding: .45rem .75rem; font-weight: 600; display: flex; gap: .5rem; align-items: center; }
+    .maqueta .m-cuerpo { padding: .75rem; min-height: 150px; }
+    .maqueta .m-titulo { font-weight: 700; font-size: 1.05rem; margin: 0 0 .5rem; }
+    .maqueta .m-alerta { background: var(--error-suave); color: var(--error); border-radius: 6px; padding: .5rem .7rem; margin: 0 0 .6rem; }
+    .maqueta .m-campo { border: 1px solid var(--borde); border-radius: 6px; padding: .35rem .6rem; margin: .4rem 0 .1rem; color: var(--texto-suave); }
+    .maqueta .m-campo.invalido { border-color: var(--error); color: var(--error); }
+    .maqueta .m-ayuda { font-size: .78rem; color: var(--error); margin: 0 0 .4rem; }
+    .maqueta .m-gris { opacity: .55; }
+    .maqueta table { width: 100%; border-collapse: collapse; }
+    .maqueta th, .maqueta td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--borde); }
+    .maqueta th { font-size: .78rem; color: var(--texto-suave); }
+    .maqueta .m-snack { margin: .5rem .75rem .75rem; padding: .5rem .7rem; border-radius: 6px; background: #2b3138; color: #f1f4f8; }
+    .maqueta .m-snack.error { background: var(--error-suave); color: var(--error); border: 1px solid var(--error); }
+    .maqueta .m-dialogo { border: 1px solid var(--borde); border-radius: 12px; padding: .6rem .8rem; margin: .4rem 0; background: var(--superficie-2); }
+    .red { list-style: none; padding: 0; margin: .4rem 0 .9rem; font-family: var(--mono); font-size: .82rem; }
+    .red li { padding: .25rem .5rem; border-left: 3px solid var(--borde); margin-bottom: .25rem; background: var(--superficie-2); border-radius: 0 6px 6px 0; overflow-wrap: anywhere; }
+    .red li.ok { border-left-color: var(--ok); }
+    .red li.mal { border-left-color: var(--error); }
+    .red li.nada { border-left-color: var(--borde); font-family: var(--fuente); color: var(--texto-suave); }
+    pre.compacto { white-space: pre-wrap; word-break: break-word; }
+    .lab select { width: 100%; max-width: 100%; }
+    .lab .opciones label { max-width: 100%; }
+    main :not(pre) > code { overflow-wrap: anywhere; }
+    .lab .opciones code { white-space: normal; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 2 · Semana 7 · <span data-dato="fecha"></span></span>
+      <h1>Creación y arquitectura de la SPA</h1>
+      <p>Sigue el clic en <strong>Eliminar</strong> de la categoría "Bebidas" desde la ruta lazy hasta el <code>409</code> del backend, pasando por el diálogo, el servicio y los dos interceptores. Después provoca CORS, backend caído y errores de validación en el laboratorio, y comprueba lo que entendiste con el quiz.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-07</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. Eliminar una categoría, pieza por pieza</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. El círculo es lo que viaja; su color dice qué es: azul petición, morado preflight, rojo error.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama de la SPA y el backend (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 980 240" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Piezas de la SPA Angular y el backend</title>
+          <desc id="svg-desc">De izquierda a derecha: Router con rutas lazy, CategoriaList, ConfirmDialog, CategoriaService, traceIdInterceptor, errorInterceptor, el navegador con fetch y CORS, y el backend en el puerto 8080. Las seis primeras piezas viven en el navegador dentro de la SPA. La petición viaja por arriba y la respuesta vuelve por abajo.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <rect class="zona" x="4" y="62" width="716" height="106" rx="12"></rect>
+          <text class="rotulo" x="12" y="182">SPA Angular · http://localhost:4200</text>
+          <rect class="zona" x="851" y="62" width="125" height="106" rx="12"></rect>
+          <text class="rotulo" x="858" y="182">sales-backend</text>
+          <g data-flechas></g>
+          <g data-nodos></g>
+          <g class="paquete" data-paquete>
+            <circle r="16" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>URL</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Laboratorio ===================== -->
+    <section id="laboratorio" aria-labelledby="t-lab">
+      <h2 id="t-lab">2. Laboratorio: usa la SPA y rómpela</h2>
+      <p class="bajada">Elige desde dónde sirves el frontend, si el backend está arriba, cómo quedó <code>app.config.ts</code> y qué haces en la pantalla. Los mensajes, códigos y líneas de consola son los que dio la rama <code>semana-07</code> real (backend en 8080 con las 4 categorías iniciales).</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-lab onsubmit="return false">
+          <fieldset class="campo">
+            <legend>Frontend servido desde</legend>
+            <div class="opciones">
+              <label><input type="radio" name="origen" value="4200" checked> <code>ng serve</code> → localhost:4200</label>
+              <label><input type="radio" name="origen" value="4300"> <code>ng serve --port 4300</code></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="campo">
+            <legend>Backend <code>sales-backend</code></legend>
+            <div class="opciones">
+              <label><input type="radio" name="backend" value="arriba" checked> Corriendo en 8080</label>
+              <label><input type="radio" name="backend" value="apagado"> Apagado</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="campo">
+            <legend><code>app.config.ts</code></legend>
+            <div class="opciones">
+              <label><input type="radio" name="config" value="con" checked> <code>provideHttpClient(withInterceptors([...]))</code></label>
+              <label><input type="radio" name="config" value="sin"> Sin <code>provideHttpClient</code></label>
+            </div>
+          </fieldset>
+
+          <div class="campo">
+            <label for="lab-accion">Qué haces en la pantalla</label>
+            <select id="lab-accion" name="accion">
+              <option value="listar" selected>Entrar a Categorías (listar)</option>
+              <option value="eliminarBebidas">Eliminar "Bebidas" (tiene 3 productos)</option>
+              <option value="eliminarCongelados">Eliminar "Congelados" (id 5, sin productos)</option>
+              <option value="crearVacio">Nueva categoría → Guardar sin nombre</option>
+              <option value="crearDuplicado">Nueva categoría → nombre "bebidas"</option>
+              <option value="crearOk">Nueva categoría → "Congelados"</option>
+              <option value="editar99">Abrir /catalogo/categorias/99/editar</option>
+            </select>
+          </div>
+
+          <fieldset class="campo" data-lab-dialogo>
+            <legend>En el diálogo de confirmación pulsas</legend>
+            <div class="opciones">
+              <label><input type="radio" name="dialogo" value="si" checked> Eliminar</label>
+              <label><input type="radio" name="dialogo" value="no"> Cancelar</label>
+            </div>
+          </fieldset>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>Pantalla</h3>
+          <div class="maqueta" data-lab-pantalla></div>
+          <h3 style="margin-top:1rem">Pestaña Network</h3>
+          <ul class="red" data-lab-red></ul>
+          <h3>Interceptores</h3>
+          <ul class="capas" data-lab-capas></ul>
+          <h3>Consola de Chrome</h3>
+          <pre class="compacto" data-lab-consola></pre>
+          <p class="bajada" style="margin-top:.75rem" data-lab-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">3. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 7;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    // ---------- Diagrama ----------
+    var nodos = [
+      { titulo: 'Router', sub: 'loadComponent' },
+      { titulo: 'Lista', sub: 'CategoriaList' },
+      { titulo: 'Diálogo', sub: 'ConfirmDialog' },
+      { titulo: 'Servicio', sub: 'CategoriaService' },
+      { titulo: 'traceId', sub: 'interceptor' },
+      { titulo: 'error', sub: 'interceptor' },
+      { titulo: 'Navegador', sub: 'fetch · CORS' },
+      { titulo: 'Backend', sub: 'localhost:8080' }
+    ];
+    var ANCHO = 108, ALTO = 64, Y = 83, X0 = 10, PASO = 121;
+    function cx(i) { return X0 + i * PASO + ANCHO / 2; }
+
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = [];
+    var ida = [], vuelta = [];
+
+    nodos.forEach(function (n, i) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo');
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', X0 + i * PASO); r.setAttribute('y', Y);
+      r.setAttribute('width', ANCHO); r.setAttribute('height', ALTO); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', cx(i)); t.setAttribute('y', Y + 28); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', cx(i)); s.setAttribute('y', Y + 47); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo.push(g);
+    });
+
+    function flecha(i, esIda) {
+      var p = document.createElementNS(NS, 'path');
+      var x1 = X0 + i * PASO + ANCHO, x2 = X0 + (i + 1) * PASO;
+      var y = esIda ? Y + 18 : Y + ALTO - 18;
+      p.setAttribute('d', esIda ? 'M' + (x1 + 1) + ',' + y + ' L' + (x2 - 3) + ',' + y : 'M' + (x2 - 1) + ',' + y + ' L' + (x1 + 3) + ',' + y);
+      p.setAttribute('class', 'flecha ' + (esIda ? 'ida' : 'vuelta'));
+      p.setAttribute('marker-end', 'url(#punta)');
+      gFlechas.appendChild(p);
+      return p;
+    }
+    for (var i = 0; i < nodos.length - 1; i++) {
+      ida.push(flecha(i, true));
+      vuelta.push(flecha(i, false));
+    }
+    [['petición →', 40], ['← respuesta', 222]].forEach(function (e) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', 490); t.setAttribute('y', e[1]); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('class', 'rotulo');
+      t.textContent = e[0];
+      gFlechas.appendChild(t);
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var colores = { peticion: 'var(--acento)', preflight: '#7c3aed', error: 'var(--error)', ok: 'var(--ok)' };
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre><code>' + esc(texto) + '</code></pre>';
+    }
+
+    var pasos = [
+      { titulo: 'Entras a /catalogo/categorias: el router descarga la página', nodo: 0, ida: true, carga: 'peticion', etiqueta: 'URL',
+        html: '<p>En una SPA no se pide otra página HTML al servidor: el <strong>router</strong> de Angular cambia el componente dentro del <code>&lt;router-outlet&gt;</code> del <code>Layout</code>. Como la ruta es <strong>lazy</strong>, el navegador descarga <em>recién ahora</em> el chunk <code>categoria-list</code> (94.46 kB).</p>' +
+          codigo('src/app/app.routes.ts', "{\n  path: 'catalogo/categorias',\n  title: 'Categorías · Sistema de Ventas',\n  loadComponent: () =>\n    import('./features/catalogo/categoria/categoria-list').then((m) => m.CategoriaList),\n},") },
+      { titulo: 'La lista guarda su estado en signals', nodo: 1, ida: true, carga: 'peticion', etiqueta: 'SIG',
+        html: '<p><code>ngOnInit()</code> llama a <code>cargar()</code>, que pide la lista y la guarda con <code>categorias.set(datos)</code>. La app es <strong>zoneless</strong> (sin <code>zone.js</code>): Angular repinta porque cambió un signal. La <code>mat-table</code> recibe el valor con <code>[dataSource]="categorias()"</code> y muestra 1 Bebidas, 2 Abarrotes, 3 Limpieza y 4 Lácteos.</p>' +
+          codigo('categoria-list.ts', 'protected readonly categorias = signal<Categoria[]>([]);\nprotected readonly cargando = signal(false);\nprotected readonly error = signal<string | null>(null);') },
+      { titulo: 'Clic en Eliminar: se abre el diálogo', nodo: 2, ida: true, carga: 'peticion', etiqueta: 'DLG',
+        html: '<p>En vez del <code>confirm()</code> del navegador se usa <code>MatDialog</code> con un componente reutilizable de <code>shared/</code>. Cada botón cierra el diálogo y <strong>entrega un valor</strong> con <code>[mat-dialog-close]</code>.</p>' +
+          codigo('pantalla', 'Eliminar categoría\n¿Seguro que deseas eliminar la categoría "Bebidas"?\n                                [Cancelar]  [Eliminar]') +
+          codigo('shared/confirm-dialog/confirm-dialog.ts', '<button matButton [mat-dialog-close]="false">Cancelar</button>\n<button matButton="filled" [mat-dialog-close]="true">\n  {{ data.textoConfirmar ?? \'Aceptar\' }}\n</button>') },
+      { titulo: 'Solo un "sí" se convierte en DELETE', nodo: 3, ida: true, carga: 'peticion', etiqueta: 'DEL',
+        html: '<p><code>afterClosed()</code> emite <code>true</code>. <code>filter</code> deja pasar solo ese caso (con Cancelar, Esc o clic afuera el flujo muere ahí y <strong>no sale ninguna petición</strong>) y <code>switchMap</code> lo cambia por el <code>Observable</code> del servicio. Recuerda: el <code>DELETE</code> sale recién cuando alguien se suscribe.</p>' +
+          codigo('categoria-list.ts', 'this.dialog.open(ConfirmDialog, { data }).afterClosed()\n  .pipe(\n    filter((confirmado) => confirmado === true),\n    switchMap(() => this.categoriaService.eliminar(categoria.id)),\n  )\n  .subscribe({ next: ..., error: ... });') +
+          codigo('categoria-service.ts', 'eliminar(id: number): Observable<void> {\n  return this.http.delete<void>(this.api.url(`${this.recurso}/${id}`));\n}') },
+      { titulo: 'traceIdInterceptor le pone un X-Trace-ID', nodo: 4, ida: true, carga: 'peticion', etiqueta: 'ID',
+        html: '<p>Las peticiones son inmutables: el interceptor crea una copia con <code>req.clone(...)</code> y le agrega un UUID nuevo. El <code>CorrelationIdFilter</code> del backend lo reutilizará en cada línea de log.</p>' +
+          codigo('core/interceptors/trace-id-interceptor.ts', 'export const traceIdInterceptor: HttpInterceptorFn = (req, next) => {\n  if (req.headers.has(TRACE_ID_HEADER)) {\n    return next(req);\n  }\n  return next(req.clone({ setHeaders: { [TRACE_ID_HEADER]: crypto.randomUUID() } }));\n};') },
+      { titulo: 'errorInterceptor deja pasar la ida y espera la vuelta', nodo: 5, ida: true, carga: 'peticion', etiqueta: 'DEL',
+        html: '<p>A la ida no hace nada: llama a <code>next(req)</code> y se queda "escuchando" la respuesta con <code>catchError</code>. El orden lo fija <code>app.config.ts</code>: primero se agrega la traza y luego se vigilan los errores.</p>' +
+          codigo('src/app/app.config.ts', 'provideHttpClient(withInterceptors([traceIdInterceptor, errorInterceptor])),') },
+      { titulo: 'El navegador pregunta primero: preflight OPTIONS', nodo: 6, ida: true, carga: 'preflight', etiqueta: 'OPT',
+        html: '<p>La SPA está en <code>http://localhost:4200</code> y la API en <code>:8080</code>: son <strong>orígenes distintos</strong>. Un <code>DELETE</code> con la cabecera <code>X-Trace-ID</code> no es una petición "simple", así que Chrome envía antes un <code>OPTIONS</code>. Tu <code>CorsConfig</code> permite el origen 4200, todas las cabeceras y el navegador recuerda la respuesta una hora (<code>maxAge(3600)</code>). En Angular 22, <code>HttpClient</code> usa <code>fetch</code> por debajo.</p>' +
+          codigo('pestaña Network', 'categorias/1   OPTIONS   preflight   200\ncategorias/1   DELETE    fetch       ...') },
+      { titulo: 'El backend se niega: 409 Conflict', nodo: 7, ida: true, carga: 'error', etiqueta: '409',
+        html: '<p>El servicio del backend pregunta antes de borrar (<code>countByCategoriaId(1) = 3</code>), lanza <code>ConflictException</code> y el <code>GlobalExceptionHandler</code> la convierte en un <strong>409</strong> con mensaje. El log lleva el <strong>mismo</strong> <code>X-Trace-ID</code> que generó el navegador:</p>' +
+          codigo('log de sales-backend', "2026-12-07 17:09:27.430 [a08e23f2-3eff-4bd2-a4b9-c85e78edb37b] WARN  o.s.w.s.m.m.a.ExceptionHandlerExceptionResolver - Resolved [pe.edu.upeu.sales.exception.ConflictException: No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)]") },
+      { titulo: 'La respuesta vuelve y el navegador la deja leer', nodo: 6, ida: false, carga: 'error', etiqueta: '409',
+        html: '<p>La respuesta trae <code>Access-Control-Allow-Origin: http://localhost:4200</code>, así que el JavaScript <strong>sí</strong> puede leer el cuerpo y el código 409. La consola muestra una línea que <strong>no</strong> es un error de tu app: Chrome la escribe para toda respuesta 4xx.</p>' +
+          codigo('consola de Chrome', 'Failed to load resource: the server responded with a status of 409 () http://localhost:8080/api/v1/categorias/1') +
+          codigo('cuerpo de la respuesta', "{\"timestamp\":\"...\",\"status\":409,\"error\":\"Conflict\",\n \"message\":\"No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)\",\n \"path\":\"/api/v1/categorias/1\"}") },
+      { titulo: 'errorInterceptor: es un 4xx, no le toca avisar', nodo: 5, ida: false, carga: 'error', etiqueta: '409',
+        html: '<p>Solo los errores que ninguna pantalla puede resolver (<strong>status 0</strong> y <strong>5xx</strong>) generan snackbar aquí. Un 409 es un problema del dato, así que se <strong>re-lanza</strong> sin aviso para que la pantalla lo muestre donde corresponde.</p>' +
+          codigo('core/interceptors/error-interceptor.ts', 'catchError((err: unknown) => {\n  if (err instanceof HttpErrorResponse && (err.status === 0 || err.status >= 500)) {\n    const traza = err.headers.get(TRACE_ID_HEADER) ?? req.headers.get(TRACE_ID_HEADER);\n    notificacion.error(`${mensajeDeError(err)}${traza ? ` (traza ${traza.slice(0, 8)})` : \'\'}`);\n  }\n  return throwError(() => err);\n}),') },
+      { titulo: 'La lista recibe el error y lo traduce', nodo: 1, ida: false, carga: 'error', etiqueta: 'ERR',
+        html: '<p>El error atraviesa el servicio (que no lo toca) y llega al <code>error</code> del <code>subscribe</code>. <code>mensajeDeError</code> usa el <code>message</code> del backend tal cual: el frontend <strong>no adivina</strong> el motivo por el código HTTP.</p>' +
+          codigo('categoria-list.ts', '// 409: el backend explica por qué (tiene productos asociados); se muestra tal cual.\nerror: (err: HttpErrorResponse) =>\n  this.error.set(mensajeDeError(err, \'No se pudo eliminar la categoría.\')),') },
+      { titulo: 'La alerta aparece sola y la lista no cambia', nodo: 1, ida: false, carga: 'ok', etiqueta: 'UI',
+        html: '<p><code>error.set(...)</code> cambia un signal y Angular repinta el bloque <code>@if (error(); as mensaje)</code>. Como hubo error, <strong>no</strong> se llama a <code>cargar()</code>: las 4 categorías siguen ahí. Si hubieras eliminado una categoría sin productos, el backend respondería <code>204</code>, verías el snackbar <em>Categoría "Congelados" eliminada.</em> y la lista se recargaría. 🎯</p>' +
+          codigo('pantalla', "Categorías                                   [+ Nueva categoría]\n┌──────────────────────────────────────────────────────────────────┐\n│ No se puede eliminar la categoría 'Bebidas' porque tiene 3       │\n│ producto(s) asociado(s)                                          │\n└──────────────────────────────────────────────────────────────────┘\nID  Nombre     Descripción\n1   Bebidas    Gaseosas, jugos y agua\n2   Abarrotes  Arroz, azúcar, aceite y menestras\n3   Limpieza   Detergentes y artículos de aseo\n4   Lácteos    Leche, yogurt y quesos") }
+    ];
+
+    function mostrar(i, paso) {
+      refNodo.forEach(function (g, k) {
+        g.classList.toggle('activo', k === paso.nodo && paso.carga !== 'error');
+        g.classList.toggle('error', k === paso.nodo && paso.carga === 'error');
+      });
+      ida.concat(vuelta).forEach(function (f) { f.classList.remove('activa', 'error'); });
+      var visitados = {};
+      for (var j = 0; j <= i; j++) {
+        var p = pasos[j];
+        visitados[p.nodo] = true;
+        if (j === 0) continue;
+        var prev = pasos[j - 1].nodo, k;
+        if (p.ida && p.nodo > prev) {
+          for (k = prev; k < p.nodo; k++) ida[k].classList.add('activa');
+        }
+        if (!p.ida && p.nodo < prev) {
+          for (k = p.nodo; k < prev; k++) {
+            vuelta[k].classList.add('activa');
+            if (p.carga === 'error') vuelta[k].classList.add('error');
+          }
+        }
+      }
+      refNodo.forEach(function (g, k) { g.classList.toggle('visitado', !!visitados[k] && k !== paso.nodo); });
+      var y = paso.ida ? 38 : 204;
+      paquete.setAttribute('transform', 'translate(' + cx(paso.nodo) + ',' + y + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ---------- Laboratorio ----------
+    var form = document.querySelector('[data-lab]');
+    var salida = {
+      pantalla: document.querySelector('[data-lab-pantalla]'),
+      red: document.querySelector('[data-lab-red]'),
+      capas: document.querySelector('[data-lab-capas]'),
+      consola: document.querySelector('[data-lab-consola]'),
+      leccion: document.querySelector('[data-lab-leccion]'),
+      dialogo: document.querySelector('[data-lab-dialogo]')
+    };
+    var API = 'http://localhost:8080';
+    var MSG_0 = 'No se pudo conectar con el servidor. Verifica que el backend esté arriba y que permita este origen (CORS).';
+    var CONSOLA_OK = '[vite] connecting...\nAngular is running in development mode.\n[vite] connected.';
+    var CATEGORIAS = [
+      [1, 'Bebidas', 'Gaseosas, jugos y agua'],
+      [2, 'Abarrotes', 'Arroz, azúcar, aceite y menestras'],
+      [3, 'Limpieza', 'Detergentes y artículos de aseo'],
+      [4, 'Lácteos', 'Leche, yogurt y quesos']
+    ];
+    var CONGELADOS = [5, 'Congelados', 'Helados y productos congelados'];
+
+    // Qué petición dispara cada acción (null = ninguna)
+    var PETICION = {
+      listar: { metodo: 'GET', ruta: '/api/v1/categorias' },
+      eliminarBebidas: { metodo: 'DELETE', ruta: '/api/v1/categorias/1' },
+      eliminarCongelados: { metodo: 'DELETE', ruta: '/api/v1/categorias/5' },
+      crearVacio: null,
+      crearDuplicado: { metodo: 'POST', ruta: '/api/v1/categorias' },
+      crearOk: { metodo: 'POST', ruta: '/api/v1/categorias' },
+      editar99: { metodo: 'GET', ruta: '/api/v1/categorias/99' }
+    };
+
+    function tabla(filas) {
+      return '<table><thead><tr><th scope="col">ID</th><th scope="col">Nombre</th><th scope="col">Descripción</th></tr></thead><tbody>' +
+        filas.map(function (f) { return '<tr><td>' + f[0] + '</td><td>' + esc(f[1]) + '</td><td>' + esc(f[2]) + '</td></tr>'; }).join('') +
+        '</tbody></table>';
+    }
+    function pantalla(o) {
+      var h = '<div class="m-barra" aria-hidden="true">☰ Sistema de Ventas</div><div class="m-cuerpo">';
+      h += '<p class="m-titulo">' + esc(o.titulo) + '</p>';
+      if (o.dialogo) h += '<div class="m-dialogo"><strong>Eliminar categoría</strong><br>' + esc(o.dialogo) + '</div>';
+      if (o.alerta) h += '<p class="m-alerta" role="presentation">' + esc(o.alerta) + '</p>';
+      if (o.html) h += o.html;
+      h += '</div>';
+      if (o.snack) h += '<div class="m-snack' + (o.snackError ? ' error' : '') + '">' + esc(o.snack) + '</div>';
+      return h;
+    }
+    function formulario(nombre, descripcion, opciones) {
+      opciones = opciones || {};
+      var gris = opciones.deshabilitado ? ' m-gris' : '';
+      return '<div class="m-campo' + (opciones.invalido ? ' invalido' : '') + gris + '">Nombre*: ' + esc(nombre || ' ') + '</div>' +
+        (opciones.ayuda ? '<p class="m-ayuda">' + esc(opciones.ayuda) + '</p>' : '<p class="m-ayuda" style="color:var(--texto-suave);text-align:right">' + (nombre || '').length + '/80</p>') +
+        '<div class="m-campo' + gris + '">Descripción: ' + esc(descripcion || ' ') + '</div>' +
+        '<p class="m-ayuda" style="color:var(--texto-suave);text-align:right">' + (descripcion || '').length + '/200</p>' +
+        '<p style="text-align:right;margin:.3rem 0 0"><span class="' + gris.trim() + '">Cancelar · <strong>Guardar</strong></span></p>';
+    }
+
+    function simular() {
+      var origen = form.origen.value, backend = form.backend.value, config = form.config.value;
+      var accion = form.accion.value, confirma = form.dialogo.value === 'si';
+      var conInterceptores = config === 'con';
+      var esEliminar = accion === 'eliminarBebidas' || accion === 'eliminarCongelados';
+      salida.dialogo.hidden = !esEliminar;
+
+      var pet = PETICION[accion];
+      var sinRed = backend === 'apagado' || origen === '4300';
+      // Sin conexión la lista ni siquiera carga: no hay filas en las que hacer clic en Eliminar.
+      var listaNoCarga = esEliminar && sinRed;
+      if (listaNoCarga) { pet = PETICION.listar; accion = 'listar'; }
+      else if (esEliminar && !confirma) pet = null;
+
+      var red = [], consola = CONSOLA_OK, leccion = '', vista;
+      var capas = { traceId: 'nada', error: 'nada', snackbar: 'nada' };
+
+      // 1) Acciones que no llegan a la red
+      if (!pet) {
+        if (accion === 'crearVacio') {
+          vista = pantalla({ titulo: 'Nueva categoría', html: formulario('', '', { invalido: true, ayuda: 'El nombre es obligatorio.' }) });
+          leccion = 'La validación del formulario reactivo (Validators.required, después de trim) corta el envío: markAllAsTouched() y return. No sale ningún POST, así que no importa si el backend está apagado o si el origen es 4300.';
+        } else {
+          vista = pantalla({ titulo: 'Categorías', html: tabla(accion === 'eliminarCongelados' ? CATEGORIAS.concat([CONGELADOS]) : CATEGORIAS) });
+          leccion = 'afterClosed() emitió false y filter(confirmado === true) cortó el flujo antes del switchMap: no hay DELETE en Network ni nada que manejar.';
+        }
+        red.push({ clase: 'nada', texto: 'Ninguna petición HTTP' });
+        return pintar(vista, red, capas, consola, leccion);
+      }
+
+      var url = API + pet.ruta;
+      // ¿Hay preflight? Sí si lleva X-Trace-ID (cabecera no simple), si el método no es simple o si envía JSON.
+      var preflight = conInterceptores || pet.metodo !== 'GET';
+      if (conInterceptores) capas.traceId = 'usada';
+
+      // 2) Fallos de red: status 0
+      if (sinRed) {
+        var esCors = backend !== 'apagado';
+        if (esCors) {
+          if (preflight) {
+            red.push({ clase: 'mal', texto: 'OPTIONS ' + pet.ruta + ' · 403 · CORS error' });
+            consola = "Access to fetch at '" + url + "' from origin 'http://localhost:4300' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.\nFailed to load resource: net::ERR_FAILED " + url;
+          } else {
+            red.push({ clase: 'mal', texto: pet.metodo + ' ' + pet.ruta + ' · CORS error' });
+            consola = '(Chrome muestra un error "blocked by CORS policy" para ' + url + ')';
+          }
+        } else {
+          red.push({ clase: 'mal', texto: (preflight ? 'OPTIONS/' : '') + pet.metodo + ' ' + pet.ruta + ' · (failed) net::ERR_CONNECTION_REFUSED' });
+          consola = 'Failed to load resource: net::ERR_CONNECTION_REFUSED ' + url;
+        }
+        var snack = null;
+        if (conInterceptores) {
+          capas.error = 'falla';
+          capas.snackbar = 'usada';
+          snack = MSG_0 + ' (traza 9e556029)';
+        }
+        var titulo = accion === 'editar99' ? 'Editar categoría' : (accion.indexOf('crear') === 0 ? 'Nueva categoría' : 'Categorías');
+        var cuerpo = accion.indexOf('crear') === 0 ? formulario(accion === 'crearOk' ? 'Congelados' : 'bebidas', accion === 'crearOk' ? CONGELADOS[2] : '')
+          : (accion === 'listar' || accion === 'editar99' ? (accion === 'listar' ? tabla([]) : formulario('', '', { deshabilitado: true }))
+            : tabla(accion === 'eliminarCongelados' ? CATEGORIAS.concat([CONGELADOS]) : CATEGORIAS));
+        vista = pantalla({ titulo: titulo, alerta: MSG_0, html: cuerpo, snack: snack, snackError: true });
+        if (esCors) {
+          leccion = 'Para Angular es status 0: el navegador no deja ver ninguna respuesta. ' +
+            (preflight ? 'Hubo preflight porque ' + (conInterceptores ? 'la petición lleva X-Trace-ID' : 'el método o el JSON no son "simples"') + ', y el backend lo rechazó con 403. El ' + pet.metodo + ' real nunca salió, por eso la traza del snackbar no está en el log del backend. ' : 'Sin interceptores el GET no lleva cabeceras propias y es una petición "simple": no hay preflight, pero igual el navegador no deja leer la respuesta de un origen no permitido. ') +
+            'Solución: usa el 4200 o agrega el origen a sales.cors.allowed-origins (SALES_CORS_ALLOWED_ORIGINS).';
+        } else {
+          leccion = 'Misma pantalla que CORS, porque también es status 0. Lo que cambia es la consola: ERR_CONNECTION_REFUSED significa que no hay nadie escuchando en el 8080. Levanta el backend.';
+        }
+        if (!conInterceptores) leccion += ' Sin interceptores la pantalla muestra la alerta (la pone el componente), pero no aparece el snackbar global con la traza.';
+        if (listaNoCarga) leccion = 'Ni siquiera llegas a eliminar: el GET de la lista ya falló, así que la tabla está vacía y no hay ícono en el que hacer clic. ' + leccion;
+        return pintar(vista, red, capas, consola, leccion);
+      }
+
+      // 3) Hay respuesta del backend
+      if (preflight) red.push({ clase: 'ok', texto: 'OPTIONS ' + pet.ruta + ' · 200 (preflight)' });
+      var cabecera = conInterceptores ? ' · X-Trace-ID enviado' : ' · sin X-Trace-ID';
+      if (conInterceptores) capas.error = 'usada';
+
+      if (accion === 'listar') {
+        red.push({ clase: 'ok', texto: 'GET ' + pet.ruta + ' · 200' + cabecera });
+        vista = pantalla({ titulo: 'Categorías', html: tabla(CATEGORIAS) });
+        leccion = conInterceptores
+          ? 'Todo en orden: hay preflight porque X-Trace-ID no es una cabecera "simple", y el backend registra ese id en su log. La consola solo trae los mensajes de Vite y de Angular.'
+          : 'La app funciona igual y sin ningún error: en Angular 22 HttpClient es providedIn: \'root\'. Pero no hay X-Trace-ID (y por eso tampoco preflight para este GET) ni snackbar para errores globales. Los interceptores se pierden en silencio.';
+      } else if (accion === 'eliminarBebidas') {
+        red.push({ clase: 'mal', texto: 'DELETE ' + pet.ruta + ' · 409' + cabecera });
+        consola += '\nFailed to load resource: the server responded with a status of 409 () ' + url;
+        vista = pantalla({ titulo: 'Categorías', alerta: "No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)", html: tabla(CATEGORIAS) });
+        leccion = 'El backend responde 409 con su message y la lista lo muestra tal cual (mensajeDeError). El errorInterceptor no muestra snackbar porque es un 4xx. La línea "Failed to load resource" la escribe Chrome para cualquier 4xx: no es una excepción de Angular.';
+      } else if (accion === 'eliminarCongelados') {
+        red.push({ clase: 'ok', texto: 'DELETE ' + pet.ruta + ' · 204' + cabecera });
+        red.push({ clase: 'ok', texto: 'GET /api/v1/categorias · 200 (cargar())' });
+        capas.snackbar = 'usada';
+        vista = pantalla({ titulo: 'Categorías', html: tabla(CATEGORIAS), snack: 'Categoría "Congelados" eliminada.   OK' });
+        leccion = 'Sin productos asociados el backend responde 204. El next del subscribe muestra el snackbar de éxito (NotificacionService.exito, lo llama el componente, no el interceptor) y vuelve a cargar la lista.';
+      } else if (accion === 'crearDuplicado') {
+        red.push({ clase: 'mal', texto: 'POST ' + pet.ruta + ' · 409' + cabecera });
+        consola += '\nFailed to load resource: the server responded with a status of 409 () ' + url;
+        vista = pantalla({ titulo: 'Nueva categoría', alerta: "Ya existe una categoría con el nombre 'bebidas'", html: formulario('bebidas', '') });
+        leccion = 'La validación local pasa (el nombre no está vacío), pero la regla de negocio "nombre único" solo la conoce el backend. El 409 se muestra arriba del formulario; el contador dice 7/80.';
+      } else if (accion === 'crearOk') {
+        red.push({ clase: 'ok', texto: 'POST ' + pet.ruta + ' · 201' + cabecera });
+        red.push({ clase: 'ok', texto: 'GET /api/v1/categorias · 200 (la lista se vuelve a cargar)' });
+        capas.snackbar = 'usada';
+        vista = pantalla({ titulo: 'Categorías', html: tabla(CATEGORIAS.concat([CONGELADOS])), snack: 'Categoría "Congelados" guardada.   OK' });
+        leccion = 'POST → 201, snackbar de éxito y router.navigate([\'/catalogo/categorias\']). El id será 5 si la identidad de CATEGORIAS no avanzó; si ya creaste y borraste categorías antes, verás un número mayor.';
+      } else if (accion === 'editar99') {
+        red.push({ clase: 'mal', texto: 'GET ' + pet.ruta + ' · 404' + cabecera });
+        consola += '\nFailed to load resource: the server responded with a status of 404 () ' + url;
+        vista = pantalla({ titulo: 'Editar categoría', alerta: 'Categoría no encontrada: 99', html: formulario('', '', { deshabilitado: true }) });
+        leccion = 'El :id llega al componente como input() gracias a withComponentInputBinding(). El GET responde 404, el formulario se deshabilita (form.disable()) y Guardar queda inactivo.';
+      }
+      if (!conInterceptores && accion !== 'listar') leccion += ' (Sin interceptores la petición no lleva X-Trace-ID: no podrías buscarla en el log del backend.)';
+      pintar(vista, red, capas, consola, leccion);
+    }
+
+    function pintar(vista, red, capas, consola, leccion) {
+      salida.pantalla.innerHTML = vista;
+      salida.red.innerHTML = '';
+      red.forEach(function (r) { salida.red.appendChild(Curso.el('li', { class: r.clase, texto: r.texto })); });
+      salida.capas.innerHTML = '';
+      [['traceId', 'traceIdInterceptor (X-Trace-ID)'], ['error', 'errorInterceptor (status 0 y 5xx)'], ['snackbar', 'Snackbar']].forEach(function (c) {
+        var estado = capas[c[0]];
+        salida.capas.appendChild(Curso.el('li', { class: estado === 'nada' ? '' : estado, texto: c[1] }));
+      });
+      salida.consola.textContent = consola;
+      salida.leccion.textContent = '💡 ' + leccion;
+    }
+
+    form.addEventListener('change', simular);
+    simular();
+
+    // ---------- Quiz ----------
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'Entras a <code>/catalogo/categorias</code> por primera vez. ¿Qué descarga el navegador gracias a <code>loadComponent</code>?',
+          opciones: ['Una nueva página HTML desde el backend', 'Solo el chunk JS de <code>categoria-list</code>, porque el resto ya estaba cargado', 'Todos los componentes de la app, por si acaso', 'Nada: las rutas lazy se cargan al compilar'], correcta: 1,
+          explicacion: 'En una SPA el HTML se carga una vez. Con rutas lazy, cada página es un chunk aparte que se descarga la primera vez que entras (<code>categoria-list</code> 94 kB, <code>inicio</code> 1 kB).' },
+        { texto: 'Eliminas "Bebidas" y el backend responde <code>409</code>. ¿Quién muestra el mensaje y dónde?',
+          opciones: ['El <code>errorInterceptor</code>, con un snackbar', 'El <code>CategoriaService</code>, con <code>alert()</code>', '<code>CategoriaList</code>, en la alerta roja sobre la tabla', 'Nadie: Angular lo escribe en la consola'], correcta: 2,
+          explicacion: 'El interceptor solo avisa status 0 y 5xx. Un 4xx se re-lanza y la pantalla lo muestra con <code>error.set(mensajeDeError(err))</code>.' },
+        { texto: 'Desde la SPA, un simple <code>GET /api/v1/categorias</code> genera un <code>OPTIONS</code> antes. ¿Por qué?',
+          opciones: ['Porque todos los GET hacen preflight', 'Porque el <code>traceIdInterceptor</code> agrega <code>X-Trace-ID</code>, que no es una cabecera simple', 'Porque Angular siempre envía <code>Content-Type: application/json</code>', 'Porque el backend lo pide con <code>maxAge</code>'], correcta: 1,
+          explicacion: 'Una cabecera propia convierte la petición en "no simple" y el navegador pregunta primero. <code>maxAge(3600)</code> solo hace que recuerde la respuesta una hora.' },
+        { texto: 'La pantalla dice "No se pudo conectar con el servidor..." y la consola muestra <code>net::ERR_CONNECTION_REFUSED</code>. ¿Qué pasa?',
+          opciones: ['CORS rechazó el origen', 'El backend no está escuchando en esa URL', 'El nombre ya existe', 'Falta <code>provideRouter([])</code>'], correcta: 1,
+          explicacion: 'CORS y servidor caído llegan a Angular como status 0. La consola los distingue: <code>blocked by CORS policy</code> frente a <code>ERR_CONNECTION_REFUSED</code>.' },
+        { texto: 'Borras <code>provideHttpClient(withInterceptors([...]))</code> de <code>app.config.ts</code>. ¿Qué ocurre en Angular 22?',
+          opciones: ['La app no arranca: <code>NullInjectorError: No provider for HttpClient</code>', 'Aparece <code>NG0201</code> al abrir la lista', 'La app funciona, pero en silencio se pierden el <code>X-Trace-ID</code> y el snackbar de errores', 'Las rutas lazy dejan de funcionar'], correcta: 2,
+          explicacion: '<code>HttpClient</code> es <code>providedIn: \'root\'</code> y se inyecta igual. La trampa es que los interceptores ya no corren y nada te avisa.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>
