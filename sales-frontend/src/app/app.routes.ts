@@ -15,6 +15,24 @@ export const routes: Routes = [
         title: 'Inicio · Sistema de Ventas',
         loadComponent: () => import('./features/inicio/inicio').then((m) => m.Inicio),
       },
+      {
+        path: 'catalogo/categorias',
+        title: 'Categorías · Sistema de Ventas',
+        loadComponent: () =>
+          import('./features/catalogo/categoria/categoria-list').then((m) => m.CategoriaList),
+      },
+      {
+        path: 'catalogo/categorias/nueva',
+        title: 'Nueva categoría · Sistema de Ventas',
+        loadComponent: () =>
+          import('./features/catalogo/categoria/categoria-form').then((m) => m.CategoriaForm),
+      },
+      {
+        path: 'catalogo/categorias/:id/editar',
+        title: 'Editar categoría · Sistema de Ventas',
+        loadComponent: () =>
+          import('./features/catalogo/categoria/categoria-form').then((m) => m.CategoriaForm),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

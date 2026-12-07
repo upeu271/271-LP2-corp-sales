@@ -1,0 +1,23 @@
+.encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.encabezado h1 {
+  margin: 0;
+}
+
+table {
+  width: 100%;
+}
+
+.acciones {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sin-datos {
+  padding: 16px;
+}

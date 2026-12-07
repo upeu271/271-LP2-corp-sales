@@ -1,0 +1,42 @@
+<mat-card appearance="outlined" class="tarjeta">
+  <mat-card-header>
+    <mat-card-title>{{ esEdicion() ? 'Editar categoría' : 'Nueva categoría' }}</mat-card-title>
+  </mat-card-header>
+
+  @if (cargando() || guardando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <form [formGroup]="form" (ngSubmit)="guardar()">
+    <mat-card-content>
+      @if (error(); as mensaje) {
+        <p class="alerta-error" role="alert">{{ mensaje }}</p>
+      }
+
+      <mat-form-field appearance="outline">
+        <mat-label>Nombre</mat-label>
+        <input matInput formControlName="nombre" maxlength="80" autocomplete="off" />
+        <mat-hint align="end">{{ form.controls.nombre.value.length }}/80</mat-hint>
+        <mat-error>{{ mensajeValidacion('nombre') }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Descripción</mat-label>
+        <textarea matInput formControlName="descripcion" rows="3" maxlength="200"></textarea>
+        <mat-hint align="end">{{ form.controls.descripcion.value.length }}/200</mat-hint>
+        <mat-error>{{ mensajeValidacion('descripcion') }}</mat-error>
+      </mat-form-field>
+    </mat-card-content>
+
+    <mat-card-actions align="end">
+      <a matButton routerLink="/catalogo/categorias">Cancelar</a>
+      <button
+        matButton="filled"
+        type="submit"
+        [disabled]="cargando() || guardando() || form.disabled"
+      >
+        Guardar
+      </button>
+    </mat-card-actions>
+  </form>
+</mat-card>
