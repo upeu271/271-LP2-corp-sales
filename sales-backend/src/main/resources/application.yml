@@ -3,3 +3,17 @@ spring:
     name: sales-backend
   profiles:
     active: dev
+  data:
+    web:
+      pageable:
+        # Nadie puede pedir ?size=100000: el tamaño de página se recorta a 50 (semana 5).
+        max-page-size: 50
+
+# Propiedades propias del sistema de ventas (semana 5)
+sales:
+  cors:
+    # Orígenes (frontend) que pueden llamar a /api/**. Separados por comas.
+    allowed-origins: http://localhost:4200
+  inventario:
+    # Umbral por defecto de GET /api/v1/productos/stock-bajo (se puede cambiar con ?umbral=).
+    umbral-stock-bajo: 10

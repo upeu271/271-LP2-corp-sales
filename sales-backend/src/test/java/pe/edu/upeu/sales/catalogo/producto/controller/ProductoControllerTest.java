@@ -1,14 +1,21 @@
 package pe.edu.upeu.sales.catalogo.producto.controller;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.core.PropertyReferenceException;
+import org.springframework.data.core.TypeInformation;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pe.edu.upeu.sales.catalogo.categoria.dto.CategoriaResumen;
+import pe.edu.upeu.sales.catalogo.producto.dto.PaginaResponse;
 import pe.edu.upeu.sales.catalogo.producto.dto.ProductoRequest;
 import pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse;
+import pe.edu.upeu.sales.catalogo.producto.entity.Producto;
 import pe.edu.upeu.sales.catalogo.producto.service.ProductoService;
 import pe.edu.upeu.sales.exception.ResourceNotFoundException;
 import tools.jackson.databind.ObjectMapper;
@@ -16,10 +23,11 @@ import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -49,45 +57,133 @@ class ProductoControllerTest {
 
     private final CategoriaResumen bebidas = new CategoriaResumen(1L, "Bebidas");
     private final CategoriaResumen lacteos = new CategoriaResumen(4L, "Lácteos");
+    private final CategoriaResumen limpieza = new CategoriaResumen(3L, "Limpieza");
 
     private final ProductoResponse agua =
             new ProductoResponse(1L, "Agua mineral 625 ml", new BigDecimal("1.50"), 120, bebidas);
 
-    @Test
-    void listar_devuelve200ConLosProductos() throws Exception {
-        when(productoService.listar()).thenReturn(List.of(agua));
-
-        mockMvc.perform(get("/api/v1/productos"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].nombre").value("Agua mineral 625 ml"))
-                .andExpect(jsonPath("$[0].precio").value(1.50))
-                .andExpect(jsonPath("$[0].stock").value(120))
-                .andExpect(jsonPath("$[0].categoria.id").value(1))
-                .andExpect(jsonPath("$[0].categoria.nombre").value("Bebidas"));
-
-        verify(productoService, never()).listarPorCategoria(any());
+    private PaginaResponse<ProductoResponse> paginaCon(ProductoResponse... productos) {
+        return new PaginaResponse<>(List.of(productos), 0, 10, productos.length, 1, true, true);
     }
 
     @Test
-    void listar_conCategoriaId_filtraPorCategoria() throws Exception {
-        when(productoService.listarPorCategoria(1L)).thenReturn(List.of(agua));
+    void listar_sinParametros_devuelvePaginaConValoresPorDefecto() throws Exception {
+        when(productoService.buscar(any(), any(), any())).thenReturn(paginaCon(agua));
 
-        mockMvc.perform(get("/api/v1/productos").param("categoriaId", "1"))
+        mockMvc.perform(get("/api/v1/productos"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].categoria.nombre").value("Bebidas"));
+                .andExpect(jsonPath("$.content[0].nombre").value("Agua mineral 625 ml"))
+                .andExpect(jsonPath("$.content[0].precio").value(1.50))
+                .andExpect(jsonPath("$.content[0].categoria.nombre").value("Bebidas"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(productoService, never()).listar();
+        // @PageableDefault(size = 10, sort = "id")
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(productoService).buscar(isNull(), isNull(), pageable.capture());
+        assertThat(pageable.getValue().getPageNumber()).isZero();
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(10);
+        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by("id"));
+    }
+
+    @Test
+    void listar_conPageSizeYSort_armaElPageable() throws Exception {
+        when(productoService.buscar(any(), any(), any())).thenReturn(paginaCon(agua));
+
+        mockMvc.perform(get("/api/v1/productos")
+                        .param("page", "1").param("size", "5").param("sort", "precio,desc"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(productoService).buscar(isNull(), isNull(), pageable.capture());
+        assertThat(pageable.getValue().getPageNumber()).isEqualTo(1);
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(5);
+        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "precio"));
+    }
+
+    @Test
+    void listar_conSizeEnorme_seRecortaAlMaximo() throws Exception {
+        when(productoService.buscar(any(), any(), any())).thenReturn(paginaCon(agua));
+
+        mockMvc.perform(get("/api/v1/productos").param("size", "100000"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(productoService).buscar(isNull(), isNull(), pageable.capture());
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(50);   // spring.data.web.pageable.max-page-size
+    }
+
+    @Test
+    void listar_conQYCategoriaId_pasaLosFiltrosAlService() throws Exception {
+        when(productoService.buscar(eq("agua"), eq(1L), any())).thenReturn(paginaCon(agua));
+
+        mockMvc.perform(get("/api/v1/productos").param("q", "agua").param("categoriaId", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].categoria.nombre").value("Bebidas"));
     }
 
     @Test
     void listar_conCategoriaInexistente_devuelve404() throws Exception {
-        when(productoService.listarPorCategoria(99L))
+        when(productoService.buscar(any(), eq(99L), any()))
                 .thenThrow(new ResourceNotFoundException("Categoría no encontrada: 99"));
 
         mockMvc.perform(get("/api/v1/productos").param("categoriaId", "99"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Categoría no encontrada: 99"));
+    }
+
+    @Test
+    void listar_conSortPorCampoInexistente_devuelve400() throws Exception {
+        when(productoService.buscar(any(), any(), any())).thenThrow(
+                new PropertyReferenceException("precioo", TypeInformation.of(Producto.class), List.of()));
+
+        mockMvc.perform(get("/api/v1/productos").param("sort", "precioo,desc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("No se puede ordenar ni filtrar por 'precioo'"));
+    }
+
+    @Test
+    void stockBajo_sinUmbral_usaElUmbralConfigurado() throws Exception {
+        ProductoResponse detergente =
+                new ProductoResponse(5L, "Detergente 2 kg", new BigDecimal("18.90"), 3, limpieza);
+        when(productoService.listarStockBajo(10)).thenReturn(List.of(detergente));
+
+        mockMvc.perform(get("/api/v1/productos/stock-bajo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nombre").value("Detergente 2 kg"))
+                .andExpect(jsonPath("$[0].stock").value(3));
+
+        verify(productoService).listarStockBajo(10);   // sales.inventario.umbral-stock-bajo
+    }
+
+    @Test
+    void stockBajo_conUmbral_usaElDeLaPeticion() throws Exception {
+        when(productoService.listarStockBajo(40)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/productos/stock-bajo").param("umbral", "40"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+
+        verify(productoService).listarStockBajo(40);
+    }
+
+    @Test
+    void stockBajo_conUmbralNegativo_devuelve400() throws Exception {
+        mockMvc.perform(get("/api/v1/productos/stock-bajo").param("umbral", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Error de validación en los parámetros"))
+                .andExpect(jsonPath("$.errores.umbral").value("El umbral no puede ser negativo"));
+
+        verifyNoInteractions(productoService);
+    }
+
+    @Test
+    void stockBajo_conUmbralNoNumerico_devuelve400() throws Exception {
+        mockMvc.perform(get("/api/v1/productos/stock-bajo").param("umbral", "diez"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("El parámetro 'umbral' tiene un valor inválido: diez"));
     }
 
     @Test

@@ -2,11 +2,15 @@ package pe.edu.upeu.sales.catalogo.producto.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import pe.edu.upeu.sales.catalogo.categoria.entity.Categoria;
 import pe.edu.upeu.sales.catalogo.categoria.repository.CategoriaRepository;
+import pe.edu.upeu.sales.catalogo.producto.dto.PaginaResponse;
 import pe.edu.upeu.sales.catalogo.producto.dto.ProductoRequest;
 import pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse;
 import pe.edu.upeu.sales.catalogo.producto.entity.Producto;
@@ -37,6 +41,31 @@ public class ProductoServiceImpl implements ProductoService {
     public List<ProductoResponse> listarPorCategoria(Long categoriaId) {
         buscarCategoriaOFallar(categoriaId);   // 404 si la categoría no existe (y no una lista vacía engañosa)
         return productoRepository.findByCategoriaId(categoriaId, POR_ID).stream().map(productoMapper::toResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PaginaResponse<ProductoResponse> buscar(String q, Long categoriaId, Pageable pageable) {
+        boolean conTexto = StringUtils.hasText(q);   // q=null, q="" y q="   " significan "sin filtro"
+        Page<Producto> pagina;
+        if (categoriaId != null) {
+            buscarCategoriaOFallar(categoriaId);
+            pagina = conTexto
+                    ? productoRepository.findByCategoriaIdAndNombreContainingIgnoreCase(categoriaId, q.trim(), pageable)
+                    : productoRepository.findByCategoriaId(categoriaId, pageable);
+        } else {
+            pagina = conTexto
+                    ? productoRepository.findByNombreContainingIgnoreCase(q.trim(), pageable)
+                    : productoRepository.findAll(pageable);
+        }
+        // Page.map convierte cada entidad a DTO y conserva número de página, totales, etc.
+        return PaginaResponse.de(pagina.map(productoMapper::toResponse));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductoResponse> listarStockBajo(int umbral) {
+        return productoRepository.buscarStockBajo(umbral).stream().map(productoMapper::toResponse).toList();
     }
 
     @Override
