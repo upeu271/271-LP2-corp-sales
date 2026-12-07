@@ -18,8 +18,11 @@ Spring Modulith. Es un único proyecto Maven organizado por paquetes de módulo
 
    ```bash
    docker compose -f compose-dev.yml up -d
-   docker ps        # espera a ver sales-oracle (healthy)
+   docker ps        # espera a ver sales-oracle (healthy) y sales-redis (healthy)
    ```
+
+   Desde la semana 13 el mismo archivo levanta también **Redis** (`sales-redis`, puerto 6379), la caché
+   de `@Cacheable`. Si Redis no está, la API igual responde (consulta Oracle y registra un WARN).
 
 2. Aplicación (perfil `dev`, definido en `application-dev.yml`):
 
@@ -339,6 +342,48 @@ renueva con `/auth/refresh` cuando vence y oculta menú y botones según el rol.
 siguen siendo las que valen: el frontend solo las refleja. Con `--sales.jwt.expiracion-minutos=1` se puede
 ver la renovación en el navegador (ver `sales-frontend/README.md`, sección Seguridad).
 
+## Caché con Redis (semana 13)
+
+`spring-boot-starter-cache` (anotaciones) + `spring-boot-starter-data-redis` (Redis como almacén).
+
+| Caché | Método | Clave en Redis | TTL (`sales.cache.ttl.*`) | Se invalida al |
+|---|---|---|---|---|
+| `categorias` | `CategoriaService.listar()` | `sales::categorias::SimpleKey []` | 30 min | crear, actualizar o eliminar una categoría |
+| `categoria` | `CategoriaService.obtener(id)` | `sales::categoria::1` | 30 min | actualizar o eliminar **esa** categoría |
+| `reporte-ventas` | `VentaService.reporte(desde, hasta)` | `sales::reporte-ventas::SimpleKey [2026-11-01, 2026-11-30]` | 2 min | registrar o anular una venta |
+
+- `CacheConfig` (raíz): `@EnableCaching`, reglas comunes (`transactionAware`: el put/evict se aplica tras el
+  commit; estadísticas; no crear cachés no declaradas) y un `CacheErrorHandler`: si Redis se cae, se
+  registra un WARN y se consulta la base.
+- `CategoriaCacheConfig` y `VentaCacheConfig` (cada módulo declara sus cachés; Spring Modulith no deja que la
+  raíz importe DTO internos): valores en **JSON del tipo exacto** (`JacksonJsonRedisSerializer` + `JavaType`,
+  Jackson 3), legibles con `redis-cli`.
+- Cada lectura real a Oracle deja en el log `... - consulta real a la base`: si no aparece, fue un acierto.
+
+```bash
+docker exec sales-redis redis-cli --scan --pattern 'sales::*'          # qué hay en caché
+docker exec sales-redis redis-cli GET 'sales::categorias::SimpleKey []' # el JSON guardado
+docker exec sales-redis redis-cli TTL 'sales::categorias::SimpleKey []' # segundos que le quedan
+docker exec sales-redis redis-cli FLUSHALL                              # vaciarla
+curl -H "Authorization: Bearer $TOKEN" 'http://localhost:8080/actuator/metrics/cache.gets?tag=name:categorias&tag=result:hit'
+```
+
+## Producción: perfil `prod` y Docker (semana 13)
+
+`application-prod.yml` (se activa con `SPRING_PROFILES_ACTIVE=prod`): datasource, Redis y claves JWT por
+variables de entorno (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `SALES_JWT_CLAVEPRIVADA`, …),
+`ddl-auto: validate`, `show-sql: false`, Swagger y `/v3/api-docs` deshabilitados, actuator solo
+`health` e `info` (sin detalles; `/actuator/health/readiness` = app + Oracle), compresión gzip, pool Hikari
+de 10 conexiones, apagado ordenado y logs JSON (formato ECS, una línea por evento).
+
+```bash
+docker build -t sales-backend:semana-13 .    # Dockerfile multi-etapa: JDK 21 compila, JRE 21 ejecuta
+```
+
+La imagen final (`eclipse-temurin:21-jre-alpine`) corre como usuario `sales` (no root) y copia el jar en
+capas de Spring Boot (`dependencies` ≈ 90 MB, `application` ≈ 0.7 MB): al cambiar el código solo cambia la
+última capa. La pila completa (Oracle + Redis + backend + nginx) está en [`../deploy/compose.yml`](../deploy/compose.yml).
+
 ## Pruebas
 
 
@@ -356,6 +401,13 @@ Semana 10: los `@WebMvcTest` importan `SecurityConfig` (`@Import`) y simulan al 
 `.with(vendedor())`, `.with(supervisor())` o `.with(admin())` (`TokensDePrueba`, basado en
 `jwt()` de `spring-security-test`); sin eso responden 401. `JwtServiceTest` (sin Spring) firma y valida
 tokens reales; `AuthIntegracionTest` (Oracle) hace login -> token -> endpoint protegido.
+
+Semana 13: las pruebas **no necesitan Redis**. `src/test/resources/config/application.yml` activa los
+perfiles `dev,test` y `application-test.yml` usa `spring.cache.type: simple` (mapa en memoria).
+`CategoriaCacheTest` (sin Oracle ni Redis: contexto mínimo con `@EnableCaching` y repositorios mock)
+demuestra que la segunda llamada a `listar()` no consulta el repositorio y que crear/actualizar invalida;
+`CategoriaCacheSerializacionTest` y `VentaCacheSerializacionTest` hacen la ida y vuelta por el JSON que se
+guarda en Redis.
 
 ## Reiniciar la base de datos
 

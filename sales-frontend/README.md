@@ -176,15 +176,34 @@ antes de consultar, y `switchMap` descarta la respuesta de una consulta vieja si
 
 ## Presupuesto del bundle inicial
 
-En `angular.json` el aviso (`maximumWarning`) del presupuesto `initial` subió de **500 kB a 550 kB**
-(el error sigue en 1 MB). Todas las pantallas nuevas son lazy, pero el bundle inicial pasó de 498 kB a
-508 kB (≈124 kB transferidos con compresión): el `DatePipe` de las pantallas de ventas usa código de
-`@angular/common` (el formateador de fechas) y esbuild lo ubica en `main` porque `main` ya incluye ese
-mismo módulo de `@angular/common`. Se acepta porque es código de Angular que se descarga una sola vez; las
-pantallas siguen siendo chunks aparte (`venta-form` 30 kB, `venta-list` 9 kB, `venta-reporte` 9 kB).
+Semana 13: el bundle inicial bajó de **503.73 kB a 344.13 kB** (transferidos: 123.63 kB → 93.46 kB). Los
+interceptores usan `NotificacionService`, y este importaba `MatSnackBar`, que arrastraba el overlay de CDK y
+parte de Material a `main.js` (~200 kB sin comprimir). Ahora el service carga `@angular/material/snack-bar`
+con `import()` la primera vez que muestra un mensaje. Con eso el presupuesto `initial` de `angular.json`
+volvió a ser estricto: aviso en **400 kB** y error en **500 kB** (antes 550 kB / 1 MB), para que una
+regresión así rompa el build.
+
+Todas las rutas ya eran lazy (`loadComponent`). Se probó `@defer (on idle)` para las tablas del reporte y
+se descartó: MatTable ya está en un chunk compartido con las otras listas, así que el chunk del reporte no
+bajó, y el runtime de `@defer` sumó ~30 kB a `main` (344 → 374 kB). Medir antes de optimizar.
+
 Para ver qué entra en `main`: `npx ng build --stats-json` y revisar `dist/sales-frontend/browser-stats.json`.
 
-## Desplegar
+## Desplegar (semana 13)
 
-`ng build` deja HTML/JS/CSS estáticos en `dist/sales-frontend/browser/`; solo eso se publica (sin `node_modules`).
-Antes, apunta `environment.ts` a la URL pública del backend y agrega ese origen a `sales.cors.allowed-origins`.
+La imagen Docker (`Dockerfile` multi-etapa) compila con Node 22 y sirve `dist/sales-frontend/browser/` con
+nginx (`nginx.conf`):
+
+- SPA: cualquier ruta que no sea un archivo (`/ventas/7`) responde `index.html`.
+- `/api/**` se reenvía al backend (`BACKEND_URL`, por defecto `http://backend:8080`): SPA y API comparten
+  origen, así que no hay CORS. Por eso `environment.ts` (producción) tiene `apiBaseUrl: ''`, y el
+  `authInterceptor` solo envía el token a rutas relativas `/api/...` (`rutaDelBackend`).
+- gzip para JS/CSS/JSON; los archivos con hash (`main-XXXXXXXX.js`) se cachean 1 año (`immutable`) e
+  `index.html` nunca (`no-cache`).
+
+```bash
+docker build -t sales-frontend:semana-13 .
+```
+
+La pila completa se levanta desde [`../deploy`](../deploy/compose.yml): `docker compose up -d --build` y
+luego <http://localhost:8088>.
