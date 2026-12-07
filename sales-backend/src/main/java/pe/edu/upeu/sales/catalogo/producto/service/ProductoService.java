@@ -11,4 +11,11 @@ public interface ProductoService {
     ProductoResponse actualizar(Long id, ProductoRequest request);
     void eliminar(Long id);
     List<ProductoResponse> listarPorCategoria(Long categoriaId);
+
+    /**
+     * Resta unidades del stock. Lo usa el módulo ventas.
+     * @throws pe.edu.upeu.sales.exception.ResourceNotFoundException si el producto no existe (404)
+     * @throws pe.edu.upeu.sales.exception.StockInsuficienteException si no alcanza el stock (409)
+     */
+    void descontarStock(Long id, Integer cantidad);
 }

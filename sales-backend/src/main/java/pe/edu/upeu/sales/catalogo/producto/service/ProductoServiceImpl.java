@@ -13,6 +13,7 @@ import pe.edu.upeu.sales.catalogo.producto.entity.Producto;
 import pe.edu.upeu.sales.catalogo.producto.mapper.ProductoMapper;
 import pe.edu.upeu.sales.catalogo.producto.repository.ProductoRepository;
 import pe.edu.upeu.sales.exception.ResourceNotFoundException;
+import pe.edu.upeu.sales.exception.StockInsuficienteException;
 import java.util.List;
 
 @Slf4j
@@ -70,6 +71,22 @@ public class ProductoServiceImpl implements ProductoService {
     public void eliminar(Long id) {
         productoRepository.delete(buscarOFallar(id));
         log.info("Producto eliminado id={}", id);
+    }
+
+    /**
+     * Sin save(): el producto está "managed" dentro de la transacción y Hibernate hace el UPDATE
+     * al hacer commit (dirty checking). Si la transacción termina en rollback, el UPDATE nunca se confirma.
+     */
+    @Override
+    @Transactional
+    public void descontarStock(Long id, Integer cantidad) {
+        Producto producto = buscarOFallar(id);
+        if (producto.getStock() < cantidad) {
+            throw new StockInsuficienteException("Stock insuficiente para " + producto.getNombre()
+                    + ": disponible " + producto.getStock() + ", solicitado " + cantidad);
+        }
+        producto.setStock(producto.getStock() - cantidad);
+        log.debug("Stock descontado productoId={} cantidad={} nuevoStock={}", id, cantidad, producto.getStock());
     }
 
     private Producto buscarOFallar(Long id) {
