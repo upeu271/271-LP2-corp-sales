@@ -1,0 +1,85 @@
+package pe.edu.upeu.sales.ventas.venta.service;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mapstruct.factory.Mappers;
+import pe.edu.upeu.sales.catalogo.categoria.dto.CategoriaResumen;
+import pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse;
+import pe.edu.upeu.sales.catalogo.producto.service.ProductoService;
+import pe.edu.upeu.sales.exception.StockInsuficienteException;
+import pe.edu.upeu.sales.ventas.venta.dto.DetalleVentaRequest;
+import pe.edu.upeu.sales.ventas.venta.dto.VentaRequest;
+import pe.edu.upeu.sales.ventas.venta.dto.VentaResponse;
+import pe.edu.upeu.sales.ventas.venta.entity.EstadoVenta;
+import pe.edu.upeu.sales.ventas.venta.entity.Venta;
+import pe.edu.upeu.sales.ventas.venta.mapper.VentaMapper;
+import pe.edu.upeu.sales.ventas.venta.repository.VentaRepository;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/** Prueba unitaria (sin Spring ni Oracle) del cálculo de la venta. */
+@ExtendWith(MockitoExtension.class)
+class VentaServiceImplTest {
+
+    @Mock
+    private VentaRepository ventaRepository;
+    @Mock
+    private ProductoService productoService;
+    @Spy
+    private VentaMapper ventaMapper = Mappers.getMapper(VentaMapper.class);
+    @InjectMocks
+    private VentaServiceImpl ventaService;
+
+    private final CategoriaResumen bebidas = new CategoriaResumen(1L, "Bebidas");
+
+    @Test
+    void crear_calculaSubtotalesYTotalConElPrecioDelCatalogo() {
+        when(productoService.obtener(1L))
+                .thenReturn(new ProductoResponse(1L, "Agua mineral 625 ml", new BigDecimal("1.50"), 120, bebidas));
+        when(productoService.obtener(2L))
+                .thenReturn(new ProductoResponse(2L, "Gaseosa 1.5 L", new BigDecimal("6.90"), 60, bebidas));
+        when(ventaRepository.save(any(Venta.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        VentaResponse respuesta = ventaService.crear(new VentaRequest(List.of(
+                new DetalleVentaRequest(1L, 2), new DetalleVentaRequest(2L, 3))));
+
+        assertThat(respuesta.estado()).isEqualTo(EstadoVenta.REGISTRADA);
+        assertThat(respuesta.total()).isEqualByComparingTo("23.70");          // 2 x 1.50 + 3 x 6.90
+        assertThat(respuesta.detalles()).extracting("subtotal")
+                .usingElementComparator((a, b) -> ((BigDecimal) a).compareTo((BigDecimal) b))
+                .containsExactly(new BigDecimal("3.00"), new BigDecimal("20.70"));
+        verify(productoService).descontarStock(1L, 2);
+        verify(productoService).descontarStock(2L, 3);
+
+        ArgumentCaptor<Venta> guardada = ArgumentCaptor.forClass(Venta.class);
+        verify(ventaRepository).save(guardada.capture());
+        assertThat(guardada.getValue().getDetalles()).allSatisfy(d -> assertThat(d.getVenta()).isSameAs(guardada.getValue()));
+    }
+
+    @Test
+    void crear_sinStock_propagaLaExcepcionYNoGuardaLaVenta() {
+        when(productoService.obtener(5L))
+                .thenReturn(new ProductoResponse(5L, "Detergente 2 kg", new BigDecimal("18.90"), 25, bebidas));
+        doThrow(new StockInsuficienteException("Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100"))
+                .when(productoService).descontarStock(5L, 100);
+
+        assertThatThrownBy(() -> ventaService.crear(new VentaRequest(List.of(new DetalleVentaRequest(5L, 100)))))
+                .isInstanceOf(StockInsuficienteException.class);
+
+        verify(ventaRepository, never()).save(any());
+    }
+}

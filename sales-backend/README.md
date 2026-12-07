@@ -107,6 +107,40 @@ Para evitar el problema N+1, `ProductoRepository` carga la categoría en el mism
 `SELECT` con `@EntityGraph(attributePaths = "categoria")` (míralo en la consola:
 `show-sql` está activo en el perfil `dev`).
 
+## Ventas: operación cabecera–detalle (semana 4)
+
+Nuevo módulo Spring Modulith `ventas` (`pe.edu.upeu.sales.ventas`). Tablas en `db/03_ventas.sql`:
+`VENTAS` (cabecera: fecha, estado `REGISTRADA`/`ANULADA`, total) y `DETALLE_VENTAS`
+(una fila por producto: cantidad, precio unitario, subtotal; FK a `VENTAS` y a `PRODUCTOS`,
+`CHECK (CANTIDAD > 0)`).
+
+| Método | Ruta | Respuesta |
+|---|---|---|
+| GET | `/api/v1/ventas` | 200 con las ventas y sus detalles |
+| GET | `/api/v1/ventas/{id}` | 200, o 404 |
+| POST | `/api/v1/ventas` | 201, 400 (sin detalles, cantidad <= 0...), 404 (producto inexistente) o **409 (stock insuficiente)** |
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/ventas -H 'Content-Type: application/json' \
+  -d '{"detalles":[{"productoId":1,"cantidad":2},{"productoId":2,"cantidad":3}]}'
+```
+
+El cliente solo envía `productoId` y `cantidad`; el precio lo toma el servidor del catálogo.
+`VentaServiceImpl.crear` es `@Transactional`: si una línea falla (por ejemplo
+`"Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100"`), se hace
+**rollback** de todo: no se crea la venta y no cambia el stock de ninguna línea anterior.
+
+`ventas` solo usa la API pública del catálogo (`ProductoService` y `ProductoResponse`, expuestos con
+`@NamedInterface` en sus `package-info.java`); `ventas/package-info.java` lo declara con
+`allowedDependencies` y `ModularityTests` lo verifica.
+
+Si ya tenías el volumen de Oracle creado, aplica el script nuevo reiniciando la base de datos
+(ver abajo) o ejecútalo a mano:
+
+```bash
+docker exec -i sales-oracle sqlplus -s / as sysdba < db/03_ventas.sql
+```
+
 ## Pruebas
 
 
@@ -114,12 +148,13 @@ Para evitar el problema N+1, `ProductoRepository` carga la categoría en el mism
 ./mvnw clean test
 ```
 
-`ModularityTests` y las pruebas `*ControllerTest` no necesitan Oracle;
-`SalesBackendApplicationTests` levanta el contexto completo y sí lo necesita.
+`ModularityTests`, las pruebas `*ControllerTest` y `VentaServiceImplTest` no necesitan Oracle;
+`SalesBackendApplicationTests` y `VentaRollbackTest` (rollback real de una venta sin stock) levantan
+el contexto completo y sí lo necesitan.
 
 ## Reiniciar la base de datos
 
-El script de `db/` solo corre cuando se crea el volumen. Para empezar de cero:
+Los scripts de `db/` solo corren cuando se crea el volumen. Para empezar de cero:
 
 ```bash
 docker compose -f compose-dev.yml down -v
