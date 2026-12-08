@@ -195,7 +195,7 @@ window.CURSO = {
       "fecha": "14-06-2027",
       "tema": "Integración y estabilización",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
       "tieneGuia": true,
       "rama": "semana-14",
       "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-14-integracion-estabilizacion.md",
