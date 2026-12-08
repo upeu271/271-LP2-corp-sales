@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { SOLO_ADMIN, SUPERVISOR_O_ADMIN } from './core/auth/auth.model';
 import { authGuard } from './core/guards/auth-guard';
+import { idValidoGuard } from './core/guards/id-valido-guard';
 import { rolGuard } from './core/guards/rol-guard';
 
 /**
@@ -43,6 +44,7 @@ export const routes: Routes = [
       },
       {
         path: 'catalogo/categorias/:id/editar',
+        canActivate: [idValidoGuard],
         data: { roles: SOLO_ADMIN },
         title: 'Editar categoría · Sistema de Ventas',
         loadComponent: () =>
@@ -63,6 +65,7 @@ export const routes: Routes = [
       },
       {
         path: 'catalogo/productos/:id/editar',
+        canActivate: [idValidoGuard],
         data: { roles: SOLO_ADMIN },
         title: 'Editar producto · Sistema de Ventas',
         loadComponent: () =>
@@ -92,10 +95,17 @@ export const routes: Routes = [
       },
       {
         path: 'ventas/:id',
+        canActivate: [idValidoGuard],
         title: 'Detalle de venta · Sistema de Ventas',
         loadComponent: () => import('./features/ventas/venta-detalle').then((m) => m.VentaDetalle),
       },
+      // Semana 14: cualquier otra URL (con sesión) muestra "Página no encontrada" en lugar de ir al inicio.
+      {
+        path: '**',
+        title: 'Página no encontrada · Sistema de Ventas',
+        loadComponent: () =>
+          import('./features/no-encontrado/no-encontrado').then((m) => m.NoEncontrado),
+      },
     ],
   },
-  { path: '**', redirectTo: '' },
 ];

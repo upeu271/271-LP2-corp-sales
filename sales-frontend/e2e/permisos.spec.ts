@@ -22,4 +22,22 @@ test.describe('Acceso denegado por rol', () => {
     await iniciarSesion(page, 'supervisor', '/ventas/reporte');
     await expect(page.getByRole('heading', { name: 'Reporte de ventas' })).toBeVisible();
   });
+
+  test('una URL inexistente o con un id inválido muestra "Página no encontrada"', async ({
+    page,
+  }) => {
+    const llamadasNaN: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('NaN')) llamadasNaN.push(r.url());
+    });
+    await iniciarSesion(page, 'vendedor');
+
+    await page.goto('/ventas/abc');
+    await expect(page).toHaveURL('/no-encontrado');
+    await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
+
+    await page.goto('/esto/no/existe');
+    await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
+    expect(llamadasNaN).toEqual([]);
+  });
 });
