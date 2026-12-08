@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="titulo desc">
+  <title id="titulo">Arquitectura del Sistema de Ventas</title>
+  <desc id="desc">Una petición GET /api/v1/categorias viaja desde la SPA por el controlador, el servicio y el repositorio hasta Oracle, y vuelve como DTO con 200 OK. En la segunda pasada la petición lleva un token JWT que el filtro de seguridad valida antes de llegar al controlador.</desc>
+  <style>
+    :root { --fondo:#ffffff; --borde:#d5dbe3; --caja:#f3f6fa; --texto:#18202b; --suave:#5b6675; --azul:#0b63c5; --verde:#157347; --morado:#7c3aed; --naranja:#b45309; }
+    @media (prefers-color-scheme: dark) {
+      :root { --fondo:#0d1117; --borde:#30363d; --caja:#161b22; --texto:#e6edf3; --suave:#9aa6b2; --azul:#4c9aff; --verde:#3fb950; --morado:#a78bfa; --naranja:#e3a341; }
+    }
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: var(--texto); }
+    .fondo { fill: var(--fondo); stroke: var(--borde); }
+    .caja { fill: var(--caja); stroke: var(--borde); stroke-width: 1.5; }
+    .nombre { font-size: 15px; font-weight: 700; text-anchor: middle; }
+    .detalle { font-size: 11.5px; fill: var(--suave); text-anchor: middle; }
+    .carril { stroke: var(--borde); stroke-width: 2; stroke-dasharray: 6 6; fill: none; }
+    .etq { font-size: 12px; fill: var(--suave); }
+    .titulo { font-size: 18px; font-weight: 700; }
+    .leyenda { font-size: 13.5px; font-weight: 600; }
+    .pkt text { font-size: 10px; font-weight: 800; text-anchor: middle; fill: #ffffff; font-family: ui-monospace, Menlo, Consolas, monospace; }
+    .pkt circle { stroke: var(--fondo); stroke-width: 2.5; }
+    .ida circle { fill: var(--azul); }
+    .jwt circle { fill: var(--morado); }
+    .dto circle { fill: var(--verde); }
+
+    .p1-ida { animation: p1ida 16s linear infinite both; }
+    .p1-dto { animation: p1dto 16s linear infinite both; }
+    .p2-ida { animation: p2ida 16s linear infinite both; }
+    .p2-dto { animation: p2dto 16s linear infinite both; }
+    .seguridad { animation: seguridad 16s linear infinite both; }
+    .valida { animation: valida 16s linear infinite both; }
+    .bd { animation: bd 16s linear infinite both; }
+    .ley1 { animation: ley1 16s linear infinite both; }
+    .ley2 { animation: ley2 16s linear infinite both; }
+
+    @keyframes p1ida {
+      0% { transform: translate(80px, 112px); opacity: 1; }
+      6% { transform: translate(400px, 112px); }
+      12% { transform: translate(560px, 112px); }
+      18% { transform: translate(720px, 112px); }
+      24% { transform: translate(880px, 112px); opacity: 1; }
+      25%, 100% { transform: translate(880px, 112px); opacity: 0; }
+    }
+    @keyframes p1dto {
+      0%, 25% { transform: translate(880px, 262px); opacity: 0; }
+      26% { transform: translate(880px, 262px); opacity: 1; }
+      44% { transform: translate(80px, 262px); opacity: 1; }
+      46%, 100% { transform: translate(80px, 262px); opacity: 0; }
+    }
+    @keyframes p2ida {
+      0%, 49% { transform: translate(80px, 112px); opacity: 0; }
+      50% { transform: translate(80px, 112px); opacity: 1; }
+      54%, 62% { transform: translate(240px, 112px); }
+      66% { transform: translate(400px, 112px); }
+      70% { transform: translate(560px, 112px); }
+      74% { transform: translate(720px, 112px); }
+      78% { transform: translate(880px, 112px); opacity: 1; }
+      79%, 100% { transform: translate(880px, 112px); opacity: 0; }
+    }
+    @keyframes p2dto {
+      0%, 79% { transform: translate(880px, 262px); opacity: 0; }
+      80% { transform: translate(880px, 262px); opacity: 1; }
+      96% { transform: translate(80px, 262px); opacity: 1; }
+      98%, 100% { transform: translate(80px, 262px); opacity: 0; }
+    }
+    @keyframes seguridad { 0%, 47% { opacity: .35; } 50%, 99% { opacity: 1; } 100% { opacity: .35; } }
+    @keyframes valida { 0%, 54% { opacity: 0; } 56%, 63% { opacity: 1; } 65%, 100% { opacity: 0; } }
+    @keyframes bd { 0%, 22% { opacity: 0; } 24%, 27% { opacity: 1; } 29%, 76% { opacity: 0; } 78%, 81% { opacity: 1; } 83%, 100% { opacity: 0; } }
+    @keyframes ley1 { 0%, 46% { opacity: 1; } 48%, 100% { opacity: 0; } }
+    @keyframes ley2 { 0%, 48% { opacity: 0; } 50%, 98% { opacity: 1; } 100% { opacity: 0; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .p1-ida, .p1-dto, .p2-ida, .p2-dto, .valida, .bd, .ley1, .ley2, .seguridad { animation: none; }
+      .pkt, .valida, .bd, .ley2 { opacity: 0; }
+    }
+  </style>
+
+  <rect class="fondo" x="1" y="1" width="958" height="378" rx="16"/>
+  <text class="titulo" x="32" y="40">Sistema de Ventas · el viaje de una petición</text>
+
+  <!-- carriles -->
+  <path class="carril" d="M80 112 H880"/>
+  <path class="carril" d="M880 262 H80"/>
+  <text class="etq" x="905" y="116">petición →</text>
+  <text class="etq" x="16" y="290">← respuesta (DTO)</text>
+
+  <!-- capas -->
+  <g>
+    <rect class="caja" x="20" y="148" width="120" height="78" rx="12"/>
+    <text class="nombre" x="80" y="182">SPA</text>
+    <text class="detalle" x="80" y="202">Angular · sem. 7</text>
+  </g>
+  <g class="seguridad">
+    <rect class="caja" x="180" y="148" width="120" height="78" rx="12" style="stroke: var(--morado); stroke-dasharray: 5 4"/>
+    <text class="nombre" x="240" y="182">Filtro JWT</text>
+    <text class="detalle" x="240" y="202">Spring Security · sem. 10</text>
+  </g>
+  <g>
+    <rect class="caja" x="340" y="148" width="120" height="78" rx="12"/>
+    <text class="nombre" x="400" y="182">Controller</text>
+    <text class="detalle" x="400" y="202">REST /api/v1</text>
+  </g>
+  <g>
+    <rect class="caja" x="500" y="148" width="120" height="78" rx="12"/>
+    <text class="nombre" x="560" y="182">Service</text>
+    <text class="detalle" x="560" y="202">@Transactional</text>
+  </g>
+  <g>
+    <rect class="caja" x="660" y="148" width="120" height="78" rx="12"/>
+    <text class="nombre" x="720" y="182">Repository</text>
+    <text class="detalle" x="720" y="202">Spring Data JPA</text>
+  </g>
+  <g>
+    <rect class="caja" x="820" y="148" width="120" height="78" rx="12"/>
+    <text class="nombre" x="880" y="182">Oracle</text>
+    <text class="detalle" x="880" y="202">SALES_APP</text>
+  </g>
+
+  <!-- destellos -->
+  <g class="valida">
+    <rect x="180" y="148" width="120" height="78" rx="12" fill="none" style="stroke: var(--morado); stroke-width: 4"/>
+    <text x="240" y="244" class="detalle" style="fill: var(--morado); font-weight: 700">✓ firma · expiración · rol</text>
+  </g>
+  <g class="bd">
+    <rect x="820" y="148" width="120" height="78" rx="12" fill="none" style="stroke: var(--naranja); stroke-width: 4"/>
+    <text x="880" y="244" class="detalle" style="fill: var(--naranja); font-weight: 700">SELECT … categorias</text>
+  </g>
+
+  <!-- paquetes -->
+  <g class="pkt ida p1-ida"><circle r="17"/><text y="3.5">GET</text></g>
+  <g class="pkt dto p1-dto"><circle r="17"/><text y="3.5">DTO</text></g>
+  <g class="pkt jwt p2-ida"><circle r="17"/><text y="3.5">JWT</text></g>
+  <g class="pkt dto p2-dto"><circle r="17"/><text y="3.5">200</text></g>
+
+  <!-- leyendas -->
+  <g class="ley1">
+    <text class="leyenda" x="32" y="330">Pasada 1 · GET /api/v1/categorias sin token (semanas 1 a 9)</text>
+    <text class="etq" x="32" y="352">Controller → Service → Repository → Oracle, y vuelve como CategoriaResponse (DTO) con 200 OK.</text>
+  </g>
+  <g class="ley2">
+    <text class="leyenda" x="32" y="330" style="fill: var(--morado)">Pasada 2 · la misma petición con Authorization: Bearer &lt;JWT&gt; (desde la semana 10)</text>
+    <text class="etq" x="32" y="352">El filtro de seguridad valida el token y el rol antes de que la petición llegue al controlador.</text>
+  </g>
+</svg>

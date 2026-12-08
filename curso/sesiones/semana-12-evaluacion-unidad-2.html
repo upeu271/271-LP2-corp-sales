@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 12 · Evaluación U2: integración de la SPA segura · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Semana 12 · Evaluación U2: integración de la SPA segura</h1>
+<!-- gen:encabezado -->
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th align="center">Semana</th>
+<th>Fecha</th>
+<th>Rama de inicio</th>
+<th>Rama de llegada</th>
+<th>Tiempo total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2. Frontend SPA empresarial seguro</td>
+<td align="center">12 de 16</td>
+<td>31-05-2027</td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-11"><code>semana-11</code></a></td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-12"><code>semana-12</code></a></td>
+<td>4 h (2 h teoría + 2 h práctica) + 1.5 h autónomas</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:encabezado -->
+<!-- gen:meditacion -->
+<h2>🙏 Meditación (3–5 min) · Buenos administradores</h2>
+<blockquote>
+<p><strong>1 Pedro 4:10 (RVR1960).</strong> «Cada uno según el don que ha recibido, minístrelo a los otros, como buenos administradores de la multiforme gracia de Dios.»</p>
+</blockquote>
+<p>Pedro dice que cada persona recibió un don, y que ese don no es para lucirse sino para servir. La palabra &quot;administradores&quot; también se traduce como mayordomos: personas a quienes se les confía algo que no es solo suyo.</p>
+<p>Hoy sustentas la SPA segura de la Unidad 2, donde los roles deciden quién puede vender, quién supervisa y quién administra. Cada rol es una responsabilidad confiada, no un privilegio para presumir. Un administrador del sistema tiene más permisos porque debe cuidar más, no porque valga más.</p>
+<p>En tu equipo pasa lo mismo: alguien es bueno en el diseño, otro en el backend, otro explicando. La mayordomía, un principio central en la fe adventista, nos recuerda que talentos, tiempo y oportunidades son dones que administramos para el bien de otros. Una buena sustentación muestra lo que hiciste y también cómo tu aporte sirvió al equipo.</p>
+<p><strong>Para dialogar:</strong> ¿Qué don has descubierto en ti durante este curso? ¿Cómo podría servir a otros?</p>
+<p><strong>Para esta semana:</strong> En tu sustentación, menciona un aporte concreto de cada integrante del equipo.</p>
+<p><sub>Esta meditación forma parte de las <a href="/271-LP2-corp-sales/curso/meditaciones.html">16 meditaciones del curso</a>.</sub></p>
+<!-- /gen:meditacion -->
+<h2>🎯 Objetivo de la evaluación</h2>
+<p>Hoy no aprendes algo nuevo: <strong>demuestras lo que ya construiste</strong>. En una sola sesión vas a ampliar el <code>sales-frontend</code> de las semanas 7 a 11 con una pantalla que todavía no existe, <strong>Gestión de usuarios</strong>, que solo puede usar el ADMIN. Para eso agregas al backend un recurso pequeño y bien especificado. Al final sustentas tu trabajo ante el docente.</p>
+<p>Al terminar debes poder demostrar, en el navegador y con tu propio código, que sabes:</p>
+<ul>
+<li>Organizar una funcionalidad nueva en la SPA por capas (modelo, servicio HTTP, componentes de lista y formulario, rutas <em>lazy</em>).</li>
+<li>Paginar, ordenar y buscar <strong>en el servidor</strong> con <code>mat-table</code>, <code>mat-paginator</code> y <code>mat-sort</code>.</li>
+<li>Construir un <strong>formulario reactivo tipado</strong> con validaciones espejo de las del backend, que sirva para crear y editar.</li>
+<li>Proteger una funcionalidad por rol en <strong>las dos puntas</strong>: <code>rolGuard</code>, menú y botones en la SPA; <code>SecurityConfig</code> en el backend.</li>
+<li>Mostrarle al usuario el resultado correcto ante <strong>400, 401, 403, 404 y 409</strong>.</li>
+<li>Probar todo de forma automática con <strong>Vitest</strong> (<code>npx ng test</code>) y con <code>./mvnw verify</code>.</li>
+</ul>
+<blockquote>
+<p>[!IMPORTANT]
+Esta evaluación es el <strong>Producto de la Unidad 2</strong> y vale <strong>20 %</strong> de la nota final. La <strong>evaluación de sesiones</strong> de la unidad vale otro <strong>5 %</strong>. En total, la Unidad 2 pesa <strong>25 %</strong> del curso (ver <a href="../../../README.md#evaluaci%C3%B3n">Evaluación en el README</a>). La nota mínima aprobatoria es <strong>13</strong>.</p>
+</blockquote>
+<h2>🔁 Repaso integrador</h2>
+<p>Antes de escribir una línea de código, explícale a tu compañero (2 minutos cada uno) qué pasa <strong>pieza por pieza</strong> en este registro real de la pestaña Network. El accessToken ya venció y el usuario hace clic en &quot;Productos&quot;, que dispara tres peticiones a la vez:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">23:24:57 POST /api/v1/auth/refresh  [sin Authorization]     &lt;- 200
+23:24:57 GET /api/v1/categorias  [Authorization: Bearer …GfbW1TocFQ]
+23:24:57 GET /api/v1/productos/stock-bajo  [Authorization: Bearer …GfbW1TocFQ]
+23:24:57 GET /api/v1/productos?page=0&amp;size=10&amp;sort=id,asc  [Authorization: Bearer …GfbW1TocFQ]
+23:24:57   &lt;- 200 / 200 / 200
+</code></pre></div></div>
+<p>¿Por qué hay <strong>un solo</strong> <code>refresh</code> y no tres? ¿Por qué el <code>refresh</code> sale <strong>sin</strong> <code>Authorization</code>? ¿Por qué no aparece ningún 401? Y si el <code>refresh</code> también fallara, ¿a qué URL llegaría el usuario y qué mensaje vería?</p>
+<p>Si puedes nombrar <code>ProductoList</code>, <code>ProductoService</code>, <code>traceIdInterceptor</code>, <code>authInterceptor</code> con <code>accessTokenVencido()</code>, <code>AuthService.refrescar()</code> con <code>shareReplay(1)</code>, <code>necesitaToken</code>, <code>errorInterceptor</code>, <code>SecurityConfig</code> y el mensaje <code>Tu sesión expiró. Vuelve a iniciar sesión.</code>, estás listo. Si no, abre la explicación interactiva de esta semana y recorre la arquitectura completa.</p>
+<h2>🗺️ Ruta de la sesión</h2>
+<!-- gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th align="center">Duración</th>
+<th align="center">Reloj</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repaso integrador</td>
+<td align="center">30 min</td>
+<td align="center">0:00 – 0:30</td>
+</tr>
+<tr>
+<td>Verificación del producto</td>
+<td align="center">30 min</td>
+<td align="center">0:30 – 1:00</td>
+</tr>
+<tr>
+<td>Evaluación teórico-práctica</td>
+<td align="center">90 min</td>
+<td align="center">1:00 – 2:30</td>
+</tr>
+<tr>
+<td>Sustentaciones</td>
+<td align="center">80 min</td>
+<td align="center">2:30 – 3:50</td>
+</tr>
+<tr>
+<td>Retroalimentación y cierre</td>
+<td align="center">10 min</td>
+<td align="center">3:50 – 4:00</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th>Qué haces</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repaso integrador</td>
+<td>Repaso en parejas y autochequeo de la explicación interactiva.</td>
+</tr>
+<tr>
+<td>Verificación del producto</td>
+<td>El docente revisa tu <a href="#-checklist-previo">checklist previo</a>: rama base, Oracle sano, backend y SPA arriba, <code>./mvnw verify</code> y <code>npx ng test</code> en verde.</td>
+</tr>
+<tr>
+<td>Evaluación teórico-práctica</td>
+<td>Resuelves el <a href="#-caso-pr%C3%A1ctico-gesti%C3%B3n-de-usuarios-en-la-spa">caso práctico</a> en tu rama.</td>
+</tr>
+<tr>
+<td>Sustentaciones</td>
+<td>Pasas por turnos (6–8 min). Mientras esperas, sigues avanzando. Último <code>git push</code>: al terminar este bloque.</td>
+</tr>
+<tr>
+<td>Retroalimentación y cierre</td>
+<td>Resultados generales y errores frecuentes.</td>
+</tr>
+</tbody>
+</table>
+<h2>📚 Alcance evaluado: la SPA segura de la Unidad 2</h2>
+<p>Todo lo que se evalúa ya existe en la rama <code>semana-11</code> (y en <code>semana-12</code>, que es la misma más <code>EVALUACION-U2.md</code>). Lo construiste tú en estas semanas:</p>
+<table>
+<thead>
+<tr>
+<th align="center">Semana</th>
+<th>Lo que aporta al producto</th>
+<th>Lo que se evalúa hoy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">7</td>
+<td><code>sales-frontend</code> con Angular 22 y Material, <code>core/</code>, <code>shared/</code>, <code>features/</code>, <code>ApiService</code>, <code>traceIdInterceptor</code>, <code>errorInterceptor</code>, <code>mensajeDeError</code>, CRUD de categorías</td>
+<td>Estructura por carpetas, servicio HTTP, rutas <em>lazy</em>, errores 400 por campo</td>
+</tr>
+<tr>
+<td align="center">8</td>
+<td>CRUD de productos (tabla dependiente): <code>mat-table</code>, paginación, orden y búsqueda <strong>en el servidor</strong>, <code>Pagina&lt;T&gt;</code>, <code>ConfirmDialog</code>, <code>PaginadorEs</code></td>
+<td>Lista paginada con <code>Subject</code> + <code>switchMap</code>, <code>debounceTime</code>, eliminar con confirmación</td>
+</tr>
+<tr>
+<td align="center">9</td>
+<td>Venta cabecera–detalle con <code>FormArray</code>, validadores propios, autocomplete, anular, reporte</td>
+<td>Formularios reactivos tipados y validadores; acciones con confirmación</td>
+</tr>
+<tr>
+<td align="center">10</td>
+<td>Backend con JWT RS256, roles, <code>/auth/login</code>, <code>/auth/refresh</code>, <code>/auth/registro</code>, 401 y 403 en JSON</td>
+<td>Reglas de <code>SecurityConfig</code>, pruebas con <code>TokensDePrueba</code></td>
+</tr>
+<tr>
+<td align="center">11</td>
+<td>Login, <code>AuthService</code> con signals, <code>authInterceptor</code> con <em>refresh</em>, <code>authGuard</code>, <code>rolGuard</code>, <code>*siTieneRol</code>, menú por rol</td>
+<td>Control por rol en ruta, menú y botones; manejo de 401 y 403</td>
+</tr>
+</tbody>
+</table>
+<h3>Diagrama de clases de la SPA de la U2</h3>
+<p>Los interceptores y los guards son <strong>funciones</strong>, no clases; aparecen con su estereotipo para ver de quién dependen. Los componentes de categoría y los modelos se omiten para que el diagrama sea legible.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    namespace core {
+        class ApiService {
+            &lt;&lt;Injectable root&gt;&gt;
+            +url(string path) string
+        }
+        class AuthService {
+            &lt;&lt;Injectable root&gt;&gt;
+            -token WritableSignal
+            -refrescoEnCurso Observable
+            +accessToken Signal
+            +usuario Signal~UsuarioSesion~
+            +roles Signal
+            +autenticado Signal~boolean~
+            +login(LoginRequest c) Observable~UsuarioSesion~
+            +refrescar() Observable~string~
+            +logout(string returnUrl) void
+            +tieneRol(Rol roles) boolean
+            +accessTokenVencido() boolean
+            +puedeRefrescar() boolean
+        }
+        class traceIdInterceptor {
+            &lt;&lt;HttpInterceptorFn&gt;&gt;
+            X-Trace-ID por petición
+        }
+        class authInterceptor {
+            &lt;&lt;HttpInterceptorFn&gt;&gt;
+            Bearer, refresh, 401 y 403
+        }
+        class errorInterceptor {
+            &lt;&lt;HttpInterceptorFn&gt;&gt;
+            avisa 0 y 5xx
+        }
+        class authGuard {
+            &lt;&lt;CanActivateFn&gt;&gt;
+        }
+        class rolGuard {
+            &lt;&lt;CanActivateChildFn&gt;&gt;
+            lee data.roles
+        }
+        class SiTieneRol {
+            &lt;&lt;Directive&gt;&gt;
+            +siTieneRol InputSignal
+        }
+    }
+    namespace shared {
+        class NotificacionService {
+            &lt;&lt;Injectable root&gt;&gt;
+            +exito(string m) void
+            +error(string m) void
+        }
+        class ConfirmDialog {
+            &lt;&lt;Component&gt;&gt;
+        }
+    }
+    namespace features {
+        class Login {
+            &lt;&lt;Component&gt;&gt;
+            +returnUrl InputSignal
+            +ingresar() void
+        }
+        class Layout {
+            &lt;&lt;Component&gt;&gt;
+            #opcionesVisibles Signal
+            #salir() void
+        }
+        class ProductoList {
+            &lt;&lt;Component&gt;&gt;
+            #filtro WritableSignal~ProductoFiltro~
+            -consultas Subject~ProductoFiltro~
+            +cargar() void
+            +eliminar(Producto p) void
+        }
+        class ProductoForm {
+            &lt;&lt;Component&gt;&gt;
+            +id InputSignal
+            #form FormGroup
+            +guardar() void
+        }
+        class ProductoService {
+            &lt;&lt;Injectable root&gt;&gt;
+            +buscar(ProductoFiltro f) Observable~Pagina~
+            +obtener(number id) Observable~Producto~
+            +crear(ProductoRequest r) Observable~Producto~
+            +actualizar(number id, ProductoRequest r) Observable~Producto~
+            +eliminar(number id) Observable~void~
+        }
+        class VentaForm {
+            &lt;&lt;Component&gt;&gt;
+            #form FormGroup con FormArray detalles
+            +guardar() void
+        }
+        class VentaList {
+            &lt;&lt;Component&gt;&gt;
+            +anular(Venta v) void
+        }
+        class VentaService {
+            &lt;&lt;Injectable root&gt;&gt;
+            +buscar(VentaFiltro f) Observable
+            +crear(VentaRequest r) Observable~Venta~
+            +anular(number id) Observable~Venta~
+            +reporte(string desde, string hasta) Observable~VentaReporte~
+        }
+    }
+
+    authInterceptor --&gt; AuthService : token y refrescar
+    authInterceptor --&gt; NotificacionService : 401 y 403
+    errorInterceptor --&gt; NotificacionService : 0 y 5xx
+    authGuard --&gt; AuthService : autenticado
+    rolGuard --&gt; AuthService : tieneRol
+    SiTieneRol --&gt; AuthService : roles
+    AuthService --&gt; ApiService
+    Login --&gt; AuthService : login
+    Layout --&gt; AuthService : menú por rol
+    ProductoList --&gt; ProductoService
+    ProductoList --&gt; ConfirmDialog
+    ProductoList ..&gt; SiTieneRol : Nuevo producto
+    ProductoForm --&gt; ProductoService
+    VentaForm --&gt; VentaService
+    VentaForm --&gt; ProductoService : autocomplete
+    VentaList --&gt; VentaService
+    VentaList --&gt; ConfirmDialog
+    ProductoService --&gt; ApiService
+    VentaService --&gt; ApiService
+</code></pre></div></div>
+<p>Fíjate en dos decisiones que el caso de hoy te obliga a repetir: <strong>ningún componente</strong> pone el token ni decide qué hacer con un 401; eso vive en un solo lugar (<code>authInterceptor</code>). Y el rol se comprueba <strong>tres veces</strong> con la misma fuente (<code>AuthService.tieneRol</code>): en la ruta (<code>rolGuard</code>), en el menú (<code>Layout</code>) y en los botones (<code>*siTieneRol</code> o un <code>computed</code>). El backend lo comprueba <strong>una cuarta vez</strong>, y esa es la que de verdad protege.</p>
+<h3>Diagrama de secuencia: login, guard y petición con el interceptor</h3>
+<p>Es el flujo más exigente de la unidad: el usuario abre una pantalla protegida sin sesión, inicia sesión, el guard lo deja pasar, la pantalla pide datos y el interceptor se encarga del token, incluso cuando vence.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor U as Usuario
+    participant R as Router + guards
+    participant L as Login
+    participant A as AuthService
+    participant P as ProductoList
+    participant I as authInterceptor
+    participant B as Backend (SecurityConfig)
+
+    U-&gt;&gt;R: abre /ventas/reporte sin sesión
+    R-&gt;&gt;A: authGuard: autenticado()?
+    A--&gt;&gt;R: false
+    R--&gt;&gt;U: UrlTree /login?returnUrl=%2Fventas%2Freporte
+    U-&gt;&gt;L: usuario y contraseña
+    L-&gt;&gt;A: login(credenciales)
+    A-&gt;&gt;B: POST /api/v1/auth/login (sin Authorization)
+    alt credenciales incorrectas
+        B--&gt;&gt;A: 401 "Usuario o contraseña incorrectos"
+        A--&gt;&gt;L: error
+        L--&gt;&gt;U: alerta con el mensaje del backend
+    else credenciales correctas
+        B--&gt;&gt;A: 200 TokenResponse
+        A-&gt;&gt;A: guarda tokens (signal + sessionStorage)
+        L-&gt;&gt;R: navigateByUrl(destinoSeguro(returnUrl))
+        R-&gt;&gt;A: rolGuard: tieneRol(SUPERVISOR, ADMIN)?
+        alt VENDEDOR
+            R--&gt;&gt;U: /sin-permiso (sin ninguna petición)
+        else SUPERVISOR o ADMIN
+            R--&gt;&gt;U: pantalla del reporte
+        end
+    end
+    U-&gt;&gt;P: clic en Productos (accessToken ya vencido)
+    P-&gt;&gt;I: GET /api/v1/productos?page=0&amp;size=10&amp;sort=id,asc
+    I-&gt;&gt;A: accessTokenVencido()?
+    A--&gt;&gt;I: true
+    I-&gt;&gt;A: refrescar() (compartido con shareReplay)
+    A-&gt;&gt;B: POST /api/v1/auth/refresh {refreshToken}
+    alt refreshToken válido
+        B--&gt;&gt;A: 200 tokens nuevos
+        I-&gt;&gt;B: GET /productos + Authorization: Bearer nuevo
+        B--&gt;&gt;P: 200 Pagina de productos
+    else refreshToken vencido o inválido
+        B--&gt;&gt;A: 401
+        I-&gt;&gt;U: snackbar "Tu sesión expiró. Vuelve a iniciar sesión."
+        I-&gt;&gt;A: logout(router.url)
+        A--&gt;&gt;U: /login?returnUrl=%2Fcatalogo%2Fproductos
+    end
+    Note over P,B: Con sesión pero sin rol (PATCH anular como VENDEDOR): 403 y snackbar "No tienes permiso para realizar esta operación."
+</code></pre></div></div>
+<h3>Lo que ya existe (rama <code>semana-11</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>Pantalla (SPA)</th>
+<th>Roles (<code>data.roles</code>)</th>
+<th>API que usa</th>
+<th>Regla en <code>SecurityConfig</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/login</code></td>
+<td>pública</td>
+<td><code>POST /api/v1/auth/login</code>, <code>POST /api/v1/auth/refresh</code></td>
+<td><code>permitAll</code></td>
+</tr>
+<tr>
+<td><code>/inicio</code>, <code>/catalogo/categorias</code>, <code>/catalogo/productos</code></td>
+<td>con sesión</td>
+<td><code>GET /api/v1/categorias</code>, <code>GET /api/v1/productos</code></td>
+<td><code>authenticated</code></td>
+</tr>
+<tr>
+<td><code>/catalogo/.../nueva</code>, <code>/nuevo</code>, <code>/:id/editar</code></td>
+<td><code>SOLO_ADMIN</code></td>
+<td><code>POST</code>, <code>PUT</code>, <code>DELETE</code> del catálogo</td>
+<td><code>hasRole(&quot;ADMIN&quot;)</code></td>
+</tr>
+<tr>
+<td><code>/ventas</code>, <code>/ventas/nueva</code>, <code>/ventas/:id</code></td>
+<td>con sesión</td>
+<td><code>GET /api/v1/ventas</code>, <code>POST /api/v1/ventas</code></td>
+<td><code>authenticated</code> / los tres roles</td>
+</tr>
+<tr>
+<td><code>/ventas/reporte</code> y botón Anular</td>
+<td><code>SUPERVISOR_O_ADMIN</code></td>
+<td><code>GET /ventas/reporte</code>, <code>/top-productos</code>, <code>PATCH /ventas/{id}/anular</code></td>
+<td><code>hasAnyRole(&quot;SUPERVISOR&quot;, &quot;ADMIN&quot;)</code></td>
+</tr>
+<tr>
+<td>(sin pantalla)</td>
+<td>—</td>
+<td><code>POST /api/v1/auth/registro</code></td>
+<td><code>hasRole(&quot;ADMIN&quot;)</code></td>
+</tr>
+</tbody>
+</table>
+<!-- gen:enlaces -->
+<blockquote>
+<p>[!TIP]
+<strong>Explicación interactiva de la semana 12:</strong> <a href="https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-12/">ábrela en GitHub Pages</a>
+o, si clonaste el repositorio, con doble clic en <a href="/271-LP2-corp-sales/interactivo/semana-12/index.html"><code>docs/interactivo/semana-12/index.html</code></a>.</p>
+</blockquote>
+<!-- /gen:enlaces -->
+<h2>🧩 Caso práctico: gestión de usuarios en la SPA</h2>
+<h3>Contexto</h3>
+<p>El minimarket contrató a dos cajeros nuevos y hoy cada alta de usuario se hace con <code>curl</code> contra <code>/api/v1/auth/registro</code>. La gerencia te pide:</p>
+<ol>
+<li>Una pantalla <strong>Usuarios</strong> en la SPA, visible <strong>solo para el ADMIN</strong>, para ver, buscar, crear y editar usuarios.</li>
+<li>Poder <strong>desactivar</strong> a un usuario que deja la empresa (y reactivarlo si vuelve). No se borra: sus ventas guardan su <code>username</code> en la columna <code>VENDEDOR</code> y el historial debe seguir intacto.</li>
+<li>Que nadie, ni siquiera desde <code>curl</code>, pueda hacer eso sin el rol ADMIN.</li>
+</ol>
+<p>El trabajo principal está en <code>sales-frontend</code>. En <code>sales-backend</code> agregas <strong>solo</strong> el recurso mínimo que la pantalla necesita.</p>
+<h3>Punto de partida</h3>
+<p>La rama <code>semana-12</code> es la <code>semana-11</code> sin cambios en el código, más el archivo <code>EVALUACION-U2.md</code>. Parte de ella:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git fetch origin
+git switch <span class="nt">-c</span> evaluacion-u2-&lt;tu-codigo&gt; origin/semana-12
+
+<span class="nb">cd </span>sales-backend
+docker compose <span class="nt">-f</span> compose-dev.yml up <span class="nt">-d</span>          <span class="c"># Oracle healthy</span>
+./mvnw verify                                    <span class="c"># 107 pruebas en verde antes de empezar</span>
+./mvnw spring-boot:run                           <span class="c"># en otra terminal: queda en el 8080</span>
+
+<span class="nb">cd</span> ../sales-frontend
+npm ci
+npx ng <span class="nb">test</span> <span class="nt">--watch</span><span class="o">=</span><span class="nb">false</span>                        <span class="c"># 114 pruebas en 22 archivos, en verde</span>
+npx ng serve                                     <span class="c"># http://localhost:4200 -&gt; /login</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!WARNING]
+Si <code>./mvnw verify</code> o <code>npx ng test --watch=false</code> no están en verde <strong>antes</strong> de empezar, avisa al docente en el bloque de verificación. No empieces el caso sobre una base rota: no podrás distinguir tus errores de los que ya estaban.</p>
+</blockquote>
+<h3>Datos de prueba</h3>
+<p>No necesitas scripts nuevos: la tabla <code>USUARIOS</code> ya existe (<code>db/05_seguridad.sql</code>). Con la base recién creada el estado es:</p>
+<table>
+<thead>
+<tr>
+<th align="center">ID</th>
+<th>Usuario</th>
+<th>Contraseña</th>
+<th>Nombre</th>
+<th>Correo</th>
+<th>Roles</th>
+<th align="center">Activo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">1</td>
+<td><code>admin</code></td>
+<td><code>admin123</code></td>
+<td>Ana Administradora</td>
+<td><code>admin@minimarket.pe</code></td>
+<td>ADMIN, SUPERVISOR, VENDEDOR</td>
+<td align="center">sí</td>
+</tr>
+<tr>
+<td align="center">2</td>
+<td><code>supervisor</code></td>
+<td><code>super123</code></td>
+<td>Sergio Supervisor</td>
+<td><code>supervisor@minimarket.pe</code></td>
+<td>SUPERVISOR, VENDEDOR</td>
+<td align="center">sí</td>
+</tr>
+<tr>
+<td align="center">3</td>
+<td><code>vendedor</code></td>
+<td><code>vende123</code></td>
+<td>Valeria Vendedora</td>
+<td><code>vendedor@minimarket.pe</code></td>
+<td>VENDEDOR</td>
+<td align="center">sí</td>
+</tr>
+</tbody>
+</table>
+<p>Las identidades empiezan después del último id cargado, así que el primer usuario que registres será el <strong>4</strong>.</p>
+<h3>Requisitos</h3>
+<p>Cada requisito tiene un código (R1…R10) que usarás en tus commits, en el README y en las evidencias.</p>
+<p><strong>Backend mínimo</strong> (módulo <code>seguridad</code>, sin dependencias nuevas)</p>
+<ul>
+<li><strong>R1. Lectura de usuarios.</strong> Un <code>UsuarioController</code> nuevo en <code>pe.edu.upeu.sales.seguridad.usuario.controller</code>, con base <code>/api/v1/usuarios</code>:
+<ul>
+<li><code>GET /api/v1/usuarios?q=&amp;page=&amp;size=&amp;sort=</code> devuelve una <strong>página</strong> con el mismo JSON que <code>PaginaResponse</code> (<code>content</code>, <code>page</code>, <code>size</code>, <code>totalElements</code>, <code>totalPages</code>, <code>first</code>, <code>last</code>). <code>content</code> es una lista de <code>UsuarioResponse</code> (el DTO que ya existe; <strong>nunca</strong> la entidad ni el hash). <code>q</code> es opcional y busca, sin distinguir mayúsculas, dentro del <code>username</code>, el <code>nombre</code> o el <code>email</code>. Sin <code>sort</code>, el orden es por <code>id</code> ascendente.</li>
+<li><code>GET /api/v1/usuarios/{id}</code> devuelve un <code>UsuarioResponse</code> o 404 <code>Usuario no encontrado: {id}</code>.</li>
+</ul>
+</li>
+<li><strong>R2. Edición y estado.</strong> En el mismo controlador:
+<ul>
+<li><code>PUT /api/v1/usuarios/{id}</code> con <code>UsuarioActualizarRequest(email, nombre, roles)</code>: mismas validaciones que <code>RegistroRequest</code> para esos tres campos. El <code>username</code> y la contraseña <strong>no</strong> se cambian aquí. Responde 200 con el <code>UsuarioResponse</code>; 400 (validación o <code>Rol desconocido: ...</code>); 404; 409 <code>Ya existe un usuario con el correo {email}</code> si el correo es de <strong>otro</strong> usuario.</li>
+<li><code>PATCH /api/v1/usuarios/{id}/activo</code> con <code>{&quot;activo&quot;: false}</code> o <code>{&quot;activo&quot;: true}</code> responde 200 con el <code>UsuarioResponse</code>; 400 si falta <code>activo</code>; 404.</li>
+<li><strong>Regla de negocio</strong> (409): un ADMIN no puede desactivarse a sí mismo (<code>No puedes desactivar tu propio usuario</code>) ni quitarse el rol ADMIN (<code>No puedes quitarte el rol ADMIN a ti mismo</code>). Compara con <code>authentication.getName()</code>, que es el <code>sub</code> del token.</li>
+<li>El alta <strong>no</strong> es un endpoint nuevo: la SPA usa el <code>POST /api/v1/auth/registro</code> que ya existe (201, 400, 409).</li>
+</ul>
+</li>
+<li><strong>R3. Seguridad y pruebas del backend.</strong> En <code>SecurityConfig</code>, <code>/api/v1/usuarios/**</code> exige <code>hasRole(&quot;ADMIN&quot;)</code> (sin token: 401; con otro rol: 403 con el JSON de siempre). <code>seguridad</code> sigue dependiendo <strong>solo</strong> de <code>exception</code>: no importes <code>PaginaResponse</code> de <code>catalogo</code>, crea tu propio <code>record</code> de página en <code>seguridad</code>. <code>UsuarioControllerTest</code> (<code>@WebMvcTest</code> + <code>@Import(SecurityConfig.class)</code> + <code>TokensDePrueba</code>) con al menos 6 casos: sin token 401, VENDEDOR 403, ADMIN lista 200, obtener 404, <code>PUT</code> 409 y <code>PATCH</code> sobre sí mismo 409. <code>./mvnw verify</code> en verde, con <code>ModularityTests</code>.</li>
+</ul>
+<p><strong>SPA</strong> (<code>sales-frontend/src/app/features/usuarios/</code>)</p>
+<ul>
+<li><strong>R4. Modelo y servicio.</strong> <code>usuario.model.ts</code> reutiliza <code>UsuarioResponse</code> y <code>Rol</code> de <code>core/auth/auth.model.ts</code> y define <code>UsuarioRegistro</code>, <code>UsuarioActualizar</code> y <code>UsuarioFiltro</code> (<code>q</code>, <code>page</code>, <code>size</code>, <code>sort</code>). <code>UsuarioService</code> (<code>providedIn: 'root'</code>, usa <code>ApiService</code>) con <code>buscar(filtro)</code>, <code>obtener(id)</code>, <code>registrar(datos)</code> → <code>POST /api/v1/auth/registro</code>, <code>actualizar(id, datos)</code> y <code>cambiarEstado(id, activo)</code>. <code>buscar</code> no envía <code>q</code> vacío y reutiliza <code>Pagina&lt;T&gt;</code> (no la copies).</li>
+<li><strong>R5. Rutas, menú y control por rol.</strong> Rutas <em>lazy</em> hijas del layout: <code>usuarios</code>, <code>usuarios/nuevo</code> y <code>usuarios/:id/editar</code>, <strong>las tres</strong> con <code>data: { roles: SOLO_ADMIN }</code> y un <code>title</code>. Opción <strong>Usuarios</strong> en el menú (ícono <code>manage_accounts</code>) con <code>roles: SOLO_ADMIN</code>. Un VENDEDOR o un SUPERVISOR no ve la opción y, si escribe la URL, termina en <code>/sin-permiso</code> <strong>sin</strong> que salga ninguna petición a <code>/api/v1/usuarios</code>.</li>
+<li><strong>R6. Lista.</strong> <code>UsuarioList</code> con <code>mat-table</code> (columnas ID, Usuario, Nombre, Correo, Roles, Estado y acciones), paginación, orden y búsqueda <strong>en el servidor</strong> (<code>mat-paginator</code> con 5/10/20, <code>matSort</code>, búsqueda con <code>debounceTime(300)</code> + <code>distinctUntilChanged</code> + <code>switchMap</code>), barra de progreso mientras carga y botón <strong>Nuevo usuario</strong>. Acciones por fila: <strong>Editar</strong> y <strong>Desactivar/Activar</strong> con <code>ConfirmDialog</code>. En la fila del usuario que tiene la sesión, el botón de desactivar aparece deshabilitado con un <em>tooltip</em> que explica por qué.</li>
+<li><strong>R7. Formulario reactivo.</strong> <code>UsuarioForm</code>, un solo componente para <code>/nuevo</code> y <code>/:id/editar</code> (<code>id = input&lt;string&gt;()</code>), con <code>NonNullableFormBuilder</code> y validaciones espejo de <code>RegistroRequest</code>: <code>username</code> obligatorio y con el patrón <code>[a-z0-9._-]{3,50}</code>; <code>email</code> obligatorio, con formato válido y máximo 150; <code>nombre</code> obligatorio y máximo 120; <code>password</code> obligatoria entre 8 y 72 caracteres; <code>roles</code> con al menos uno (un <code>mat-select</code> múltiple o casillas). En edición, <code>username</code> se ve pero <strong>no</strong> se edita y <code>password</code> no existe o está deshabilitada; lo que se envía es exactamente un <code>UsuarioActualizar</code>. Mensajes de error bajo cada campo y botón deshabilitado con &quot;Guardando…&quot; mientras espera.</li>
+<li><strong>R8. Manejo de errores HTTP.</strong> Cada código termina donde corresponde:
+<ul>
+<li><strong>400</strong> con <code>errores</code> → bajo cada campo (<code>setErrors({ servidor: mensaje })</code>); 400 sin <code>errores</code> → alerta con el <code>message</code>.</li>
+<li><strong>401</strong> → no escribes nada nuevo: lo resuelve <code>authInterceptor</code> (renueva o te manda al login). Debes <strong>comprobarlo</strong>.</li>
+<li><strong>403</strong> → el <em>snackbar</em> del interceptor y, además, una alerta en la pantalla con el mensaje del backend.</li>
+<li><strong>404</strong> al cargar la edición → alerta con el mensaje y formulario deshabilitado; 404 al desactivar → alerta y recarga de la lista.</li>
+<li><strong>409</strong> → alerta con el mensaje del backend, tal cual.</li>
+<li>Nunca un <code>[object Object]</code>, una pantalla en blanco ni un error en la consola de Angular.</li>
+</ul>
+</li>
+<li><strong>R9. Pruebas con Vitest.</strong> Todas las anteriores siguen pasando y agregas, como mínimo:
+<ul>
+<li><code>usuario-service.spec.ts</code> (con <code>HttpTestingController</code>): parámetros de <code>buscar</code> (y que no envía <code>q</code> vacío), <code>registrar</code> va a <code>/api/v1/auth/registro</code>, <code>PUT</code> y <code>PATCH</code> con el cuerpo exacto.</li>
+<li><code>usuario-list.spec.ts</code>: pide la primera página <code>page=0&amp;size=10&amp;sort=id,asc</code>; desactivar pide confirmación y llama a <code>cambiarEstado(id, false)</code>; un 409 se muestra en la alerta.</li>
+<li><code>usuario-form.spec.ts</code>: no envía si el formulario es inválido; un 400 con <code>errores</code> aparece bajo el campo; en edición <code>username</code> está deshabilitado y no se envía <code>password</code>.</li>
+<li>Una prueba de control por rol: el menú <strong>no</strong> muestra &quot;Usuarios&quot; a un VENDEDOR (<code>proveerAuthFalso(['VENDEDOR'])</code>), o el <code>rolGuard</code> desvía <code>/usuarios</code> a <code>/sin-permiso</code>.</li>
+</ul>
+</li>
+<li><strong>R10. Documentación y evidencias.</strong> Sección &quot;Gestión de usuarios (evaluación U2)&quot; en <code>sales-frontend/README.md</code> (rutas, roles y decisiones) y la tabla de endpoints nuevos en <code>sales-backend/README.md</code>. Anotaciones OpenAPI (<code>@Tag</code>, <code>@Operation</code>, <code>@ApiResponse</code>) en <code>UsuarioController</code>. Evidencias según <a href="#-entregables">Entregables</a>.</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Orden sugerido para los 90 minutos:</strong> R1–R3 (20 min, compruébalos con <code>curl</code> antes de tocar Angular) → R4–R5 (15 min) → R6 (20 min) → R7–R8 (25 min) → R9–R10 (10 min y lo que quede del bloque de sustentaciones). Si no te alcanza el tiempo, una pantalla de lista que funciona de punta a punta vale más que tres pantallas a medias.</p>
+</blockquote>
+<h3>Diagrama de clases esperado de la solución</h3>
+<p>Lo nuevo está marcado como <code>nuevo</code>. En lo que ya existe solo cambian <code>SecurityConfig</code>, <code>app.routes.ts</code> y <code>Layout</code>.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    namespace backend_seguridad {
+        class UsuarioController {
+            &lt;&lt;RestController nuevo&gt;&gt;
+            +listar(String q, Pageable p) UsuarioPagina
+            +obtener(Long id) UsuarioResponse
+            +actualizar(Long id, UsuarioActualizarRequest r, Authentication a) UsuarioResponse
+            +cambiarEstado(Long id, EstadoRequest r, Authentication a) UsuarioResponse
+        }
+        class UsuarioAdminService {
+            &lt;&lt;Service nuevo&gt;&gt;
+            +listar(String q, Pageable p) UsuarioPagina
+            +obtener(Long id) UsuarioResponse
+            +actualizar(Long id, UsuarioActualizarRequest r, String actual) UsuarioResponse
+            +cambiarEstado(Long id, boolean activo, String actual) UsuarioResponse
+        }
+        class UsuarioRepository {
+            &lt;&lt;JpaRepository&gt;&gt;
+            +buscar(String q, Pageable p) Page~Usuario~
+            +existsByEmailIgnoreCaseAndIdNot(String e, Long id) boolean
+        }
+        class UsuarioActualizarRequest {
+            &lt;&lt;record nuevo&gt;&gt;
+            +String email
+            +String nombre
+            +Set~String~ roles
+        }
+        class UsuarioPagina {
+            &lt;&lt;record nuevo&gt;&gt;
+            +List~UsuarioResponse~ content
+            +int page
+            +int size
+            +long totalElements
+            +int totalPages
+            +boolean first
+            +boolean last
+        }
+        class SecurityConfig {
+            &lt;&lt;Configuration&gt;&gt;
+            /api/v1/usuarios/** hasRole ADMIN
+        }
+    }
+    namespace frontend_usuarios {
+        class UsuarioService {
+            &lt;&lt;Injectable nuevo&gt;&gt;
+            +buscar(UsuarioFiltro f) Observable~Pagina~
+            +obtener(number id) Observable~UsuarioResponse~
+            +registrar(UsuarioRegistro d) Observable~UsuarioResponse~
+            +actualizar(number id, UsuarioActualizar d) Observable~UsuarioResponse~
+            +cambiarEstado(number id, boolean activo) Observable~UsuarioResponse~
+        }
+        class UsuarioList {
+            &lt;&lt;Component nuevo&gt;&gt;
+            #filtro WritableSignal~UsuarioFiltro~
+            #usuarios WritableSignal
+            #totalElementos WritableSignal~number~
+            #esYo(UsuarioResponse u) boolean
+            +cambiarEstado(UsuarioResponse u) void
+        }
+        class UsuarioForm {
+            &lt;&lt;Component nuevo&gt;&gt;
+            +id InputSignal
+            #esEdicion Signal~boolean~
+            #form FormGroup
+            +guardar() void
+        }
+        class Rutas {
+            &lt;&lt;app.routes.ts&gt;&gt;
+            usuarios, usuarios/nuevo, usuarios/:id/editar
+            data.roles = SOLO_ADMIN
+        }
+    }
+
+    UsuarioController --&gt; UsuarioAdminService
+    UsuarioAdminService --&gt; UsuarioRepository
+    UsuarioController ..&gt; UsuarioActualizarRequest
+    UsuarioController ..&gt; UsuarioPagina
+    SecurityConfig ..&gt; UsuarioController : protege
+    UsuarioList --&gt; UsuarioService
+    UsuarioForm --&gt; UsuarioService
+    Rutas ..&gt; UsuarioList : loadComponent
+    Rutas ..&gt; UsuarioForm : loadComponent
+    UsuarioService ..&gt; UsuarioController : GET, PUT, PATCH /api/v1/usuarios
+</code></pre></div></div>
+<h3>Criterios de aceptación</h3>
+<p>Ejecútalos <strong>en este orden</strong>, con la base recién creada, el backend en el 8080 y <code>ng serve</code> en el 4200. Los <code>timestamp</code> cambian; el resto de la respuesta debe coincidir. Los del navegador se comprueban con la pestaña <strong>Network</strong> de DevTools abierta (filtro <code>api/v1</code>).</p>
+<blockquote>
+<p>[!TIP]
+Guárdalos en tu archivo de evidencias a medida que los compruebas (ver <a href="#-entregables">Entregables</a>). Para los <code>curl</code>, obtén los tokens una sola vez con el login (comandos al final de la tabla).</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th align="center">Requisito</th>
+<th>Dónde</th>
+<th>Acción</th>
+<th>Resultado esperado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CA-01</td>
+<td align="center">R1, R3</td>
+<td><code>curl</code></td>
+<td><code>GET /api/v1/usuarios</code> sin token</td>
+<td>401 <code>Debes iniciar sesión: envía el token...</code></td>
+</tr>
+<tr>
+<td>CA-02</td>
+<td align="center">R3</td>
+<td><code>curl</code></td>
+<td><code>GET /api/v1/usuarios</code> como <code>supervisor</code></td>
+<td>403 <code>El usuario 'supervisor' no tiene permiso para esta operación</code>.</td>
+</tr>
+<tr>
+<td>CA-03</td>
+<td align="center">R1</td>
+<td><code>curl</code></td>
+<td><code>GET /api/v1/usuarios?size=2</code> como <code>admin</code></td>
+<td>200: <code>admin</code> y <code>supervisor</code>, <code>totalElements</code> 3, <code>totalPages</code> 2, sin <code>password</code>.</td>
+</tr>
+<tr>
+<td>CA-04</td>
+<td align="center">R5</td>
+<td>navegador</td>
+<td>Inicia sesión como <code>vendedor</code>; luego escribe <code>/usuarios</code> en la barra</td>
+<td>El menú <strong>no</strong> tiene &quot;Usuarios&quot;; la URL termina en <code>/sin-permiso</code>; ninguna petición a <code>/api/v1/usuarios</code> en Network.</td>
+</tr>
+<tr>
+<td>CA-05</td>
+<td align="center">R5, R6</td>
+<td>navegador</td>
+<td>Sal e inicia sesión como <code>admin</code>; clic en <strong>Usuarios</strong></td>
+<td>Menú con &quot;Usuarios&quot;; tabla con los 3 usuarios; paginador &quot;1 – 3 de 3&quot;; Network: <code>GET /api/v1/usuarios?page=0&amp;size=10&amp;sort=id,asc</code> con <code>Authorization: Bearer …</code>.</td>
+</tr>
+<tr>
+<td>CA-06</td>
+<td align="center">R6</td>
+<td>navegador</td>
+<td>Escribe <code>vend</code> en la búsqueda</td>
+<td>Una sola petición con <code>q=vend</code> tras dejar de escribir; solo queda Valeria Vendedora.</td>
+</tr>
+<tr>
+<td>CA-07</td>
+<td align="center">R6</td>
+<td>navegador</td>
+<td>Borra la búsqueda, tamaño de página 5 → ordena por Nombre (descendente)</td>
+<td><code>sort=nombre,desc&amp;page=0</code>; el orden es Valeria, Sergio, Ana.</td>
+</tr>
+<tr>
+<td>CA-08</td>
+<td align="center">R6</td>
+<td>navegador</td>
+<td>En la fila de <code>admin</code></td>
+<td>El botón de desactivar está deshabilitado y su <em>tooltip</em> explica por qué.</td>
+</tr>
+<tr>
+<td>CA-09</td>
+<td align="center">R7</td>
+<td>navegador</td>
+<td><strong>Nuevo usuario</strong> → <strong>Guardar</strong> sin llenar nada; luego <code>username</code> = <code>Cajero 2</code></td>
+<td>Mensajes bajo cada campo y &quot;al menos un rol&quot;; el patrón rechaza mayúsculas y espacios; <strong>ninguna</strong> petición en Network.</td>
+</tr>
+<tr>
+<td>CA-10</td>
+<td align="center">R4, R7</td>
+<td>navegador</td>
+<td>Registra <code>cajero2</code>, <code>cajero2@minimarket.pe</code>, Carlos Cajero, <code>cajero123</code>, rol VENDEDOR</td>
+<td><code>POST /api/v1/auth/registro</code> → 201; <em>snackbar</em>; vuelves a la lista con 4 usuarios.</td>
+</tr>
+<tr>
+<td>CA-11</td>
+<td align="center">R8</td>
+<td>navegador</td>
+<td>Repite el registro de <code>cajero2</code></td>
+<td>409: alerta <code>Ya existe el usuario 'cajero2'</code>; te quedas en el formulario con los datos.</td>
+</tr>
+<tr>
+<td>CA-12</td>
+<td align="center">R7</td>
+<td>navegador</td>
+<td><strong>Editar</strong> <code>cajero2</code>: cambia el nombre a Carlos Cajero Ríos y agrega SUPERVISOR</td>
+<td><code>username</code> visible pero no editable; el <code>PUT /api/v1/usuarios/4</code> lleva solo <code>email</code>, <code>nombre</code> y <code>roles</code>; 200; la lista muestra <code>SUPERVISOR, VENDEDOR</code>.</td>
+</tr>
+<tr>
+<td>CA-13</td>
+<td align="center">R2, R8</td>
+<td>navegador</td>
+<td>Edita <code>cajero2</code> con el correo <code>admin@minimarket.pe</code></td>
+<td>409: alerta <code>Ya existe un usuario con el correo admin@minimarket.pe</code>.</td>
+</tr>
+<tr>
+<td>CA-14</td>
+<td align="center">R8</td>
+<td>navegador</td>
+<td>Abre <code>/usuarios/99/editar</code></td>
+<td>Alerta <code>Usuario no encontrado: 99</code>; formulario deshabilitado.</td>
+</tr>
+<tr>
+<td>CA-15</td>
+<td align="center">R2, R6</td>
+<td>navegador</td>
+<td><strong>Desactivar</strong> <code>cajero2</code> → confirmar</td>
+<td><code>PATCH /api/v1/usuarios/4/activo</code> <code>{&quot;activo&quot;:false}</code> → 200; la fila dice &quot;Inactivo&quot; y el botón cambia a &quot;Activar&quot;.</td>
+</tr>
+<tr>
+<td>CA-16</td>
+<td align="center">R2</td>
+<td>navegador</td>
+<td>En otra pestaña (la sesión es por pestaña) inicia sesión como <code>cajero2</code></td>
+<td>401: <code>Usuario o contraseña incorrectos</code>. Reactívalo y vuelve a intentar: entra, con el menú de SUPERVISOR.</td>
+</tr>
+<tr>
+<td>CA-17</td>
+<td align="center">R2</td>
+<td><code>curl</code></td>
+<td><code>PATCH /api/v1/usuarios/1/activo</code> <code>{&quot;activo&quot;:false}</code> como <code>admin</code></td>
+<td>409 <code>No puedes desactivar tu propio usuario</code>.</td>
+</tr>
+<tr>
+<td>CA-18</td>
+<td align="center">R8</td>
+<td>navegador</td>
+<td>Backend con tokens de 1 minuto; espera más de 1 minuto en <code>/usuarios</code> y cambia de página</td>
+<td>Network: <code>POST /api/v1/auth/refresh</code> → 200 y después <code>GET /api/v1/usuarios?page=1...</code> → 200. Ningún código nuevo en tu pantalla.</td>
+</tr>
+<tr>
+<td>CA-19</td>
+<td align="center">R3, R9</td>
+<td>terminal</td>
+<td><code>./mvnw verify</code> y <code>npx ng test --watch=false</code></td>
+<td><code>BUILD SUCCESS</code> con más de 107 pruebas; Vitest con más de 114 pruebas, todas en verde; <code>npx ng build</code> sin errores.</td>
+</tr>
+</tbody>
+</table>
+<details>
+<summary><b>Comandos y respuestas esperadas de los criterios con <code>curl</code></b></summary>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">login<span class="o">()</span> <span class="o">{</span>   <span class="c"># login &lt;usuario&gt; &lt;contraseña&gt;  -&gt; imprime el accessToken</span>
+  curl <span class="nt">-s</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/auth/login <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+    <span class="nt">-d</span> <span class="s2">"{</span><span class="se">\"</span><span class="s2">username</span><span class="se">\"</span><span class="s2">:</span><span class="se">\"</span><span class="nv">$1</span><span class="se">\"</span><span class="s2">,</span><span class="se">\"</span><span class="s2">password</span><span class="se">\"</span><span class="s2">:</span><span class="se">\"</span><span class="nv">$2</span><span class="se">\"</span><span class="s2">}"</span> | jq <span class="nt">-r</span> .accessToken
+<span class="o">}</span>
+<span class="nv">TOKEN_A</span><span class="o">=</span><span class="si">$(</span>login admin admin123<span class="si">)</span>
+<span class="nv">TOKEN_S</span><span class="o">=</span><span class="si">$(</span>login supervisor super123<span class="si">)</span>
+
+<span class="c"># CA-01</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> http://localhost:8080/api/v1/usuarios
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">401</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Unauthorized"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"Debes iniciar sesión: envía el token en la cabecera Authorization: Bearer &lt;token&gt;"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/usuarios"</span><span class="p">}</span><span class="w">
+</span><span class="err">HTTP</span><span class="w"> </span><span class="mi">401</span><span class="w">
+</span></code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-02</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> http://localhost:8080/api/v1/usuarios <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_S</span><span class="s2">"</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">403</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Forbidden"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"El usuario 'supervisor' no tiene permiso para esta operación"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/usuarios"</span><span class="p">}</span><span class="w">
+</span><span class="err">HTTP</span><span class="w"> </span><span class="mi">403</span><span class="w">
+</span></code></pre></div></div>
+<p>Si en CA-02 recibes <strong>200</strong>, tu regla quedó después de <code>.anyRequest().authenticated()</code> o no coincide con la ruta. Es el error más grave del caso: la pantalla &quot;funciona&quot;, pero cualquiera con sesión puede leer los usuarios.</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-03</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="s1">'http://localhost:8080/api/v1/usuarios?size=2'</span> <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_A</span><span class="s2">"</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"content"</span><span class="p">:[{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nl">"username"</span><span class="p">:</span><span class="s2">"admin"</span><span class="p">,</span><span class="nl">"email"</span><span class="p">:</span><span class="s2">"admin@minimarket.pe"</span><span class="p">,</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"Ana Administradora"</span><span class="p">,</span><span class="nl">"activo"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nl">"roles"</span><span class="p">:[</span><span class="s2">"ADMIN"</span><span class="p">,</span><span class="s2">"SUPERVISOR"</span><span class="p">,</span><span class="s2">"VENDEDOR"</span><span class="p">]},{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"username"</span><span class="p">:</span><span class="s2">"supervisor"</span><span class="p">,</span><span class="nl">"email"</span><span class="p">:</span><span class="s2">"supervisor@minimarket.pe"</span><span class="p">,</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"Sergio Supervisor"</span><span class="p">,</span><span class="nl">"activo"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nl">"roles"</span><span class="p">:[</span><span class="s2">"SUPERVISOR"</span><span class="p">,</span><span class="s2">"VENDEDOR"</span><span class="p">]}],</span><span class="nl">"page"</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"totalElements"</span><span class="p">:</span><span class="mi">3</span><span class="p">,</span><span class="nl">"totalPages"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"first"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nl">"last"</span><span class="p">:</span><span class="kc">false</span><span class="p">}</span><span class="w">
+</span><span class="err">HTTP</span><span class="w"> </span><span class="mi">200</span><span class="w">
+</span></code></pre></div></div>
+<p>Los roles salen ordenados porque <code>UsuarioResponse</code> se arma igual que en <code>AuthServiceImpl.toResponse</code> (<code>.sorted()</code>).</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># Otros casos que tu UsuarioControllerTest también debe cubrir</span>
+curl <span class="nt">-s</span> <span class="s1">'http://localhost:8080/api/v1/usuarios?q=VEND'</span> <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_A</span><span class="s2">"</span>          <span class="c"># solo vendedor</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> http://localhost:8080/api/v1/usuarios/99 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_A</span><span class="s2">"</span>
+<span class="c"># {"timestamp":"...","status":404,"error":"Not Found","message":"Usuario no encontrado: 99","path":"/api/v1/usuarios/99"}</span>
+
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> PUT http://localhost:8080/api/v1/usuarios/3 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_A</span><span class="s2">"</span> <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="nt">-d</span> <span class="s1">'{"email":"","nombre":"","roles":[]}'</span>
+<span class="c"># 400 "Error de validación en los datos enviados" con errores.email, errores.nombre y errores.roles</span>
+
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> PUT http://localhost:8080/api/v1/usuarios/1 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_A</span><span class="s2">"</span> <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="nt">-d</span> <span class="s1">'{"email":"admin@minimarket.pe","nombre":"Ana Administradora","roles":["SUPERVISOR"]}'</span>
+<span class="c"># 409 "No puedes quitarte el rol ADMIN a ti mismo"</span>
+
+<span class="c"># CA-17</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> PATCH http://localhost:8080/api/v1/usuarios/1/activo <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_A</span><span class="s2">"</span> <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="nt">-d</span> <span class="s1">'{"activo":false}'</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Conflict"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"No puedes desactivar tu propio usuario"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/usuarios/1/activo"</span><span class="p">}</span><span class="w">
+</span><span class="err">HTTP</span><span class="w"> </span><span class="mi">409</span><span class="w">
+</span></code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-18: backend con accessToken de 1 minuto</span>
+./mvnw spring-boot:run <span class="nt">-Dspring-boot</span>.run.arguments<span class="o">=</span><span class="s2">"--sales.jwt.expiracion-minutos=1"</span>
+</code></pre></div></div>
+</details>
+<blockquote>
+<p>[!NOTE]
+En CA-16, el <code>cajero2</code> desactivado recibe el <strong>mismo</strong> mensaje que una contraseña equivocada. Es a propósito (semana 10): <code>DaoAuthenticationProvider</code> revisa <code>disabled</code> y <code>AuthServiceImpl</code> convierte cualquier fallo en <code>Usuario o contraseña incorrectos</code> para no revelar que la cuenta existe. Y si <code>cajero2</code> ya tenía una sesión abierta, su accessToken sigue sirviendo hasta que vence; el siguiente <code>refresh</code> responde 401 (<code>El usuario ya no existe o está desactivado</code>) y el interceptor lo manda al login.</p>
+</blockquote>
+<h2>📦 Entregables</h2>
+<p>Todo va en <strong>tu repositorio</strong>, en la rama <code>evaluacion-u2-&lt;tu-codigo&gt;</code>, con el último <code>git push</code> antes de que termine el bloque de sustentaciones.</p>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>Código</strong> del backend (R1–R3) y de <code>features/usuarios/</code> en la SPA, más los cambios en <code>app.routes.ts</code> y <code>layout.ts</code> (R4–R8).</li>
+<li><input type="checkbox" disabled="" /> <strong>Pruebas</strong> nuevas en verde: <code>UsuarioControllerTest</code> y los <code>*.spec.ts</code> de <code>features/usuarios/</code> (R3, R9).</li>
+<li><input type="checkbox" disabled="" /> <strong>Commits pequeños y descriptivos</strong>, al menos uno por grupo de requisitos, con el código del requisito. Ejemplo: <code>R5: rutas y menú de usuarios solo para ADMIN</code>. Un único commit al final con todo <strong>no</strong> cuenta como evidencia de proceso.</li>
+<li><input type="checkbox" disabled="" /> <strong>README</strong>: sección &quot;Gestión de usuarios (evaluación U2)&quot; en <code>sales-frontend/README.md</code> (rutas con sus roles, qué hace cada código HTTP en la pantalla y por qué se desactiva en vez de borrar) y la tabla <code>Método | Ruta | Respuestas</code> de <code>/api/v1/usuarios</code> en <code>sales-backend/README.md</code>.</li>
+<li><input type="checkbox" disabled="" /> <strong>Evidencias</strong> en <code>sales-frontend/EVIDENCIAS-evaluacion-u2.md</code>:
+<ul>
+<li>El resumen de <code>./mvnw verify</code> (<code>Tests run: ...</code> y <code>BUILD SUCCESS</code>) y de <code>npx ng test --watch=false</code> (<code>Test Files ... passed</code>, <code>Tests ... passed</code>).</li>
+<li>La salida real de CA-01, CA-02, CA-03 y CA-17 con su código HTTP.</li>
+<li>Capturas de CA-04 (vendedor en <code>/sin-permiso</code>), CA-05 (lista con Network abierto), CA-09 (errores bajo los campos), CA-11 o CA-13 (alerta 409), CA-14 (404) y CA-18 (Network con el <code>refresh</code> y el reintento).</li>
+<li>Si algo no funciona, <strong>dilo</strong>: qué falla, qué intentaste y qué harías. Vale más que esconderlo.</li>
+</ul>
+</li>
+</ul>
+<h2>📊 Rúbrica</h2>
+<p>Cada criterio se califica en un nivel (A = 20, B = 15, C = 10, D = 5 puntos; 0 si no se presenta). La nota es la suma de <code>peso / 100 × puntos del nivel</code>, sobre 20. La columna <strong>Máx.</strong> muestra cuánto aporta cada criterio si alcanzas el nivel A.</p>
+<table>
+<thead>
+<tr>
+<th>Criterio</th>
+<th align="right">Peso</th>
+<th align="right">Máx.</th>
+<th>A · 20</th>
+<th>B · 15</th>
+<th>C · 10</th>
+<th>D · 5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Backend mínimo y seguridad de la API (R1, R2, R3)</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>Los cuatro endpoints con DTO, página propia y búsqueda <code>q</code>. Las dos reglas de &quot;a sí mismo&quot; dan 409. <code>/api/v1/usuarios/**</code> solo ADMIN. <code>UsuarioControllerTest</code> con 401 y 403. <code>ModularityTests</code> en verde. Pasan CA-01 a CA-03 y CA-17.</td>
+<td>Endpoints correctos, pero falta una regla de &quot;a sí mismo&quot;, el 409 por correo al editar o algún caso de la prueba.</td>
+<td>La regla de seguridad falta o está mal ubicada (CA-02 da 200), o se devuelve la entidad con el hash.</td>
+<td>Solo un endpoint de lectura o el backend no arranca.</td>
+</tr>
+<tr>
+<td>2. Integración en la SPA y control por rol (R4, R5)</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td><code>UsuarioService</code> completo, reutiliza <code>Pagina&lt;T&gt;</code>, <code>UsuarioResponse</code> y <code>Rol</code>. Tres rutas <em>lazy</em> con <code>SOLO_ADMIN</code> y <code>title</code>. Menú filtrado. Pasan CA-04 y CA-05.</td>
+<td>Funciona, pero una ruta no tiene <code>data.roles</code> (se entra por URL hasta el 403 del backend) o se duplicaron modelos.</td>
+<td>Solo se oculta el menú: no hay guard por ruta. O el servicio arma las URL a mano sin <code>ApiService</code>.</td>
+<td>La pantalla existe, pero no está integrada al layout ni a la seguridad.</td>
+</tr>
+<tr>
+<td>3. Lista con paginación, orden y búsqueda en el servidor (R6)</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>Página, tamaño, orden y búsqueda viajan al backend; <code>switchMap</code> cancela la consulta anterior; <em>debounce</em>. Desactivar/activar con confirmación y la fila propia protegida. Pasan CA-05 a CA-08 y CA-15.</td>
+<td>Funciona, pero falta el <em>debounce</em>, el orden o la confirmación.</td>
+<td>Pagina u ordena <strong>en el navegador</strong> sobre una página del servidor, o no hay acción de estado.</td>
+<td>Solo muestra la primera página.</td>
+</tr>
+<tr>
+<td>4. Formulario reactivo crear/editar (R7)</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>Un componente para crear y editar, tipado, con las 5 validaciones espejo, mensajes por campo, <code>username</code> no editable y sin <code>password</code> en edición. Pasan CA-09, CA-10 y CA-12.</td>
+<td>Funciona, pero falta una validación o en edición se envía <code>username</code> o <code>password</code> (que el backend ignora).</td>
+<td>Validación solo en el backend, o dos componentes casi idénticos para crear y editar.</td>
+<td>Formulario de plantilla (<code>ngModel</code>) sin validaciones o que no guarda.</td>
+</tr>
+<tr>
+<td>5. Manejo de errores HTTP (R8)</td>
+<td align="right">10</td>
+<td align="right">2.0</td>
+<td>400 bajo cada campo, 403 con aviso, 404 con formulario deshabilitado, 409 con el mensaje exacto. El 401 lo resuelve el interceptor y lo demuestras (CA-18). Pasan CA-11, CA-13, CA-14 y CA-18.</td>
+<td>Falla uno de los casos (p. ej. 404 deja el formulario editable).</td>
+<td>Un mensaje genérico para todo, o se repite en el componente lógica que ya hace el interceptor.</td>
+<td>Errores en la consola o pantalla en blanco ante un 4xx.</td>
+</tr>
+<tr>
+<td>6. Pruebas, documentación y evidencias (R9, R10, entregables)</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>Las pruebas pedidas en backend y frontend, todo en verde y <code>ng build</code> limpio. README y evidencias completas con capturas de Network. Commits por requisito.</td>
+<td>Falta una de las pruebas pedidas o una parte de las evidencias.</td>
+<td>Pocas pruebas nuevas o evidencias sin salidas reales. Un solo commit.</td>
+<td>Sin pruebas nuevas o alguna suite en rojo.</td>
+</tr>
+<tr>
+<td>7. Sustentación</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>Explica y modifica su código en vivo con lenguaje técnico preciso. Responde las preguntas con argumentos.</td>
+<td>Explica su código con pequeñas imprecisiones.</td>
+<td>Explica parcialmente; duda en partes centrales de su propio código.</td>
+<td>No puede explicar lo que entregó.</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td align="right"><strong>100</strong></td>
+<td align="right"><strong>20.0</strong></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Subaspectos que el docente observa en la sustentación</strong> (criterio 7):</p>
+<table>
+<thead>
+<tr>
+<th>Subaspecto</th>
+<th>Qué se observa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Aporte individual</td>
+<td>Demuestras que <strong>tú</strong> escribiste lo que entregas: lo navegas, lo explicas y lo cambias.</td>
+</tr>
+<tr>
+<td>Comunicación y orden</td>
+<td>Claridad, estructura, tiempo y lenguaje técnico.</td>
+</tr>
+<tr>
+<td>Presentación personal y actitud</td>
+<td>Puntualidad, actitud profesional, honestidad y coherencia con los valores institucionales.</td>
+</tr>
+<tr>
+<td>Repositorio y estándares</td>
+<td>Rama, commits por requisito, README y topics del repositorio en orden.</td>
+</tr>
+<tr>
+<td>Demo ejecutiva</td>
+<td>En 1 minuto: qué pidió el negocio, qué construiste y un recorrido en el navegador que lo demuestre (admin crea y desactiva; vendedor no puede entrar).</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>[!NOTE]
+El umbral de logro de la competencia en esta unidad es <strong>70 % de los estudiantes en nivel B o superior</strong> en cada criterio técnico (<a href="/271-LP2-corp-sales/proyecto-sello/matriz-competencias.html">matriz de competencias</a>). El <strong>5 % de evaluación de sesiones</strong> de la U2 sale de tus actividades autónomas y de los quizzes de las semanas 7 a 11. No se recupera hoy.</p>
+</blockquote>
+<h2>✅ Checklist previo</h2>
+<p>Hazlo <strong>antes</strong> de la sesión (en casa) y otra vez al llegar. El docente lo revisa en el bloque &quot;Verificación del producto&quot;. En la explicación interactiva tienes este mismo checklist con casillas que se guardan en tu navegador.</p>
+<p><strong>Ambiente</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>java -version</code> dice 21, <code>node -v</code> dice 22 y <code>docker ps</code> muestra <code>sales-oracle</code> <strong>(healthy)</strong>.</li>
+<li><input type="checkbox" disabled="" /> El backend arranca en el 8080 y <code>curl http://localhost:8080/actuator/health</code> responde <code>UP</code>.</li>
+<li><input type="checkbox" disabled="" /> <code>npx ng serve</code> abre <code>http://localhost:4200</code> y te lleva a <code>/login</code>.</li>
+<li><input type="checkbox" disabled="" /> Si el 8080 está ocupado, sabes cambiar <strong>los dos lados</strong>: <code>--server.port=8081</code> en el backend y <code>apiBaseUrl</code> en <code>environment.development.ts</code> (sin commitear ese cambio).</li>
+<li><input type="checkbox" disabled="" /> Sabes arrancar el backend con tokens de 1 minuto: <code>-Dspring-boot.run.arguments=&quot;--sales.jwt.expiracion-minutos=1&quot;</code>.</li>
+</ul>
+<p><strong>Base de código</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Tienes la rama <code>semana-12</code> descargada (<code>git fetch origin</code>), <code>./mvnw verify</code> da 107 pruebas y <code>npx ng test --watch=false</code> da 114, todo en verde.</li>
+<li><input type="checkbox" disabled="" /> Inicias sesión con <code>admin/admin123</code>, <code>supervisor/super123</code> y <code>vendedor/vende123</code> y ves un menú distinto con cada uno.</li>
+<li><input type="checkbox" disabled="" /> Sabes abrir DevTools → Network, filtrar por <code>api/v1</code> y ver la cabecera <code>Authorization</code> de una petición.</li>
+</ul>
+<p><strong>Conceptos</strong> (si dudas en alguno, repasa la guía de esa semana)</p>
+<ul>
+<li><input type="checkbox" disabled="" /> Puedes explicar <code>signal</code>, <code>computed</code> y por qué el menú cambia solo al cambiar de usuario (semanas 7 y 11).</li>
+<li><input type="checkbox" disabled="" /> Sabes por qué la lista de productos usa un <code>Subject</code> con <code>switchMap</code> y la búsqueda un <code>debounceTime</code> (semana 8).</li>
+<li><input type="checkbox" disabled="" /> Sabes armar un formulario con <code>NonNullableFormBuilder</code>, <code>Validators</code> y un validador propio, y mostrar un 400 bajo el campo (semanas 7 a 9).</li>
+<li><input type="checkbox" disabled="" /> Sabes en qué orden corren <code>traceIdInterceptor</code>, <code>authInterceptor</code> y <code>errorInterceptor</code>, y quién maneja cada código (semana 11).</li>
+<li><input type="checkbox" disabled="" /> Sabes qué devuelven <code>authGuard</code> y <code>rolGuard</code> cuando no dejan pasar (un <code>UrlTree</code>) y de dónde sale <code>data.roles</code> (semana 11).</li>
+<li><input type="checkbox" disabled="" /> Sabes por qué ocultar un botón <strong>no</strong> protege nada y quién responde el 403 (semanas 10 y 11).</li>
+</ul>
+<p><strong>Entrega</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Tu repositorio remoto acepta <code>git push</code> (prueba con un commit vacío en una rama de práctica).</li>
+<li><input type="checkbox" disabled="" /> Tienes <code>jq</code> instalado o sabes copiar el token a mano para los <code>curl</code>.</li>
+</ul>
+<h2>🎤 Preguntas de sustentación</h2>
+<p>El docente elige 3 o 4 preguntas y te pide <strong>al menos un cambio en vivo</strong>. Responde con tu código y el navegador abiertos.</p>
+<p><strong>Arquitectura de la SPA</strong></p>
+<ol>
+<li>Muéstrame el camino desde el clic en &quot;página siguiente&quot; del paginador hasta la fila que aparece en la tabla. ¿Qué pieza agrega el <code>Authorization</code>? ¿Qué pasa con la petición anterior si haces dos clics seguidos?</li>
+<li>¿Por qué <code>UsuarioService</code> usa <code>ApiService.url(...)</code> en vez de escribir <code>http://localhost:8080</code>? ¿Qué cambia al desplegar en producción?</li>
+<li>Tu búsqueda usa <code>debounceTime(300)</code> y <code>distinctUntilChanged()</code>. Quita uno de los dos y muéstrame en Network qué cambia.</li>
+<li>¿Por qué un solo <code>UsuarioForm</code> sirve para crear y editar? ¿De dónde sale el <code>id</code> y por qué es <code>undefined</code> en <code>/usuarios/nuevo</code>?</li>
+</ol>
+<p><strong>Seguridad</strong></p>
+<ol start="5">
+<li>Un VENDEDOR escribe <code>/usuarios</code> en la barra. ¿Qué pieza lo detiene, en qué momento y por qué no sale ninguna petición? Si borras el <code>data.roles</code> de la ruta, ¿qué ve el vendedor y quién lo protege entonces?</li>
+<li>Escondiste el botón &quot;Desactivar&quot; en tu propia fila. ¿Por qué igual tuviste que poner la regla en el backend? Demuéstralo con <code>curl</code>.</li>
+<li>Le quitas el rol ADMIN a un usuario que tiene la sesión abierta. ¿Cuándo pierde el acceso a <code>/usuarios</code> y por qué no es inmediato? ¿Qué tiene que ver la duración del accessToken (15 min) con eso?</li>
+<li>¿Por qué tu pantalla no tiene ni una línea para manejar el 401? Muestra en Network (CA-18) quién lo resolvió.</li>
+<li>¿Por qué un usuario desactivado recibe &quot;Usuario o contraseña incorrectos&quot; y no &quot;Tu usuario está desactivado&quot;?</li>
+<li>Tu endpoint acepta <code>sort</code>. ¿Qué pasa con <code>?sort=password,asc</code>? ¿Es un problema? ¿Cómo lo evitarías?</li>
+</ol>
+<p><strong>Formularios y errores</strong></p>
+<ol start="11">
+<li>Envía el formulario de alta con el <code>username</code> <code>Cajero 2</code>. ¿Quién lo rechaza, la SPA o el backend? ¿Por qué validar en los dos lados?</li>
+<li>Tras un 409 al registrar, ¿qué hace tu pantalla con los datos que el usuario ya escribió? ¿Y si el error fuera un 400 con <code>errores.email</code>?</li>
+</ol>
+<p><strong>Cambios en vivo</strong> (el docente elige uno)</p>
+<ul>
+<li>Agrega un filtro &quot;Solo activos&quot; a la lista que viaje al backend como <code>?activo=true</code>.</li>
+<li>Muestra los roles como <code>mat-chip</code> de colores en la tabla.</li>
+<li>Pon el mensaje del 409 de usuario o correo repetido <strong>bajo el campo</strong> correspondiente, no en la alerta.</li>
+<li>Agrega la columna &quot;Correo&quot; al orden del <code>mat-sort</code> y su prueba.</li>
+</ul>
+<h2>⚖️ Integridad académica</h2>
+<ul>
+<li>La evaluación es <strong>individual</strong>. Puedes consultar tus guías, la documentación oficial (Angular, Angular Material, Spring) y <strong>tu propio</strong> repositorio.</li>
+<li>No está permitido copiar código de compañeros ni compartir el tuyo durante la sesión. Tampoco puedes pedirle a un asistente de IA que resuelva el caso. Si el docente autoriza alguna herramienta, decláralo en el README con lo que te ayudó a hacer.</li>
+<li>Reutilizar tu propio código de las semanas 7 a 11 (por ejemplo, <code>ProductoList</code> como base de <code>UsuarioList</code>) <strong>está permitido y se espera</strong>: es tu código. Debes poder explicar cada línea que conserves.</li>
+<li>Si reutilizas un fragmento de una fuente externa, cítalo en un comentario o en el README.</li>
+<li>Tus commits son tu evidencia de proceso. Un repositorio con un solo commit al final, o con código que no puedes explicar, se califica en <strong>D</strong> en los criterios afectados, aunque funcione.</li>
+<li>Dos entregas con la misma estructura no trivial (nombres, comentarios, errores idénticos) se revisan en una sustentación ampliada. Se aplica el Reglamento de Estudios de la UPeU.</li>
+<li>Lo honesto se premia: reportar en tus evidencias lo que <strong>no</strong> te funcionó vale más que ocultarlo.</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+Hoy construyes la pantalla que decide <strong>quién puede hacer qué</strong> en el sistema. Es la funcionalidad que más confianza exige: que tu entrega muestre la misma integridad que esperas de quien la va a usar.</p>
+</blockquote>
+<h2>🆘 ¿Te atascaste?</h2>
+<details>
+<summary><b>La app no arranca: <i>Can't configure requestMatchers after anyRequest</i></b></summary>
+<p>Agregaste <code>.requestMatchers(&quot;/api/v1/usuarios/**&quot;).hasRole(&quot;ADMIN&quot;)</code> <strong>después</strong> de <code>.anyRequest().authenticated()</code>. Spring Security evalúa las reglas en orden y no permite reglas después de la que atrapa todo. Muévela antes de <code>anyRequest()</code>, junto a las de administración (<code>/actuator/**</code>, <code>/api/v1/auth/registro</code>).</p>
+</details>
+<details>
+<summary><b><code>UsuarioControllerTest</code>: todo responde 401 o 403, incluso como ADMIN</b></summary>
+<p>Es el error 1 de la semana 10: <code>@WebMvcTest</code> no carga tu <code>SecurityConfig</code> y rige la seguridad por defecto (todo autenticado y <strong>CSRF activo</strong>: el 403 de los <code>PUT</code> y <code>PATCH</code> es el token CSRF que falta, no un rol). Agrega <code>@Import(SecurityConfig.class)</code> y envía el usuario con <code>.with(TokensDePrueba.admin())</code>. Para la regla &quot;a sí mismo&quot;, el <code>username</code> del token de prueba es el que compara tu servicio.</p>
+</details>
+<details>
+<summary><b><code>ModularityTests</code> falla porque <code>seguridad</code> usa <code>PaginaResponse</code></b></summary>
+<p><code>PaginaResponse</code> vive en <code>catalogo</code> y <code>seguridad</code> declara <code>allowedDependencies = {&quot;exception&quot;}</code>. No abras esa dependencia: un módulo de seguridad no debería depender del catálogo. Crea un <code>record</code> de página en <code>seguridad/usuario/dto/</code> con los mismos siete campos. El JSON es idéntico, así que la SPA reutiliza su <code>Pagina&lt;T&gt;</code> sin cambios.</p>
+</details>
+<details>
+<summary><b>Al cambiar a otro componente, 12 pruebas viejas fallan con <code>Cannot read properties of null (reading 'click')</code></b></summary>
+<p>Es el error 2 de la semana 11. Si tu componente (o el <code>Layout</code> con la opción nueva) inyecta el <code>AuthService</code> real, en la prueba arranca <strong>sin sesión</strong> y los botones protegidos no existen. Agrega <code>proveerAuthFalso()</code> a los <code>providers</code> (todos los roles por defecto) y, para probar a un VENDEDOR, <code>proveerAuthFalso(['VENDEDOR'])</code> o <code>(TestBed.inject(AuthService) as unknown as AuthFalso).comoUsuario(['VENDEDOR'])</code>.</p>
+</details>
+<details>
+<summary><b>El formulario de roles acepta "ningún rol"</b></summary>
+<p>Con un <code>mat-select</code> múltiple el valor es un arreglo. <code>Validators.required</code> sí marca como vacío un arreglo de largo 0 (es la misma lección del <code>FormArray</code> de la semana 9, donde <code>Validators.minLength(1)</code> <strong>no</strong> lo detectaba). Declara el control como <code>this.fb.control&lt;Rol[]&gt;([], Validators.required)</code>.</p>
+</details>
+<details>
+<summary><b>En edición se envían <code>username</code> y <code>password</code></b></summary>
+<p>Si deshabilitas esos controles, <code>form.value</code> los excluye, pero <code>form.getRawValue()</code> los incluye. Arma el cuerpo a mano (<code>{ email, nombre, roles }</code>) con el tipo <code>UsuarioActualizar</code>: el compilador te avisa si se cuela un campo. El backend ignoraría los campos de más, pero mandar una contraseña que nadie va a usar es justamente lo que no queremos.</p>
+</details>
+<details>
+<summary><b>Tras un 409 el campo contraseña queda en rojo</b></summary>
+<p>Es el error 4 de la semana 11: si haces <code>password.reset()</code> después de un error, Material pinta el campo porque el formulario ya fue <strong>enviado</strong> (<code>ErrorStateMatcher</code> mira <code>form.submitted</code>). No borres los datos: la alerta con el mensaje basta.</p>
+</details>
+<details>
+<summary><b>La lista de usuarios hace muchas consultas de roles, o Hibernate avisa que pagina en memoria</b></summary>
+<p><code>roles</code> es <code>@ManyToMany</code> LAZY. Si en la consulta paginada usas <code>@EntityGraph(attributePaths = &quot;roles&quot;)</code>, Hibernate no puede aplicar <code>page</code> y <code>size</code> en SQL a un JOIN con una colección y lo hace en memoria (te avisa en el log). Con 10 usuarios por página, la carga diferida dentro de un <code>@Transactional(readOnly = true)</code> es aceptable; si quieres menos consultas, agrega <code>@BatchSize(size = 20)</code> a <code>roles</code>. Deja el <code>@EntityGraph</code> para las búsquedas de un solo usuario, como ya hace <code>findByUsername</code>.</p>
+</details>
+<details>
+<summary><b>CA-18 no muestra el <code>refresh</code> después de un minuto</b></summary>
+<p>El interceptor renueva el token <strong>antes</strong> de que venza (margen de 10 s sobre <code>exp</code>), así que basta esperar unos 50 s; pero el backend todavía acepta el token viejo hasta <code>exp</code> + 60 s (tolerancia de relojes, error 7 de la semana 10). Si no ves el <code>refresh</code>, revisa que arrancaste el backend con <code>--sales.jwt.expiracion-minutos=1</code> y que iniciaste sesión <strong>después</strong> de arrancarlo. Verás <code>refresh</code> dos veces: una de tipo <code>preflight</code> y otra <code>fetch</code>; no es un refresh duplicado.</p>
+</details>
+<details>
+<summary><b>El <code>PATCH</code> falla por CORS desde el navegador, pero funciona con <code>curl</code></b></summary>
+<p>No debería: <code>CorsConfig</code> ya permite <code>GET,POST,PUT,PATCH,DELETE</code> y la cabecera <code>authorization</code> desde <code>http://localhost:4200</code> (el <code>PATCH</code> de anular ventas lo usa desde la semana 9). Si ves un error de CORS, revisa que la SPA llame al mismo host y puerto que configuraste (un <code>apiBaseUrl</code> con <code>127.0.0.1</code> es <strong>otro</strong> origen que <code>localhost</code>) y que el backend esté arriba: un backend caído también se ve como <code>status 0</code>.</p>
+</details>
+<h2>👩‍🏫 Para el docente: solución de referencia</h2>
+<details>
+<summary><b>Estructura de la solución, endpoints y pruebas (resumen, sin código completo)</b></summary>
+<p><strong>Backend</strong> (bajo <code>sales-backend/src/main/java/pe/edu/upeu/sales/seguridad/</code>):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">usuario/
+├── controller/UsuarioController.java     @Tag("Usuarios"), /api/v1/usuarios; Authentication en PUT y PATCH
+├── dto/UsuarioActualizarRequest.java     @NotBlank @Email @Size(150) email; @NotBlank @Size(120) nombre;
+│                                         @NotEmpty Set&lt;String&gt; roles   (mismos mensajes que RegistroRequest)
+├── dto/EstadoRequest.java                @NotNull Boolean activo
+├── dto/UsuarioPagina.java                record (content, page, size, totalElements, totalPages, first, last)
+│                                         + static de(Page&lt;UsuarioResponse&gt;)
+├── repository/UsuarioRepository.java     + Page&lt;Usuario&gt; buscar(q, Pageable) con
+│                                           WHERE (:q IS NULL OR LOWER(u.username) LIKE ... OR LOWER(u.nombre) ...)
+│                                         + existsByEmailIgnoreCaseAndIdNot(email, id)
+├── service/UsuarioAdminService.java
+└── service/UsuarioAdminServiceImpl.java  @Transactional; toResponse compartido con AuthServiceImpl
+config/SecurityConfig.java                + .requestMatchers("/api/v1/usuarios/**").hasRole("ADMIN")
+</code></pre></div></div>
+<blockquote>
+<p>Si un estudiante extrae <code>toResponse</code> y la resolución de roles (<code>Rol desconocido: ...</code>) a una clase común que usan <code>AuthServiceImpl</code> y <code>UsuarioAdminServiceImpl</code>, suma en el criterio 1. Copiarlas también es válido para la evaluación.</p>
+</blockquote>
+<p>Reglas en <code>UsuarioAdminServiceImpl</code>:</p>
+<ul>
+<li><code>obtener</code>/<code>actualizar</code>/<code>cambiarEstado</code>: <code>findById(id).orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Usuario no encontrado: &quot; + id))</code>.</li>
+<li><code>actualizar</code>: <code>existsByEmailIgnoreCaseAndIdNot</code> → <code>ConflictException(&quot;Ya existe un usuario con el correo &quot; + email)</code>; si <code>usuario.getUsername().equals(actual)</code> y los roles nuevos no contienen <code>ADMIN</code> → <code>ConflictException(&quot;No puedes quitarte el rol ADMIN a ti mismo&quot;)</code>; roles con <code>rolRepository.findByNombreIn</code> y el mismo <code>SolicitudInvalidaException</code> de <code>registrar</code>.</li>
+<li><code>cambiarEstado</code>: si <code>!activo</code> y es el propio usuario → <code>ConflictException(&quot;No puedes desactivar tu propio usuario&quot;)</code>. Sin <code>save()</code>: <em>dirty checking</em> dentro de la transacción.</li>
+</ul>
+<p><strong>Endpoints finales:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Método</th>
+<th>Ruta</th>
+<th align="center">Éxito</th>
+<th>Errores</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/usuarios?q=&amp;page=&amp;size=&amp;sort=</code></td>
+<td align="center">200</td>
+<td>400 (<code>sort</code> inválido), 401, 403</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/usuarios/{id}</code></td>
+<td align="center">200</td>
+<td>400 (id no numérico), 401, 403, 404</td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/usuarios/{id}</code></td>
+<td align="center">200</td>
+<td>400, 401, 403, 404, 409 (correo, quitarse ADMIN)</td>
+</tr>
+<tr>
+<td><code>PATCH</code></td>
+<td><code>/api/v1/usuarios/{id}/activo</code></td>
+<td align="center">200</td>
+<td>400, 401, 403, 404, 409 (desactivarse)</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/registro</code> (ya existía)</td>
+<td align="center">201</td>
+<td>400, 401, 403, 409</td>
+</tr>
+</tbody>
+</table>
+<p><strong>SPA</strong> (bajo <code>sales-frontend/src/app/</code>):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">features/usuarios/
+├── usuario.model.ts        UsuarioRegistro, UsuarioActualizar, UsuarioFiltro (UsuarioResponse y Rol de core/auth)
+├── usuario-service.ts      buscar (HttpParams sin q vacío), obtener, registrar -&gt; /auth/registro, actualizar, cambiarEstado
+├── usuario-list.ts|html|css    copia adaptada de ProductoList: filtro signal, Subject + switchMap, debounce 300,
+│                               PaginadorEs en providers, ConfirmDialog, esYo(u) = u.username === auth.usuario()?.username
+└── usuario-form.ts|html|css    fb.group: username [required, pattern], email [required, email, maxLength(150)],
+                                nombre [required, maxLength(120)], password [required, minLength(8), maxLength(72)],
+                                roles fb.control&lt;Rol[]&gt;([], required); en edición username.disable() y password.disable()
+app.routes.ts               3 rutas con data: { roles: SOLO_ADMIN }
+layout/layout.ts            { ruta: '/usuarios', icono: 'manage_accounts', texto: 'Usuarios', roles: SOLO_ADMIN }
+</code></pre></div></div>
+<blockquote>
+<p>Se acepta (y suma) mover <code>Pagina&lt;T&gt;</code> de <code>producto.model.ts</code> a <code>core/http/pagina.ts</code> y actualizar los imports, siempre que las 114 pruebas sigan en verde.</p>
+</blockquote>
+<p><strong>Secuencia de desactivar:</strong></p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor A as ADMIN
+    participant UL as UsuarioList
+    participant CD as ConfirmDialog
+    participant US as UsuarioService
+    participant I as authInterceptor
+    participant UC as UsuarioController
+    participant S as UsuarioAdminServiceImpl
+    A-&gt;&gt;UL: clic en Desactivar (fila de cajero2)
+    UL-&gt;&gt;CD: open(titulo, mensaje)
+    CD--&gt;&gt;UL: afterClosed() = true
+    UL-&gt;&gt;US: cambiarEstado(4, false)
+    US-&gt;&gt;I: PATCH /api/v1/usuarios/4/activo {"activo":false}
+    I-&gt;&gt;UC: + Authorization: Bearer token de admin
+    UC-&gt;&gt;S: cambiarEstado(4, false, "admin")
+    alt es el propio usuario
+        S--&gt;&gt;UC: ConflictException
+        UC--&gt;&gt;UL: 409 "No puedes desactivar tu propio usuario"
+        UL--&gt;&gt;A: alerta con el mensaje
+    else otro usuario
+        S-&gt;&gt;S: setActivo(false) (dirty checking)
+        S--&gt;&gt;UC: UsuarioResponse activo=false
+        UC--&gt;&gt;UL: 200
+        UL-&gt;&gt;UL: notificacion.exito y cargar()
+    end
+</code></pre></div></div>
+<p><strong>Pruebas de referencia</strong> (además de las 107 del backend y las 114 de la SPA):</p>
+<ul>
+<li><code>UsuarioControllerTest</code> (9): sin token 401, VENDEDOR 403, SUPERVISOR 403, ADMIN lista 200 con <code>content</code> y <code>totalElements</code>, <code>q</code> llega al servicio, obtener 404, <code>PUT</code> 400 con <code>errores</code>, <code>PUT</code> 409 por correo, <code>PATCH</code> sobre sí mismo 409.</li>
+<li><code>UsuarioAdminServiceImplTest</code> (3, Mockito): quitarse ADMIN lanza <code>ConflictException</code> y no cambia roles; desactivar a otro pone <code>activo = false</code>; correo de otro usuario lanza 409.</li>
+<li><code>usuario-service.spec.ts</code> (5), <code>usuario-list.spec.ts</code> (5: primera página, búsqueda tras el <em>debounce</em>, orden, desactivar con confirmación, 409 en la alerta), <code>usuario-form.spec.ts</code> (6: inválido no envía, patrón de <code>username</code>, sin roles no envía, 400 por campo, 409 en la alerta, edición carga y no envía <code>username</code> ni <code>password</code>), <code>layout.spec.ts</code> (+1: VENDEDOR sin &quot;Usuarios&quot;).</li>
+</ul>
+<p><strong>Señales de alerta al corregir:</strong> regla de seguridad ausente o después de <code>anyRequest()</code> (CA-02 da 200), la entidad <code>Usuario</code> o el hash en la respuesta, paginación con <code>slice</code> en el navegador, <code>if (auth.tieneRol('ADMIN'))</code> dentro del componente como <strong>única</strong> protección, manejo propio de 401 o <em>refresh</em> en el componente (duplica el interceptor), <code>password</code> enviada en el <code>PUT</code>, y <code>seguridad</code> dependiendo de <code>catalogo</code>.</p>
+</details>
+<h2>🏁 Cierre</h2>
+<p><strong>Ya sé hacer…</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Agregar una funcionalidad completa a una SPA existente sin romper lo anterior.</li>
+<li><input type="checkbox" disabled="" /> Paginar, ordenar y buscar en el servidor desde una tabla de Angular Material.</li>
+<li><input type="checkbox" disabled="" /> Construir un formulario reactivo tipado que crea y edita, con las mismas reglas que el backend.</li>
+<li><input type="checkbox" disabled="" /> Proteger una funcionalidad por rol en la ruta, el menú, los botones y, sobre todo, en el backend.</li>
+<li><input type="checkbox" disabled="" /> Mostrar a cada error HTTP el mensaje correcto en el lugar correcto, y dejar el 401 en manos del interceptor.</li>
+<li><input type="checkbox" disabled="" /> Demostrar con pruebas automáticas y evidencias del navegador que mi SPA cumple lo pedido.</li>
+</ul>
+<p><strong>Entrega final:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git add sales-backend sales-frontend
+git commit <span class="nt">-m</span> <span class="s2">"R9-R10: pruebas, README y evidencias de la evaluación U2"</span>
+git push <span class="nt">-u</span> origin evaluacion-u2-&lt;tu-codigo&gt;
+</code></pre></div></div>
+<p><strong>La próxima semana</strong> empieza la Unidad 3: el <strong>Proyecto Integrador</strong>. Llevas el sistema hacia producción: carga diferida optimizada, caché, logs, monitoreo y auditoría. La pantalla de usuarios que hoy construiste será la primera candidata a auditar: quién desactivó a quién y cuándo.</p>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-12-evaluacion-unidad-2.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

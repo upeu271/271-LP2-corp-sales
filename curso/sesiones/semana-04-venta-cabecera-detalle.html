@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 4 · Operación cabecera–detalle: Venta y DetalleVenta · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Semana 4 · Operación cabecera–detalle: Venta y DetalleVenta</h1>
+<!-- gen:encabezado -->
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th align="center">Semana</th>
+<th>Fecha</th>
+<th>Rama de inicio</th>
+<th>Rama de llegada</th>
+<th>Tiempo total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Backend REST empresarial</td>
+<td align="center">4 de 16</td>
+<td>05-04-2027</td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-03"><code>semana-03</code></a></td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-04"><code>semana-04</code></a></td>
+<td>4 h (2 h teoría + 2 h práctica) + 1.5 h autónomas</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:encabezado -->
+<!-- gen:meditacion -->
+<h2>🙏 Meditación (3–5 min) · Calcular antes de edificar</h2>
+<blockquote>
+<p><strong>Lucas 14:28 (RVR1960).</strong> «Porque ¿quién de vosotros, queriendo edificar una torre, no se sienta primero y calcula los gastos, a ver si tiene lo que necesita para acabarla?»</p>
+</blockquote>
+<p>Jesús habla de alguien que empieza una torre y no la puede terminar, y de la vergüenza de dejar la obra a medias. Su punto es el compromiso: seguirle es una decisión completa, pensada, no un entusiasmo pasajero.</p>
+<p>Una venta con sus detalles funciona igual. Antes de confirmarla, el sistema &quot;se sienta y calcula&quot;: ¿hay stock suficiente para cada producto? ¿el total cuadra? Si algo falla, la transacción hace <em>rollback</em> y todo vuelve a como estaba; no queda una venta a medias ni un stock descontado a medias. Todo o nada. Esa es la integridad que esperamos de una base de datos, y también de una persona: que sus compromisos se cumplan completos o no se asuman a la ligera.</p>
+<p>A veces la madurez consiste en reconocer a tiempo que no tenemos lo necesario para terminar algo, y decirlo con honestidad en vez de dejar torres a medio construir.</p>
+<p><strong>Para dialogar:</strong> ¿Qué compromiso de este ciclo necesitas &quot;calcular&quot; mejor antes de asumirlo, o cumplir completo ahora que lo asumiste?</p>
+<p><strong>Para esta semana:</strong> Prueba a propósito el caso de stock insuficiente y comprueba que no quede nada a medias en la base de datos.</p>
+<p><sub>Esta meditación forma parte de las <a href="/271-LP2-corp-sales/curso/meditaciones.html">16 meditaciones del curso</a>.</sub></p>
+<!-- /gen:meditacion -->
+<h2>🎯 Meta de hoy</h2>
+<p>Hasta hoy, cada petición tocaba <strong>una sola tabla</strong>: crear un producto, borrar una categoría. Hoy construyes la primera <strong>operación</strong> del Sistema de Ventas: <code>POST /api/v1/ventas</code> registra una venta con <strong>varias líneas</strong>, toma el precio vigente de cada producto, calcula subtotales y total, y <strong>descuenta el stock</strong> de cada producto. Todo eso ocurre en <strong>una sola transacción</strong>: o se guarda todo, o no se guarda nada.</p>
+<p>Al terminar vas a tener:</p>
+<ul>
+<li>Un módulo nuevo de Spring Modulith, <strong><code>ventas</code></strong>, que usa el catálogo <strong>solo</strong> a través de su API pública (<code>ProductoService</code> y <code>ProductoResponse</code>), declarada con <code>@NamedInterface</code>.</li>
+<li>La relación <strong>bidireccional</strong> <code>Venta 1 —— * DetalleVenta</code> con <code>cascade = ALL</code>, <code>orphanRemoval = true</code> y un método <code>agregarDetalle</code> que mantiene sincronizados los dos lados.</li>
+<li>Una venta que, si una línea no tiene stock, responde <strong><code>409 Conflict</code></strong> y hace <strong>rollback</strong>: el stock de las líneas anteriores <strong>no cambia</strong>. Lo vas a comprobar en Oracle y con una prueba automática (<code>VentaRollbackTest</code>).</li>
+</ul>
+<p>Partes de la rama <code>semana-03</code> y llegas a la rama <code>semana-04</code>.</p>
+<h2>🔥 Reto de arranque</h2>
+<p>En la bodega hay <strong>118</strong> botellas de agua y <strong>25</strong> detergentes. Un cliente lleva a la caja <strong>5 aguas y 100 detergentes</strong>. Un sistema hecho a la rápida procesa la compra así, línea por línea:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Línea 1: agua x 5        -&gt; UPDATE PRODUCTOS SET STOCK = 113 WHERE ID = 1      ✔
+Línea 2: detergente x 100 -&gt; ¡solo hay 25!                                     ✘ error
+</code></pre></div></div>
+<p>Piensa en parejas durante 3 minutos:</p>
+<ol>
+<li>Después del error, ¿cuántas aguas dice el sistema que hay? ¿Cuántas hay <strong>de verdad</strong> en el estante?</li>
+<li>¿Debería quedar registrada una venta &quot;a medias&quot;, solo con el agua? ¿Quién la pagaría?</li>
+<li>¿Qué código HTTP debería recibir la caja: <code>400</code>, <code>404</code>, <code>409</code> o <code>500</code>? ¿Qué <strong>mensaje</strong> le sirve al cajero?</li>
+</ol>
+<blockquote>
+<p>[!NOTE]
+Vas a enviar exactamente esta venta en el Bloque F y vas a mirar el stock en Oracle <strong>antes</strong> y <strong>después</strong>. Spoiler: el agua seguirá en 118. Entender <strong>por qué</strong> es el corazón de la sesión.</p>
+</blockquote>
+<h2>🗺️ Ruta de la sesión</h2>
+<!-- gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th align="center">Duración</th>
+<th align="center">Reloj</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reto de arranque</td>
+<td align="center">10 min</td>
+<td align="center">0:00 – 0:10</td>
+</tr>
+<tr>
+<td>Teoría en corto + explicación interactiva</td>
+<td align="center">70 min</td>
+<td align="center">0:10 – 1:20</td>
+</tr>
+<tr>
+<td>Práctica guiada paso a paso</td>
+<td align="center">105 min</td>
+<td align="center">1:20 – 3:05</td>
+</tr>
+<tr>
+<td>Retos por niveles</td>
+<td align="center">35 min</td>
+<td align="center">3:05 – 3:40</td>
+</tr>
+<tr>
+<td>Autoevaluación y cierre</td>
+<td align="center">20 min</td>
+<td align="center">3:40 – 4:00</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:ruta -->
+<h2>📚 Teoría en corto</h2>
+<p><strong>Cabecera–detalle.</strong> Una venta es un documento con dos partes: la <strong>cabecera</strong> (<code>VENTAS</code>: fecha, estado, total) y sus <strong>líneas</strong> (<code>DETALLE_VENTAS</code>: qué producto, cuántas unidades, a qué precio, subtotal). Es el mismo patrón de una factura, una orden de compra o una guía de remisión. Una línea no tiene sentido sin su cabecera: si se borra la venta, se borran sus líneas. Eso es una <strong>composición</strong>.</p>
+<p><strong>Relación bidireccional: un lado manda.</strong> En Java la venta conoce sus líneas y cada línea conoce su venta:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="c1">// Venta (lado inverso)</span>
+<span class="nd">@OneToMany</span><span class="o">(</span><span class="n">mappedBy</span> <span class="o">=</span> <span class="s">"venta"</span><span class="o">,</span> <span class="n">cascade</span> <span class="o">=</span> <span class="nc">CascadeType</span><span class="o">.</span><span class="na">ALL</span><span class="o">,</span> <span class="n">orphanRemoval</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">private</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">DetalleVenta</span><span class="o">&gt;</span> <span class="n">detalles</span> <span class="o">=</span> <span class="k">new</span> <span class="nc">ArrayList</span><span class="o">&lt;&gt;();</span>
+
+<span class="c1">// DetalleVenta (lado dueño: aquí vive la FK ID_VENTA)</span>
+<span class="nd">@ManyToOne</span><span class="o">(</span><span class="n">fetch</span> <span class="o">=</span> <span class="nc">FetchType</span><span class="o">.</span><span class="na">LAZY</span><span class="o">,</span> <span class="n">optional</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span>
+<span class="nd">@JoinColumn</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"ID_VENTA"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span>
+<span class="kd">private</span> <span class="nc">Venta</span> <span class="n">venta</span><span class="o">;</span>
+</code></pre></div></div>
+<ul>
+<li><strong><code>mappedBy = &quot;venta&quot;</code></strong> le dice a Hibernate: <em>&quot;la FK no es mía; la maneja el campo <code>venta</code> de <code>DetalleVenta</code>&quot;</em>. Lo que Hibernate escribe en <code>ID_VENTA</code> sale del lado <strong>dueño</strong> (<code>detalle.getVenta()</code>), <strong>no</strong> de la lista.</li>
+<li><strong><code>cascade = CascadeType.ALL</code></strong>: lo que le haces a la venta se lo hace a sus detalles. Un solo <code>ventaRepository.save(venta)</code> inserta la cabecera <strong>y</strong> todas sus líneas.</li>
+<li><strong><code>orphanRemoval = true</code></strong>: si sacas un detalle de la lista, Hibernate borra esa fila. Un detalle &quot;huérfano&quot; no puede existir.</li>
+</ul>
+<p><strong><code>agregarDetalle</code>: sincroniza los dos lados.</strong> Si solo haces <code>venta.getDetalles().add(detalle)</code>, la lista tiene el detalle pero <code>detalle.venta</code> sigue en <code>null</code>, y Hibernate intentaría insertar <code>ID_VENTA = NULL</code>. Por eso la entidad tiene un método que hace las dos cosas a la vez:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kt">void</span> <span class="nf">agregarDetalle</span><span class="o">(</span><span class="nc">DetalleVenta</span> <span class="n">detalle</span><span class="o">)</span> <span class="o">{</span>
+    <span class="n">detalles</span><span class="o">.</span><span class="na">add</span><span class="o">(</span><span class="n">detalle</span><span class="o">);</span>
+    <span class="n">detalle</span><span class="o">.</span><span class="na">setVenta</span><span class="o">(</span><span class="k">this</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p><strong>El precio lo pone el servidor.</strong> El cliente solo envía <code>productoId</code> y <code>cantidad</code>. Si aceptaras el precio del JSON, cualquiera podría comprarse un televisor a S/ 0.01. El servicio toma el <strong>precio vigente</strong> del catálogo y lo <strong>copia</strong> en el detalle (<code>PRECIO_UNITARIO</code>), junto con el nombre (<code>NOMBRE_PRODUCTO</code>). Es una <strong>foto</strong> del momento de la venta: si mañana el agua sube a S/ 2.00, la venta de hoy debe seguir diciendo S/ 1.50.</p>
+<p><strong><code>@Transactional</code>: todo o nada.</strong> <code>VentaServiceImpl.crear</code> está anotado con <code>@Transactional</code>. Spring abre una transacción al entrar al método y, al salir:</p>
+<table>
+<thead>
+<tr>
+<th>Cómo termina <code>crear</code></th>
+<th>Qué hace Spring</th>
+<th>Qué queda en Oracle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Normalmente (devuelve el <code>VentaResponse</code>)</td>
+<td><strong>COMMIT</strong></td>
+<td>La venta, sus detalles y el stock descontado</td>
+</tr>
+<tr>
+<td>Lanza una <code>RuntimeException</code> (p. ej. <code>StockInsuficienteException</code>)</td>
+<td><strong>ROLLBACK</strong></td>
+<td><strong>Nada</strong>: ni venta, ni detalles, ni descuentos de stock</td>
+</tr>
+</tbody>
+</table>
+<p>Dos detalles que hacen que esto funcione:</p>
+<ol>
+<li><strong>Propagación <code>REQUIRED</code> (la de siempre).</strong> <code>ProductoServiceImpl.descontarStock</code> también es <code>@Transactional</code>, pero como ya hay una transacción abierta, <strong>se une a ella</strong> en lugar de abrir otra. Por eso el descuento del agua y el error del detergente viven en la misma transacción y se deshacen juntos.</li>
+<li><strong>Solo las excepciones no verificadas.</strong> Por defecto, Spring hace rollback con <code>RuntimeException</code> y <code>Error</code>, <strong>no</strong> con excepciones <em>checked</em> (<code>extends Exception</code>). <code>StockInsuficienteException extends ConflictException extends RuntimeException</code>, así que sí dispara el rollback.</li>
+</ol>
+<p><strong>Dirty checking: el <code>UPDATE</code> llega al final.</strong> <code>descontarStock</code> no llama a <code>save()</code>. Hace <code>producto.setStock(stock - cantidad)</code> sobre una entidad <strong>managed</strong> (cargada dentro de la transacción), y Hibernate recuerda el cambio. El <code>UPDATE PRODUCTOS</code> recién se envía a Oracle en el <strong>flush</strong>, justo antes del commit. Si la transacción termina en rollback, ese <code>UPDATE</code> <strong>nunca sale</strong>. Lo vas a ver en el log en el Bloque G: el agua baja a 113 <strong>en memoria</strong>, pero en Oracle sigue en 118.</p>
+<p><strong>Un módulo nuevo y sus fronteras.</strong> Spring Modulith trata cada paquete directo bajo <code>pe.edu.upeu.sales</code> como un módulo. Ahora hay cuatro: <code>catalogo</code>, <code>exception</code>, <code>filter</code> y <strong><code>ventas</code></strong>. Por defecto, la <strong>API pública</strong> de un módulo es solo su <strong>paquete raíz</strong> (<code>pe.edu.upeu.sales.catalogo</code>); todos los subpaquetes (<code>producto.service</code>, <code>producto.dto</code>, <code>producto.entity</code>, <code>producto.repository</code>) son <strong>internos</strong>. <code>ventas</code> necesita leer productos y descontar stock, pero <strong>no</strong> debe tocar la entidad <code>Producto</code> ni <code>ProductoRepository</code>. La solución es abrir <strong>dos puertas con nombre</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Archivo</th>
+<th>Anotación</th>
+<th>Qué expone</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>catalogo/producto/service/package-info.java</code></td>
+<td><code>@NamedInterface(&quot;producto-service&quot;)</code></td>
+<td><code>ProductoService</code> (con el método nuevo <code>descontarStock</code>)</td>
+</tr>
+<tr>
+<td><code>catalogo/producto/dto/package-info.java</code></td>
+<td><code>@NamedInterface(&quot;producto-dto&quot;)</code></td>
+<td><code>ProductoResponse</code> y los demás DTO de producto</td>
+</tr>
+<tr>
+<td><code>ventas/package-info.java</code></td>
+<td><code>@ApplicationModule(allowedDependencies = {...})</code></td>
+<td>Nada: es la <strong>lista blanca</strong> de lo que <code>ventas</code> puede usar</td>
+</tr>
+</tbody>
+</table>
+<p>Por eso <code>DetalleVenta</code> guarda el producto como <code>Long productoId</code> y <strong>no</strong> como <code>@ManyToOne Producto</code>: la entidad <code>Producto</code> es interna del catálogo. La integridad la sigue garantizando Oracle con la FK <code>FK_DETALLE_VENTAS_PRODUCTO</code>.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart LR
+    subgraph VENTAS["módulo ventas"]
+        VS["VentaServiceImpl"]
+    end
+    subgraph CATALOGO["módulo catalogo"]
+        PSV["producto.service&lt;br/&gt;@NamedInterface producto-service"]
+        PDT["producto.dto&lt;br/&gt;@NamedInterface producto-dto"]
+        PRE["producto.repository&lt;br/&gt;interno"]
+        PEN["producto.entity&lt;br/&gt;interno"]
+        PSV --&gt; PRE
+        PRE --&gt; PEN
+    end
+    EXC["exception&lt;br/&gt;paquete raíz = API pública"]
+    VS --&gt;|"obtener y descontarStock"| PSV
+    VS --&gt;|"ProductoResponse"| PDT
+    VS --&gt;|"StockInsuficienteException"| EXC
+    VS -.-&gt;|"PROHIBIDO: ModularityTests falla"| PRE
+    linkStyle 5 stroke:#b42318,stroke-width:2px,stroke-dasharray:5 5
+</code></pre></div></div>
+<p><strong>Los códigos de esta operación.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Situación</th>
+<th align="center">Código</th>
+<th>Quién lo decide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Venta registrada</td>
+<td align="center"><code>201 Created</code></td>
+<td><code>@ResponseStatus(HttpStatus.CREATED)</code> en el controlador</td>
+</tr>
+<tr>
+<td>Sin detalles (<code>[]</code> o falta la lista), <code>cantidad &lt;= 0</code>, falta <code>productoId</code></td>
+<td align="center"><code>400 Bad Request</code></td>
+<td><code>@Valid</code> (también <strong>dentro</strong> de la lista), antes del servicio</td>
+</tr>
+<tr>
+<td>Algún <code>productoId</code> no existe</td>
+<td align="center"><code>404 Not Found</code> + rollback</td>
+<td><code>ProductoService.obtener</code> → <code>ResourceNotFoundException</code></td>
+</tr>
+<tr>
+<td>Alguna línea pide más de lo que hay</td>
+<td align="center"><code>409 Conflict</code> + rollback</td>
+<td><code>descontarStock</code> → <code>StockInsuficienteException</code></td>
+</tr>
+</tbody>
+</table>
+<p>Así quedan las tablas (el script nuevo es <code>db/03_ventas.sql</code>):</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">erDiagram
+    VENTAS ||--|{ DETALLE_VENTAS : "tiene (FK_DETALLE_VENTAS_VENTA)"
+    PRODUCTOS ||--o{ DETALLE_VENTAS : "se vende en (FK_DETALLE_VENTAS_PRODUCTO)"
+    VENTAS {
+        NUMBER ID PK "IDENTITY"
+        TIMESTAMP FECHA "NOT NULL"
+        VARCHAR2 ESTADO "20, CK_VENTAS_ESTADO: REGISTRADA o ANULADA"
+        NUMBER TOTAL "12,2 CHECK mayor o igual a 0"
+    }
+    DETALLE_VENTAS {
+        NUMBER ID PK "IDENTITY"
+        NUMBER ID_VENTA FK "NOT NULL"
+        NUMBER ID_PRODUCTO FK "NOT NULL"
+        VARCHAR2 NOMBRE_PRODUCTO "120, foto del nombre"
+        NUMBER CANTIDAD "CK_DETALLE_VENTAS_CANTIDAD mayor que 0"
+        NUMBER PRECIO_UNITARIO "10,2 foto del precio"
+        NUMBER SUBTOTAL "12,2"
+    }
+    PRODUCTOS {
+        NUMBER ID PK "IDENTITY"
+        VARCHAR2 NOMBRE "120"
+        NUMBER PRECIO "10,2"
+        NUMBER STOCK "se descuenta al vender"
+        NUMBER ID_CATEGORIA FK "NOT NULL"
+    }
+</code></pre></div></div>
+<p>Y así queda el código que construyes hoy:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    class Venta {
+        &lt;&lt;Entity&gt;&gt;
+        -Long id
+        -LocalDateTime fecha
+        -EstadoVenta estado
+        -BigDecimal total
+        -List~DetalleVenta~ detalles
+        +agregarDetalle(DetalleVenta detalle) void
+    }
+    class DetalleVenta {
+        &lt;&lt;Entity&gt;&gt;
+        -Long id
+        -Venta venta
+        -Long productoId
+        -String nombreProducto
+        -Integer cantidad
+        -BigDecimal precioUnitario
+        -BigDecimal subtotal
+    }
+    class EstadoVenta {
+        &lt;&lt;enumeration&gt;&gt;
+        REGISTRADA
+        ANULADA
+    }
+    class VentaRequest {
+        &lt;&lt;record&gt;&gt;
+        +List~DetalleVentaRequest~ detalles
+    }
+    class DetalleVentaRequest {
+        &lt;&lt;record&gt;&gt;
+        +Long productoId
+        +Integer cantidad
+    }
+    class VentaResponse {
+        &lt;&lt;record&gt;&gt;
+        +Long id
+        +LocalDateTime fecha
+        +EstadoVenta estado
+        +BigDecimal total
+        +List~DetalleVentaResponse~ detalles
+    }
+    class DetalleVentaResponse {
+        &lt;&lt;record&gt;&gt;
+        +Long productoId
+        +String nombreProducto
+        +Integer cantidad
+        +BigDecimal precioUnitario
+        +BigDecimal subtotal
+    }
+    class VentaController {
+        &lt;&lt;RestController&gt;&gt;
+        +listar() List~VentaResponse~
+        +obtener(Long id) VentaResponse
+        +crear(VentaRequest request) VentaResponse
+    }
+    class VentaService {
+        &lt;&lt;interface&gt;&gt;
+        +listar() List~VentaResponse~
+        +obtener(Long id) VentaResponse
+        +crear(VentaRequest request) VentaResponse
+    }
+    class VentaServiceImpl {
+        &lt;&lt;Service&gt;&gt;
+        -VentaRepository ventaRepository
+        -ProductoService productoService
+        -VentaMapper ventaMapper
+        +crear(VentaRequest request) VentaResponse
+    }
+    class VentaRepository {
+        &lt;&lt;interface&gt;&gt;
+        +findAll(Sort sort) List~Venta~
+        +findById(Long id) Optional~Venta~
+    }
+    class VentaMapper {
+        &lt;&lt;Mapper&gt;&gt;
+        +toResponse(Venta venta) VentaResponse
+        +toDetalleResponse(DetalleVenta detalle) DetalleVentaResponse
+    }
+    class ProductoService {
+        &lt;&lt;interface&gt;&gt;
+        +obtener(Long id) ProductoResponse
+        +descontarStock(Long id, Integer cantidad) void
+    }
+    class ProductoResponse {
+        &lt;&lt;record&gt;&gt;
+        +Long id
+        +String nombre
+        +BigDecimal precio
+        +Integer stock
+        +CategoriaResumen categoria
+    }
+    class StockInsuficienteException
+    class ConflictException
+    class RuntimeException
+
+    Venta "1" *-- "1..*" DetalleVenta : detalles, cascade ALL, orphanRemoval
+    Venta --&gt; EstadoVenta
+    VentaRequest "1" *-- "1..*" DetalleVentaRequest
+    VentaResponse "1" *-- "1..*" DetalleVentaResponse
+    VentaController --&gt; VentaService
+    VentaService &lt;|.. VentaServiceImpl
+    VentaServiceImpl --&gt; VentaRepository
+    VentaServiceImpl --&gt; VentaMapper
+    VentaServiceImpl --&gt; ProductoService : API pública de catalogo
+    ProductoService ..&gt; ProductoResponse
+    DetalleVenta ..&gt; ProductoResponse : solo guarda productoId
+    VentaRepository ..&gt; Venta
+    VentaMapper ..&gt; VentaResponse
+    ProductoService ..&gt; StockInsuficienteException : lanza
+    StockInsuficienteException --|&gt; ConflictException
+    ConflictException --|&gt; RuntimeException
+    note for VentaServiceImpl "crear es @Transactional: todo o nada"
+    note for ProductoService "@NamedInterface producto-service"
+</code></pre></div></div>
+<p>Este es el viaje de <code>POST /api/v1/ventas</code>, con los dos finales posibles:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor C as Cliente
+    participant VC as VentaController
+    participant VS as VentaServiceImpl
+    participant PS as ProductoService (catalogo)
+    participant VR as VentaRepository
+    participant DB as Oracle
+    participant GH as GlobalExceptionHandler
+
+    C-&gt;&gt;VC: POST /api/v1/ventas con detalles
+    Note over VC: @Valid VentaRequest y cada DetalleVentaRequest. Si falla: 400 y el servicio no se llama
+    VC-&gt;&gt;VS: crear(request)
+    Note over VS,DB: BEGIN TRANSACTION (@Transactional)
+    VS-&gt;&gt;VS: new Venta(fecha = now, estado = REGISTRADA)
+    loop por cada DetalleVentaRequest
+        VS-&gt;&gt;PS: obtener(productoId)
+        PS-&gt;&gt;DB: SELECT productos y su categoria
+        DB--&gt;&gt;PS: fila del producto
+        PS--&gt;&gt;VS: ProductoResponse (precio vigente, 404 si no existe)
+        VS-&gt;&gt;PS: descontarStock(productoId, cantidad)
+        Note over PS: se une a la misma transacción (REQUIRED)
+        PS--&gt;&gt;VS: stock menos cantidad, solo en memoria
+        VS-&gt;&gt;VS: subtotal = precio x cantidad, agregarDetalle(detalle)
+    end
+    alt stock suficiente en todas las líneas
+        VS-&gt;&gt;VR: save(venta)
+        VR-&gt;&gt;DB: INSERT VENTAS + INSERT DETALLE_VENTAS x N (cascade)
+        Note over VS,DB: COMMIT: el flush envía UPDATE PRODUCTOS x N
+        VS--&gt;&gt;VC: VentaResponse
+        VC--&gt;&gt;C: 201 Created con la venta y sus detalles
+    else stock insuficiente en alguna línea
+        PS--xVS: StockInsuficienteException
+        Note over VS,DB: ROLLBACK: ningún INSERT ni UPDATE se confirma
+        VS--xGH: la excepción sale de crear()
+        GH--&gt;&gt;C: 409 Conflict "Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100"
+    end
+</code></pre></div></div>
+<!-- gen:enlaces -->
+<blockquote>
+<p>[!TIP]
+<strong>Explicación interactiva de la semana 4:</strong> <a href="https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-04/">ábrela en GitHub Pages</a>
+o, si clonaste el repositorio, con doble clic en <a href="/271-LP2-corp-sales/interactivo/semana-04/index.html"><code>docs/interactivo/semana-04/index.html</code></a>.</p>
+</blockquote>
+<!-- /gen:enlaces -->
+<h2>🛠️ Práctica guiada</h2>
+<blockquote>
+<p>[!IMPORTANT]
+Partes de tu rama de la semana 3 (o de <code>origin/semana-03</code>) con Oracle encendido y <strong>healthy</strong>, y con <code>./mvnw clean verify</code> en verde (<strong>27 pruebas</strong>). Al final de hoy serán <strong>38</strong>.</p>
+</blockquote>
+<p>Estructura del módulo nuevo:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">pe/edu/upeu/sales/ventas/
+├── package-info.java                      ← @ApplicationModule (lista blanca)
+└── venta/{controller,dto,entity,mapper,repository,service}
+</code></pre></div></div>
+<h3>Bloque A · Las tablas de la venta</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A1.</strong> Crea <code>sales-backend/db/03_ventas.sql</code>. Copia el archivo completo de la <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/semana-04/sales-backend/db/03_ventas.sql">rama <code>semana-04</code></a>. Este es su núcleo:</p>
+<div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="sql"><span class="k">ALTER</span> <span class="k">SESSION</span> <span class="k">SET</span> <span class="n">CONTAINER</span> <span class="o">=</span> <span class="n">FREEPDB1</span><span class="p">;</span>
+
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">VENTAS</span> <span class="p">(</span>
+    <span class="n">ID</span>     <span class="n">NUMBER</span><span class="p">(</span><span class="mi">19</span><span class="p">)</span> <span class="k">GENERATED</span> <span class="k">BY</span> <span class="k">DEFAULT</span> <span class="k">AS</span> <span class="k">IDENTITY</span> <span class="k">PRIMARY</span> <span class="k">KEY</span><span class="p">,</span>
+    <span class="n">FECHA</span>  <span class="nb">TIMESTAMP</span>          <span class="k">NOT</span> <span class="k">NULL</span><span class="p">,</span>
+    <span class="n">ESTADO</span> <span class="n">VARCHAR2</span><span class="p">(</span><span class="mi">20</span> <span class="nb">CHAR</span><span class="p">)</span>  <span class="k">NOT</span> <span class="k">NULL</span><span class="p">,</span>
+    <span class="n">TOTAL</span>  <span class="n">NUMBER</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span><span class="mi">2</span><span class="p">)</span>       <span class="k">NOT</span> <span class="k">NULL</span><span class="p">,</span>
+    <span class="k">CONSTRAINT</span> <span class="n">CK_VENTAS_ESTADO</span> <span class="k">CHECK</span> <span class="p">(</span><span class="n">ESTADO</span> <span class="k">IN</span> <span class="p">(</span><span class="s1">'REGISTRADA'</span><span class="p">,</span> <span class="s1">'ANULADA'</span><span class="p">)),</span>
+    <span class="k">CONSTRAINT</span> <span class="n">CK_VENTAS_TOTAL</span>  <span class="k">CHECK</span> <span class="p">(</span><span class="n">TOTAL</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span>
+<span class="p">);</span>
+
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">DETALLE_VENTAS</span> <span class="p">(</span>
+    <span class="n">ID</span>              <span class="n">NUMBER</span><span class="p">(</span><span class="mi">19</span><span class="p">)</span> <span class="k">GENERATED</span> <span class="k">BY</span> <span class="k">DEFAULT</span> <span class="k">AS</span> <span class="k">IDENTITY</span> <span class="k">PRIMARY</span> <span class="k">KEY</span><span class="p">,</span>
+    <span class="n">ID_VENTA</span>        <span class="n">NUMBER</span><span class="p">(</span><span class="mi">19</span><span class="p">)</span>         <span class="k">NOT</span> <span class="k">NULL</span><span class="p">,</span>
+    <span class="n">ID_PRODUCTO</span>     <span class="n">NUMBER</span><span class="p">(</span><span class="mi">19</span><span class="p">)</span>         <span class="k">NOT</span> <span class="k">NULL</span><span class="p">,</span>
+    <span class="n">NOMBRE_PRODUCTO</span> <span class="n">VARCHAR2</span><span class="p">(</span><span class="mi">120</span> <span class="nb">CHAR</span><span class="p">)</span> <span class="k">NOT</span> <span class="k">NULL</span><span class="p">,</span>
+    <span class="n">CANTIDAD</span>        <span class="n">NUMBER</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>         <span class="k">NOT</span> <span class="k">NULL</span><span class="p">,</span>
+    <span class="n">PRECIO_UNITARIO</span> <span class="n">NUMBER</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span><span class="mi">2</span><span class="p">)</span>       <span class="k">NOT</span> <span class="k">NULL</span><span class="p">,</span>
+    <span class="n">SUBTOTAL</span>        <span class="n">NUMBER</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span><span class="mi">2</span><span class="p">)</span>       <span class="k">NOT</span> <span class="k">NULL</span><span class="p">,</span>
+    <span class="k">CONSTRAINT</span> <span class="n">CK_DETALLE_VENTAS_CANTIDAD</span> <span class="k">CHECK</span> <span class="p">(</span><span class="n">CANTIDAD</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">),</span>
+    <span class="k">CONSTRAINT</span> <span class="n">CK_DETALLE_VENTAS_PRECIO</span>   <span class="k">CHECK</span> <span class="p">(</span><span class="n">PRECIO_UNITARIO</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">),</span>
+    <span class="k">CONSTRAINT</span> <span class="n">FK_DETALLE_VENTAS_VENTA</span> <span class="k">FOREIGN</span> <span class="k">KEY</span> <span class="p">(</span><span class="n">ID_VENTA</span><span class="p">)</span>
+        <span class="k">REFERENCES</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">VENTAS</span> <span class="p">(</span><span class="n">ID</span><span class="p">),</span>
+    <span class="k">CONSTRAINT</span> <span class="n">FK_DETALLE_VENTAS_PRODUCTO</span> <span class="k">FOREIGN</span> <span class="k">KEY</span> <span class="p">(</span><span class="n">ID_PRODUCTO</span><span class="p">)</span>
+        <span class="k">REFERENCES</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">PRODUCTOS</span> <span class="p">(</span><span class="n">ID</span><span class="p">)</span>
+<span class="p">);</span>
+
+<span class="k">CREATE</span> <span class="k">INDEX</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">IX_DETALLE_VENTAS_VENTA</span>    <span class="k">ON</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">DETALLE_VENTAS</span> <span class="p">(</span><span class="n">ID_VENTA</span><span class="p">);</span>
+<span class="k">CREATE</span> <span class="k">INDEX</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">IX_DETALLE_VENTAS_PRODUCTO</span> <span class="k">ON</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">DETALLE_VENTAS</span> <span class="p">(</span><span class="n">ID_PRODUCTO</span><span class="p">);</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A2.</strong> Los scripts de <code>db/</code> solo corren cuando se <strong>crea</strong> el volumen. Tienes dos caminos:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="nb">cd </span>sales-backend
+<span class="c"># Opción 1: empezar de cero (borra los datos de DEV y corre 01, 02 y 03)</span>
+docker compose <span class="nt">-f</span> compose-dev.yml down <span class="nt">-v</span>
+docker compose <span class="nt">-f</span> compose-dev.yml up <span class="nt">-d</span>
+
+<span class="c"># Opción 2: conservar el volumen y correr solo el script nuevo</span>
+docker <span class="nb">exec</span> <span class="nt">-i</span> sales-oracle sqlplus <span class="nt">-s</span> / as sysdba &lt; db/03_ventas.sql
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control A.</strong> Mira el stock inicial; lo vas a necesitar para comprobar el rollback:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker <span class="nb">exec</span> <span class="nt">-i</span> sales-oracle sqlplus <span class="nt">-s</span> SALES_APP/123456@localhost/FREEPDB1 <span class="o">&lt;&lt;</span><span class="sh">'</span><span class="no">EOF</span><span class="sh">'
+SELECT ID, NOMBRE, STOCK FROM PRODUCTOS WHERE ID IN (1,2,5,8) ORDER BY ID;
+SELECT (SELECT COUNT(*) FROM VENTAS) VENTAS, (SELECT COUNT(*) FROM DETALLE_VENTAS) DETALLES FROM DUAL;
+</span><span class="no">EOF
+</span></code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">  ID NOMBRE                  STOCK
+---- ---------------------- ------
+   1 Agua mineral 625 ml       120
+   2 Gaseosa 1.5 L              60
+   5 Detergente 2 kg            25
+   8 Lejía 1 L                  50
+
+VENTAS DETALLES
+------ --------
+     0        0
+</code></pre></div></div>
+</blockquote>
+<h3>Bloque B · Abrir el catálogo, pero solo lo necesario</h3>
+<p>Primero <strong>provoca</strong> el error, para entender qué protege Spring Modulith.</p>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B1.</strong> Agrega a <code>ProductoService</code> el método que usará el módulo de ventas:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/**
+ * Resta unidades del stock. Lo usa el módulo ventas.
+ * @throws pe.edu.upeu.sales.exception.ResourceNotFoundException si el producto no existe (404)
+ * @throws pe.edu.upeu.sales.exception.StockInsuficienteException si no alcanza el stock (409)
+ */</span>
+<span class="kt">void</span> <span class="nf">descontarStock</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">Integer</span> <span class="n">cantidad</span><span class="o">);</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B2.</strong> Crea la excepción en <code>exception/StockInsuficienteException.java</code>. Hereda de la <code>ConflictException</code> de la semana 3, así que el <code>@ExceptionHandler(ConflictException.class)</code> que ya tienes la convierte en <code>409</code> <strong>sin</strong> escribir un handler nuevo (los handlers también atrapan subclases):</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">class</span> <span class="nc">StockInsuficienteException</span> <span class="kd">extends</span> <span class="nc">ConflictException</span> <span class="o">{</span>
+    <span class="kd">public</span> <span class="nf">StockInsuficienteException</span><span class="o">(</span><span class="nc">String</span> <span class="n">mensaje</span><span class="o">)</span> <span class="o">{</span>
+        <span class="kd">super</span><span class="o">(</span><span class="n">mensaje</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B3.</strong> Implementa <code>descontarStock</code> en <code>ProductoServiceImpl</code>. Fíjate en que <strong>no</strong> llama a <code>save()</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/**
+ * Sin save(): el producto está "managed" dentro de la transacción y Hibernate hace el UPDATE
+ * al hacer commit (dirty checking). Si la transacción termina en rollback, el UPDATE nunca se confirma.
+ */</span>
+<span class="nd">@Override</span>
+<span class="nd">@Transactional</span>
+<span class="kd">public</span> <span class="kt">void</span> <span class="nf">descontarStock</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">Integer</span> <span class="n">cantidad</span><span class="o">)</span> <span class="o">{</span>
+    <span class="nc">Producto</span> <span class="n">producto</span> <span class="o">=</span> <span class="n">buscarOFallar</span><span class="o">(</span><span class="n">id</span><span class="o">);</span>
+    <span class="k">if</span> <span class="o">(</span><span class="n">producto</span><span class="o">.</span><span class="na">getStock</span><span class="o">()</span> <span class="o">&lt;</span> <span class="n">cantidad</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">throw</span> <span class="k">new</span> <span class="nf">StockInsuficienteException</span><span class="o">(</span><span class="s">"Stock insuficiente para "</span> <span class="o">+</span> <span class="n">producto</span><span class="o">.</span><span class="na">getNombre</span><span class="o">()</span>
+                <span class="o">+</span> <span class="s">": disponible "</span> <span class="o">+</span> <span class="n">producto</span><span class="o">.</span><span class="na">getStock</span><span class="o">()</span> <span class="o">+</span> <span class="s">", solicitado "</span> <span class="o">+</span> <span class="n">cantidad</span><span class="o">);</span>
+    <span class="o">}</span>
+    <span class="n">producto</span><span class="o">.</span><span class="na">setStock</span><span class="o">(</span><span class="n">producto</span><span class="o">.</span><span class="na">getStock</span><span class="o">()</span> <span class="o">-</span> <span class="n">cantidad</span><span class="o">);</span>
+    <span class="n">log</span><span class="o">.</span><span class="na">debug</span><span class="o">(</span><span class="s">"Stock descontado productoId={} cantidad={} nuevoStock={}"</span><span class="o">,</span> <span class="n">id</span><span class="o">,</span> <span class="n">cantidad</span><span class="o">,</span> <span class="n">producto</span><span class="o">.</span><span class="na">getStock</span><span class="o">());</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>La regla es <code>stock &lt; cantidad</code>: vender <strong>exactamente</strong> lo que hay (25 de 25) está permitido.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B4.</strong> Haz el experimento: crea solo el paquete <code>ventas/venta/service</code> con un <code>VentaServiceImpl</code> que inyecte <code>ProductoService</code> y use <code>ProductoResponse</code> (puedes adelantar el Bloque E) y corre <code>./mvnw test -Dtest=ModularityTests</code>. <strong>Sin</strong> <code>package-info.java</code> falla así (mensaje real):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">- Module 'ventas' depends on non-exposed type pe.edu.upeu.sales.catalogo.producto.service.ProductoService within module 'catalogo'!
+- Module 'ventas' depends on non-exposed type pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse within module 'catalogo'!
+</code></pre></div></div>
+<p>Spring Modulith tiene razón: para él, <code>producto.service</code> y <code>producto.dto</code> son paquetes <strong>internos</strong> de <code>catalogo</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B5.</strong> Abre las dos puertas con nombre. <code>catalogo/producto/service/package-info.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/**
+ * API pública del catálogo para otros módulos: ProductoService es la única forma en que, por ejemplo,
+ * el módulo ventas puede leer productos o descontar stock. Nunca accede a ProductoRepository ni a la
+ * entidad Producto (esos paquetes siguen siendo internos del módulo catalogo).
+ */</span>
+<span class="nd">@org</span><span class="o">.</span><span class="na">springframework</span><span class="o">.</span><span class="na">modulith</span><span class="o">.</span><span class="na">NamedInterface</span><span class="o">(</span><span class="s">"producto-service"</span><span class="o">)</span>
+<span class="kn">package</span> <span class="nn">pe.edu.upeu.sales.catalogo.producto.service</span><span class="o">;</span>
+</code></pre></div></div>
+<p><code>catalogo/producto/dto/package-info.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@org</span><span class="o">.</span><span class="na">springframework</span><span class="o">.</span><span class="na">modulith</span><span class="o">.</span><span class="na">NamedInterface</span><span class="o">(</span><span class="s">"producto-dto"</span><span class="o">)</span>
+<span class="kn">package</span> <span class="nn">pe.edu.upeu.sales.catalogo.producto.dto</span><span class="o">;</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B6.</strong> Escribe la lista blanca del módulo nuevo en <code>ventas/package-info.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/**
+ * Módulo de ventas (operación cabecera–detalle).
+ * Declara explícitamente de qué puede depender: solo de la API pública de producto en el catálogo
+ * (ProductoService y sus DTO) y de las excepciones comunes.
+ */</span>
+<span class="nd">@org</span><span class="o">.</span><span class="na">springframework</span><span class="o">.</span><span class="na">modulith</span><span class="o">.</span><span class="na">ApplicationModule</span><span class="o">(</span>
+        <span class="n">displayName</span> <span class="o">=</span> <span class="s">"Ventas"</span><span class="o">,</span>
+        <span class="n">allowedDependencies</span> <span class="o">=</span> <span class="o">{</span><span class="s">"catalogo :: producto-service"</span><span class="o">,</span> <span class="s">"catalogo :: producto-dto"</span><span class="o">,</span> <span class="s">"exception"</span><span class="o">})</span>
+<span class="kn">package</span> <span class="nn">pe.edu.upeu.sales.ventas</span><span class="o">;</span>
+</code></pre></div></div>
+<p><code>exception</code> no necesita <code>@NamedInterface</code>: todas sus clases están en el paquete raíz del módulo, que ya es API pública.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!WARNING]
+<code>@NamedInterface</code> sobre un paquete expone <strong>todos</strong> sus tipos, también <code>ProductoServiceImpl</code>. Si quisieras esconder la implementación, la moverías a otro subpaquete. En el curso no lo hacemos para no reestructurar <code>catalogo</code>; la disciplina es inyectar siempre la <strong>interfaz</strong>.</p>
+</blockquote>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control B.</strong> <code>./mvnw test -Dtest=ModularityTests</code> termina en <code>BUILD SUCCESS</code>. Ahora rompe la regla a propósito: inyecta <code>ProductoRepository</code> en <code>VentaServiceImpl</code> (el atajo tentador) y vuelve a correrla. Mensaje real:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">- Module 'ventas' depends on module 'catalogo' via pe.edu.upeu.sales.ventas.venta.service.VentaServiceImpl -&gt; pe.edu.upeu.sales.catalogo.producto.repository.ProductoRepository. Allowed targets: catalogo :: producto-service, catalogo :: producto-dto, exception.
+</code></pre></div></div>
+<p>Deshaz el cambio antes de seguir.</p>
+</blockquote>
+<h3>Bloque C · Cabecera y detalle en Java</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C1.</strong> <code>ventas/venta/entity/EstadoVenta.java</code>. Se guarda como texto y la base lo restringe con <code>CK_VENTAS_ESTADO</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">enum</span> <span class="nc">EstadoVenta</span> <span class="o">{</span>
+    <span class="no">REGISTRADA</span><span class="o">,</span>
+    <span class="no">ANULADA</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C2.</strong> <code>ventas/venta/entity/Venta.java</code> (la cabecera):</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Entity</span>
+<span class="nd">@Table</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"VENTAS"</span><span class="o">)</span>
+<span class="nd">@Getter</span>
+<span class="nd">@Setter</span>
+<span class="nd">@NoArgsConstructor</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">Venta</span> <span class="o">{</span>
+    <span class="nd">@Id</span>
+    <span class="nd">@GeneratedValue</span><span class="o">(</span><span class="n">strategy</span> <span class="o">=</span> <span class="nc">GenerationType</span><span class="o">.</span><span class="na">IDENTITY</span><span class="o">)</span>
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"ID"</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">Long</span> <span class="n">id</span><span class="o">;</span>
+
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"FECHA"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">LocalDateTime</span> <span class="n">fecha</span><span class="o">;</span>
+
+    <span class="nd">@Enumerated</span><span class="o">(</span><span class="nc">EnumType</span><span class="o">.</span><span class="na">STRING</span><span class="o">)</span>
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"ESTADO"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">,</span> <span class="n">length</span> <span class="o">=</span> <span class="mi">20</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">;</span>
+
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"TOTAL"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">,</span> <span class="n">precision</span> <span class="o">=</span> <span class="mi">12</span><span class="o">,</span> <span class="n">scale</span> <span class="o">=</span> <span class="mi">2</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">BigDecimal</span> <span class="n">total</span><span class="o">;</span>
+
+    <span class="cm">/**
+     * mappedBy = "venta": la FK (ID_VENTA) la maneja DetalleVenta.venta; este lado es el inverso.
+     * cascade = ALL: al guardar la venta se guardan sus detalles (un solo save).
+     * orphanRemoval = true: un detalle que se quita de la lista se borra de la BD.
+     */</span>
+    <span class="nd">@OneToMany</span><span class="o">(</span><span class="n">mappedBy</span> <span class="o">=</span> <span class="s">"venta"</span><span class="o">,</span> <span class="n">cascade</span> <span class="o">=</span> <span class="nc">CascadeType</span><span class="o">.</span><span class="na">ALL</span><span class="o">,</span> <span class="n">orphanRemoval</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">DetalleVenta</span><span class="o">&gt;</span> <span class="n">detalles</span> <span class="o">=</span> <span class="k">new</span> <span class="nc">ArrayList</span><span class="o">&lt;&gt;();</span>
+
+    <span class="cm">/** Mantiene sincronizados los dos lados de la relación (lista y referencia a la cabecera). */</span>
+    <span class="kd">public</span> <span class="kt">void</span> <span class="nf">agregarDetalle</span><span class="o">(</span><span class="nc">DetalleVenta</span> <span class="n">detalle</span><span class="o">)</span> <span class="o">{</span>
+        <span class="n">detalles</span><span class="o">.</span><span class="na">add</span><span class="o">(</span><span class="n">detalle</span><span class="o">);</span>
+        <span class="n">detalle</span><span class="o">.</span><span class="na">setVenta</span><span class="o">(</span><span class="k">this</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Sin <code>@Enumerated(EnumType.STRING)</code>, JPA guardaría el <strong>ordinal</strong> (<code>0</code>, <code>1</code>) y el <code>CHECK</code> de Oracle lo rechazaría. Y la lista se inicializa con <code>new ArrayList&lt;&gt;()</code> para que <code>agregarDetalle</code> nunca encuentre un <code>null</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C3.</strong> <code>ventas/venta/entity/DetalleVenta.java</code> (la línea, lado <strong>dueño</strong> de la relación):</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Entity</span>
+<span class="nd">@Table</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"DETALLE_VENTAS"</span><span class="o">)</span>
+<span class="nd">@Getter</span>
+<span class="nd">@Setter</span>
+<span class="nd">@NoArgsConstructor</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">DetalleVenta</span> <span class="o">{</span>
+    <span class="nd">@Id</span>
+    <span class="nd">@GeneratedValue</span><span class="o">(</span><span class="n">strategy</span> <span class="o">=</span> <span class="nc">GenerationType</span><span class="o">.</span><span class="na">IDENTITY</span><span class="o">)</span>
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"ID"</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">Long</span> <span class="n">id</span><span class="o">;</span>
+
+    <span class="cm">/** Lado dueño de la relación: aquí vive la FK ID_VENTA. */</span>
+    <span class="nd">@ManyToOne</span><span class="o">(</span><span class="n">fetch</span> <span class="o">=</span> <span class="nc">FetchType</span><span class="o">.</span><span class="na">LAZY</span><span class="o">,</span> <span class="n">optional</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span>
+    <span class="nd">@JoinColumn</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"ID_VENTA"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">Venta</span> <span class="n">venta</span><span class="o">;</span>
+
+    <span class="cm">/** Solo el id: la entidad Producto es interna del módulo catalogo. */</span>
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"ID_PRODUCTO"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">Long</span> <span class="n">productoId</span><span class="o">;</span>
+
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"NOMBRE_PRODUCTO"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">,</span> <span class="n">length</span> <span class="o">=</span> <span class="mi">120</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">String</span> <span class="n">nombreProducto</span><span class="o">;</span>
+
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"CANTIDAD"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">Integer</span> <span class="n">cantidad</span><span class="o">;</span>
+
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"PRECIO_UNITARIO"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">,</span> <span class="n">precision</span> <span class="o">=</span> <span class="mi">10</span><span class="o">,</span> <span class="n">scale</span> <span class="o">=</span> <span class="mi">2</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">BigDecimal</span> <span class="n">precioUnitario</span><span class="o">;</span>
+
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"SUBTOTAL"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">,</span> <span class="n">precision</span> <span class="o">=</span> <span class="mi">12</span><span class="o">,</span> <span class="n">scale</span> <span class="o">=</span> <span class="mi">2</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">BigDecimal</span> <span class="n">subtotal</span><span class="o">;</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!CAUTION]
+No uses <code>@Data</code> de Lombok en estas entidades. Genera <code>toString</code>, <code>equals</code> y <code>hashCode</code> que recorren <code>venta → detalles → venta → ...</code> y terminan en un <code>StackOverflowError</code>. <code>@Getter</code> y <code>@Setter</code> bastan.</p>
+</blockquote>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control C.</strong> <code>./mvnw -q compile</code> termina sin errores. Si arrancas la app, <code>ddl-auto: validate</code> compara <code>Venta</code> y <code>DetalleVenta</code> con las tablas del Bloque A. Si arranca, coinciden.</p>
+</blockquote>
+<h3>Bloque D · DTO, mapper y repositorio</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D1.</strong> Los DTO de entrada, en <code>ventas/venta/dto</code>. Mira el <code>@Valid</code> <strong>sobre la lista</strong>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/**
+ * @NotEmpty: una venta sin líneas no tiene sentido.
+ * @Valid: propaga la validación a cada DetalleVentaRequest (sin él, cantidad = 0 pasaría).
+ */</span>
+<span class="kd">public</span> <span class="kd">record</span> <span class="nf">VentaRequest</span><span class="o">(</span>
+        <span class="nd">@NotEmpty</span><span class="o">(</span><span class="n">message</span> <span class="o">=</span> <span class="s">"La venta debe tener al menos un detalle"</span><span class="o">)</span>
+        <span class="nd">@Valid</span>
+        <span class="nc">List</span><span class="o">&lt;</span><span class="nc">DetalleVentaRequest</span><span class="o">&gt;</span> <span class="n">detalles</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/** Una línea del pedido: solo qué producto y cuántas unidades. El precio lo pone el servidor. */</span>
+<span class="kd">public</span> <span class="kd">record</span> <span class="nf">DetalleVentaRequest</span><span class="o">(</span>
+        <span class="nd">@NotNull</span><span class="o">(</span><span class="n">message</span> <span class="o">=</span> <span class="s">"El producto es obligatorio"</span><span class="o">)</span>
+        <span class="nc">Long</span> <span class="n">productoId</span><span class="o">,</span>
+
+        <span class="nd">@NotNull</span><span class="o">(</span><span class="n">message</span> <span class="o">=</span> <span class="s">"La cantidad es obligatoria"</span><span class="o">)</span>
+        <span class="nd">@Positive</span><span class="o">(</span><span class="n">message</span> <span class="o">=</span> <span class="s">"La cantidad debe ser mayor que cero"</span><span class="o">)</span>
+        <span class="nc">Integer</span> <span class="n">cantidad</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D2.</strong> Los DTO de salida:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">record</span> <span class="nf">VentaResponse</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">LocalDateTime</span> <span class="n">fecha</span><span class="o">,</span> <span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">,</span> <span class="nc">BigDecimal</span> <span class="n">total</span><span class="o">,</span>
+                            <span class="nc">List</span><span class="o">&lt;</span><span class="nc">DetalleVentaResponse</span><span class="o">&gt;</span> <span class="n">detalles</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+
+<span class="kd">public</span> <span class="kd">record</span> <span class="nf">DetalleVentaResponse</span><span class="o">(</span><span class="nc">Long</span> <span class="n">productoId</span><span class="o">,</span> <span class="nc">String</span> <span class="n">nombreProducto</span><span class="o">,</span> <span class="nc">Integer</span> <span class="n">cantidad</span><span class="o">,</span>
+                                   <span class="nc">BigDecimal</span> <span class="n">precioUnitario</span><span class="o">,</span> <span class="nc">BigDecimal</span> <span class="n">subtotal</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D3.</strong> <code>ventas/venta/mapper/VentaMapper.java</code>. Solo va de entidad a DTO: la entidad la arma el servicio, porque necesita datos del catálogo y cálculos. Para la lista <code>detalles</code>, MapStruct reutiliza <code>toDetalleResponse</code> elemento por elemento:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Mapper</span><span class="o">(</span><span class="n">componentModel</span> <span class="o">=</span> <span class="s">"spring"</span><span class="o">)</span>
+<span class="kd">public</span> <span class="kd">interface</span> <span class="nc">VentaMapper</span> <span class="o">{</span>
+
+    <span class="nc">VentaResponse</span> <span class="nf">toResponse</span><span class="o">(</span><span class="nc">Venta</span> <span class="n">venta</span><span class="o">);</span>
+
+    <span class="nc">DetalleVentaResponse</span> <span class="nf">toDetalleResponse</span><span class="o">(</span><span class="nc">DetalleVenta</span> <span class="n">detalle</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D4.</strong> <code>ventas/venta/repository/VentaRepository.java</code>. Ya conoces el problema N+1 de la semana 3: al mapear una lista de ventas, cada <code>venta.getDetalles()</code> dispararía un <code>SELECT</code>. Lo evitas desde el principio:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/** Con @EntityGraph los detalles llegan en el mismo SELECT (JOIN): sin N+1 al mapear a VentaResponse. */</span>
+<span class="kd">public</span> <span class="kd">interface</span> <span class="nc">VentaRepository</span> <span class="kd">extends</span> <span class="nc">JpaRepository</span><span class="o">&lt;</span><span class="nc">Venta</span><span class="o">,</span> <span class="nc">Long</span><span class="o">&gt;</span> <span class="o">{</span>
+
+    <span class="nd">@Override</span>
+    <span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"detalles"</span><span class="o">)</span>
+    <span class="nc">List</span><span class="o">&lt;</span><span class="nc">Venta</span><span class="o">&gt;</span> <span class="nf">findAll</span><span class="o">(</span><span class="nc">Sort</span> <span class="n">sort</span><span class="o">);</span>
+
+    <span class="nd">@Override</span>
+    <span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"detalles"</span><span class="o">)</span>
+    <span class="nc">Optional</span><span class="o">&lt;</span><span class="nc">Venta</span><span class="o">&gt;</span> <span class="nf">findById</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control D.</strong> <code>./mvnw -q compile</code> genera <code>target/generated-sources/annotations/.../VentaMapperImpl.java</code>. Ábrelo: verás un método <code>detalleVentaListToDetalleVentaResponseList</code> que llama a <code>toDetalleResponse</code> en un bucle.</p>
+</blockquote>
+<h3>Bloque E · El servicio: una transacción, todo o nada</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E1.</strong> <code>ventas/venta/service/VentaService.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">interface</span> <span class="nc">VentaService</span> <span class="o">{</span>
+    <span class="nc">List</span><span class="o">&lt;</span><span class="nc">VentaResponse</span><span class="o">&gt;</span> <span class="nf">listar</span><span class="o">();</span>
+    <span class="nc">VentaResponse</span> <span class="nf">obtener</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">);</span>
+    <span class="nc">VentaResponse</span> <span class="nf">crear</span><span class="o">(</span><span class="nc">VentaRequest</span> <span class="n">request</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E2.</strong> <code>ventas/venta/service/VentaServiceImpl.java</code>. Lee los comentarios: cada línea importa.</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Slf4j</span>
+<span class="nd">@Service</span>
+<span class="nd">@RequiredArgsConstructor</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">VentaServiceImpl</span> <span class="kd">implements</span> <span class="nc">VentaService</span> <span class="o">{</span>
+    <span class="kd">private</span> <span class="kd">static</span> <span class="kd">final</span> <span class="nc">Sort</span> <span class="no">POR_ID</span> <span class="o">=</span> <span class="nc">Sort</span><span class="o">.</span><span class="na">by</span><span class="o">(</span><span class="s">"id"</span><span class="o">);</span>
+
+    <span class="kd">private</span> <span class="kd">final</span> <span class="nc">VentaRepository</span> <span class="n">ventaRepository</span><span class="o">;</span>
+    <span class="cm">/** Única puerta al catálogo: nada de ProductoRepository ni de la entidad Producto. */</span>
+    <span class="kd">private</span> <span class="kd">final</span> <span class="nc">ProductoService</span> <span class="n">productoService</span><span class="o">;</span>
+    <span class="kd">private</span> <span class="kd">final</span> <span class="nc">VentaMapper</span> <span class="n">ventaMapper</span><span class="o">;</span>
+
+    <span class="nd">@Override</span>
+    <span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">VentaResponse</span><span class="o">&gt;</span> <span class="nf">listar</span><span class="o">()</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">findAll</span><span class="o">(</span><span class="no">POR_ID</span><span class="o">).</span><span class="na">stream</span><span class="o">().</span><span class="na">map</span><span class="o">(</span><span class="nl">ventaMapper:</span><span class="o">:</span><span class="n">toResponse</span><span class="o">).</span><span class="na">toList</span><span class="o">();</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Override</span>
+    <span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">VentaResponse</span> <span class="nf">obtener</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span>
+        <span class="nc">Venta</span> <span class="n">venta</span> <span class="o">=</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">findById</span><span class="o">(</span><span class="n">id</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">orElseThrow</span><span class="o">(()</span> <span class="o">-&gt;</span> <span class="k">new</span> <span class="nc">ResourceNotFoundException</span><span class="o">(</span><span class="s">"Venta no encontrada: "</span> <span class="o">+</span> <span class="n">id</span><span class="o">));</span>
+        <span class="k">return</span> <span class="n">ventaMapper</span><span class="o">.</span><span class="na">toResponse</span><span class="o">(</span><span class="n">venta</span><span class="o">);</span>
+    <span class="o">}</span>
+
+    <span class="cm">/**
+     * Todo o nada: si una línea falla (producto inexistente o sin stock), la excepción sale de este
+     * método y Spring hace ROLLBACK de toda la transacción, incluidos los descuentos de stock de las
+     * líneas anteriores. ProductoService.descontarStock (@Transactional, propagación REQUIRED) se une
+     * a esta misma transacción en vez de abrir una propia.
+     */</span>
+    <span class="nd">@Override</span>
+    <span class="nd">@Transactional</span>
+    <span class="kd">public</span> <span class="nc">VentaResponse</span> <span class="nf">crear</span><span class="o">(</span><span class="nc">VentaRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+        <span class="nc">Venta</span> <span class="n">venta</span> <span class="o">=</span> <span class="k">new</span> <span class="nc">Venta</span><span class="o">();</span>
+        <span class="n">venta</span><span class="o">.</span><span class="na">setFecha</span><span class="o">(</span><span class="nc">LocalDateTime</span><span class="o">.</span><span class="na">now</span><span class="o">());</span>
+        <span class="n">venta</span><span class="o">.</span><span class="na">setEstado</span><span class="o">(</span><span class="nc">EstadoVenta</span><span class="o">.</span><span class="na">REGISTRADA</span><span class="o">);</span>
+
+        <span class="nc">BigDecimal</span> <span class="n">total</span> <span class="o">=</span> <span class="nc">BigDecimal</span><span class="o">.</span><span class="na">ZERO</span><span class="o">;</span>
+        <span class="k">for</span> <span class="o">(</span><span class="nc">DetalleVentaRequest</span> <span class="n">linea</span> <span class="o">:</span> <span class="n">request</span><span class="o">.</span><span class="na">detalles</span><span class="o">())</span> <span class="o">{</span>
+            <span class="nc">ProductoResponse</span> <span class="n">producto</span> <span class="o">=</span> <span class="n">productoService</span><span class="o">.</span><span class="na">obtener</span><span class="o">(</span><span class="n">linea</span><span class="o">.</span><span class="na">productoId</span><span class="o">());</span>   <span class="c1">// 404 si no existe</span>
+            <span class="n">productoService</span><span class="o">.</span><span class="na">descontarStock</span><span class="o">(</span><span class="n">linea</span><span class="o">.</span><span class="na">productoId</span><span class="o">(),</span> <span class="n">linea</span><span class="o">.</span><span class="na">cantidad</span><span class="o">());</span>     <span class="c1">// 409 si no alcanza</span>
+
+            <span class="nc">BigDecimal</span> <span class="n">subtotal</span> <span class="o">=</span> <span class="n">producto</span><span class="o">.</span><span class="na">precio</span><span class="o">().</span><span class="na">multiply</span><span class="o">(</span><span class="nc">BigDecimal</span><span class="o">.</span><span class="na">valueOf</span><span class="o">(</span><span class="n">linea</span><span class="o">.</span><span class="na">cantidad</span><span class="o">()));</span>
+
+            <span class="nc">DetalleVenta</span> <span class="n">detalle</span> <span class="o">=</span> <span class="k">new</span> <span class="nc">DetalleVenta</span><span class="o">();</span>
+            <span class="n">detalle</span><span class="o">.</span><span class="na">setProductoId</span><span class="o">(</span><span class="n">producto</span><span class="o">.</span><span class="na">id</span><span class="o">());</span>
+            <span class="n">detalle</span><span class="o">.</span><span class="na">setNombreProducto</span><span class="o">(</span><span class="n">producto</span><span class="o">.</span><span class="na">nombre</span><span class="o">());</span>
+            <span class="n">detalle</span><span class="o">.</span><span class="na">setCantidad</span><span class="o">(</span><span class="n">linea</span><span class="o">.</span><span class="na">cantidad</span><span class="o">());</span>
+            <span class="n">detalle</span><span class="o">.</span><span class="na">setPrecioUnitario</span><span class="o">(</span><span class="n">producto</span><span class="o">.</span><span class="na">precio</span><span class="o">());</span>   <span class="c1">// precio vigente, no el que mande el cliente</span>
+            <span class="n">detalle</span><span class="o">.</span><span class="na">setSubtotal</span><span class="o">(</span><span class="n">subtotal</span><span class="o">);</span>
+            <span class="n">venta</span><span class="o">.</span><span class="na">agregarDetalle</span><span class="o">(</span><span class="n">detalle</span><span class="o">);</span>
+
+            <span class="n">total</span> <span class="o">=</span> <span class="n">total</span><span class="o">.</span><span class="na">add</span><span class="o">(</span><span class="n">subtotal</span><span class="o">);</span>
+        <span class="o">}</span>
+        <span class="n">venta</span><span class="o">.</span><span class="na">setTotal</span><span class="o">(</span><span class="n">total</span><span class="o">);</span>
+
+        <span class="n">venta</span> <span class="o">=</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">save</span><span class="o">(</span><span class="n">venta</span><span class="o">);</span>   <span class="c1">// cascade = ALL: INSERT de VENTAS y de cada DETALLE_VENTAS</span>
+        <span class="n">log</span><span class="o">.</span><span class="na">info</span><span class="o">(</span><span class="s">"Venta registrada id={} lineas={} total={}"</span><span class="o">,</span> <span class="n">venta</span><span class="o">.</span><span class="na">getId</span><span class="o">(),</span> <span class="n">venta</span><span class="o">.</span><span class="na">getDetalles</span><span class="o">().</span><span class="na">size</span><span class="o">(),</span> <span class="n">total</span><span class="o">);</span>
+        <span class="k">return</span> <span class="n">ventaMapper</span><span class="o">.</span><span class="na">toResponse</span><span class="o">(</span><span class="n">venta</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!CAUTION]
+<strong>No atrapes la excepción dentro de <code>crear</code>.</strong> Un <code>try { ... } catch (StockInsuficienteException e) { log.warn(...); }</code> &quot;para que no se caiga&quot; hace justo lo contrario de lo que quieres: el método termina normalmente, Spring hace <strong>commit</strong> y la venta queda a medias. Y si atrapas la excepción que salió de <code>descontarStock</code> (que también es <code>@Transactional</code>), la transacción ya quedó marcada como <em>rollback-only</em> y Spring termina lanzando <code>UnexpectedRollbackException: Transaction silently rolled back because it has been marked as rollback-only</code>. Deja que la excepción <strong>salga</strong>: el <code>GlobalExceptionHandler</code> se encarga del <code>409</code>.</p>
+</blockquote>
+<blockquote>
+<p>[!NOTE]
+<code>BigDecimal</code> y no <code>double</code>: <code>0.1 + 0.2</code> en <code>double</code> da <code>0.30000000000000004</code>. Con dinero, eso no se negocia.</p>
+</blockquote>
+<h3>Bloque F · Controlador y pruebas con <code>curl</code></h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F1.</strong> <code>ventas/venta/controller/VentaController.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Tag</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"Ventas"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Registro y consulta de ventas (cabecera y detalle)"</span><span class="o">)</span>
+<span class="nd">@RestController</span>
+<span class="nd">@RequestMapping</span><span class="o">(</span><span class="s">"/api/v1/ventas"</span><span class="o">)</span>
+<span class="nd">@RequiredArgsConstructor</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">VentaController</span> <span class="o">{</span>
+    <span class="kd">private</span> <span class="kd">final</span> <span class="nc">VentaService</span> <span class="n">ventaService</span><span class="o">;</span>
+
+    <span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Lista las ventas registradas con sus detalles"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"200"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Lista de ventas"</span><span class="o">)</span>
+    <span class="nd">@GetMapping</span>
+    <span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">List</span><span class="o">&lt;</span><span class="nc">VentaResponse</span><span class="o">&gt;&gt;</span> <span class="nf">listar</span><span class="o">()</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">ventaService</span><span class="o">.</span><span class="na">listar</span><span class="o">());</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Consulta una venta por id, con sus detalles"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"200"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Venta encontrada"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"404"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"No existe una venta con ese id"</span><span class="o">)</span>
+    <span class="nd">@GetMapping</span><span class="o">(</span><span class="s">"/{id}"</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">VentaResponse</span><span class="o">&gt;</span> <span class="nf">obtener</span><span class="o">(</span><span class="nd">@PathVariable</span> <span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">ventaService</span><span class="o">.</span><span class="na">obtener</span><span class="o">(</span><span class="n">id</span><span class="o">));</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Registra una venta con sus detalles y descuenta el stock (todo o nada)"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"201"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Venta registrada"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"400"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Datos inválidos (sin detalles, cantidad &lt;= 0...)"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"404"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Algún producto no existe"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"409"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Stock insuficiente; no se registra nada"</span><span class="o">)</span>
+    <span class="nd">@PostMapping</span>
+    <span class="nd">@ResponseStatus</span><span class="o">(</span><span class="nc">HttpStatus</span><span class="o">.</span><span class="na">CREATED</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">VentaResponse</span> <span class="nf">crear</span><span class="o">(</span><span class="nd">@Valid</span> <span class="nd">@RequestBody</span> <span class="nc">VentaRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="n">ventaService</span><span class="o">.</span><span class="na">crear</span><span class="o">(</span><span class="n">request</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F2.</strong> Arranca la app (<code>./mvnw spring-boot:run</code>) y, en otra terminal, prueba <strong>en este orden</strong>. Todas las respuestas que siguen son reales, capturadas con la base recién creada.</p>
+<p><strong>Todavía no hay ventas:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> http://localhost:8080/api/v1/ventas
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">[]
+HTTP 200
+</code></pre></div></div>
+<p><strong>Venta 1: agua x 2, gaseosa x 3, lejía x 4.</strong> El cliente no manda precios:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/ventas <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"detalles":[{"productoId":1,"cantidad":2},{"productoId":2,"cantidad":3},{"productoId":8,"cantidad":4}]}'</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nl">"fecha"</span><span class="p">:</span><span class="s2">"2026-12-07T16:42:49.151899"</span><span class="p">,</span><span class="nl">"estado"</span><span class="p">:</span><span class="s2">"REGISTRADA"</span><span class="p">,</span><span class="nl">"total"</span><span class="p">:</span><span class="mf">37.7</span><span class="p">,</span><span class="w">
+ </span><span class="nl">"detalles"</span><span class="p">:[{</span><span class="nl">"productoId"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nl">"nombreProducto"</span><span class="p">:</span><span class="s2">"Agua mineral 625 ml"</span><span class="p">,</span><span class="nl">"cantidad"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"precioUnitario"</span><span class="p">:</span><span class="mf">1.5</span><span class="p">,</span><span class="nl">"subtotal"</span><span class="p">:</span><span class="mf">3.0</span><span class="p">},</span><span class="w">
+             </span><span class="p">{</span><span class="nl">"productoId"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"nombreProducto"</span><span class="p">:</span><span class="s2">"Gaseosa 1.5 L"</span><span class="p">,</span><span class="nl">"cantidad"</span><span class="p">:</span><span class="mi">3</span><span class="p">,</span><span class="nl">"precioUnitario"</span><span class="p">:</span><span class="mf">6.9</span><span class="p">,</span><span class="nl">"subtotal"</span><span class="p">:</span><span class="mf">20.7</span><span class="p">},</span><span class="w">
+             </span><span class="p">{</span><span class="nl">"productoId"</span><span class="p">:</span><span class="mi">8</span><span class="p">,</span><span class="nl">"nombreProducto"</span><span class="p">:</span><span class="s2">"Lejía 1 L"</span><span class="p">,</span><span class="nl">"cantidad"</span><span class="p">:</span><span class="mi">4</span><span class="p">,</span><span class="nl">"precioUnitario"</span><span class="p">:</span><span class="mf">3.5</span><span class="p">,</span><span class="nl">"subtotal"</span><span class="p">:</span><span class="mf">14.0</span><span class="p">}]}</span><span class="w">
+</span><span class="err">HTTP</span><span class="w"> </span><span class="mi">201</span><span class="w">
+</span></code></pre></div></div>
+<p><code>2 × 1.5 + 3 × 6.9 + 4 × 3.5 = 3.0 + 20.7 + 14.0 = 37.7</code>. Repite la consulta SQL del Punto de control A:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">  ID NOMBRE                  STOCK
+   1 Agua mineral 625 ml       118
+   2 Gaseosa 1.5 L              57
+   5 Detergente 2 kg            25
+   8 Lejía 1 L                  46
+
+VENTAS DETALLES
+------ --------
+     1        3
+</code></pre></div></div>
+<p><strong>Consultar la venta y una que no existe:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> http://localhost:8080/api/v1/ventas/1
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> http://localhost:8080/api/v1/ventas/99
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">{"id":1,"fecha":"2026-12-07T16:42:49.151899","estado":"REGISTRADA","total":37.7,"detalles":[{"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidad":2,"precioUnitario":1.5,"subtotal":3},{"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidad":3,"precioUnitario":6.9,"subtotal":20.7},{"productoId":8,"nombreProducto":"Lejía 1 L","cantidad":4,"precioUnitario":3.5,"subtotal":14}]}
+HTTP 200
+{"timestamp":"2026-12-07T21:42:49.355190Z","status":404,"error":"Not Found","message":"Venta no encontrada: 99","path":"/api/v1/ventas/99"}
+HTTP 404
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+Dos detalles que confunden. <strong>(1)</strong> En el <code>POST</code> el subtotal sale <code>3.0</code> y en el <code>GET</code> sale <code>3</code>: en el <code>POST</code> es <code>1.5 × 2</code> calculado en Java (escala 1); en el <code>GET</code> es el <code>NUMBER</code> que devuelve Oracle, sin ceros a la derecha. Numéricamente son iguales, como viste en la semana 2. <strong>(2)</strong> <code>fecha</code> dice <code>16:42</code> y <code>timestamp</code> dice <code>21:42</code>: <code>fecha</code> es un <code>LocalDateTime</code> (hora local del servidor, sin zona) y <code>timestamp</code> es un <code>Instant</code> en <strong>UTC</strong> (la <code>Z</code> del final). En Perú hay 5 horas de diferencia.</p>
+</blockquote>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F3. 🎯 El rollback.</strong> Ahora, el reto de arranque: <strong>agua x 5</strong> (sí hay) y <strong>detergente x 100</strong> (solo hay 25):</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/ventas <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"detalles":[{"productoId":1,"cantidad":5},{"productoId":5,"cantidad":100}]}'</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"2026-12-07T21:42:49.372893Z"</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Conflict"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/ventas"</span><span class="p">}</span><span class="w">
+</span><span class="err">HTTP</span><span class="w"> </span><span class="mi">409</span><span class="w">
+</span></code></pre></div></div>
+<p>Y en Oracle:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">  ID NOMBRE                  STOCK
+   1 Agua mineral 625 ml       118      ← sigue en 118, NO en 113
+   2 Gaseosa 1.5 L              57
+   5 Detergente 2 kg            25
+   8 Lejía 1 L                  46
+
+VENTAS DETALLES
+------ --------
+     1        3                         ← no se creó una venta 2 a medias
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!IMPORTANT]
+Esta es <strong>la</strong> evidencia de la sesión. La línea del agua se procesó primero y su stock <strong>sí</strong> se descontó (en memoria). Como la línea del detergente lanzó <code>StockInsuficienteException</code> y la excepción salió de <code>crear</code>, Spring hizo <strong>rollback</strong> de toda la transacción: el agua quedó como estaba y no se insertó ninguna fila. Ese es el <em>todo o nada</em>.</p>
+</blockquote>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F4.</strong> El resto de casos. Pruébalos y compara:</p>
+<table>
+<thead>
+<tr>
+<th>Petición (<code>-d</code>)</th>
+<th align="center">Código</th>
+<th>Respuesta real (<code>message</code> / <code>errores</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>{&quot;detalles&quot;:[{&quot;productoId&quot;:1,&quot;cantidad&quot;:1},{&quot;productoId&quot;:99,&quot;cantidad&quot;:1}]}</code></td>
+<td align="center"><code>404</code></td>
+<td><code>&quot;Producto no encontrado: 99&quot;</code>. También hace rollback: el agua de la 1.ª línea vuelve a 118</td>
+</tr>
+<tr>
+<td><code>{&quot;detalles&quot;:[]}</code></td>
+<td align="center"><code>400</code></td>
+<td><code>&quot;errores&quot;:{&quot;detalles&quot;:&quot;La venta debe tener al menos un detalle&quot;}</code></td>
+</tr>
+<tr>
+<td><code>{}</code></td>
+<td align="center"><code>400</code></td>
+<td>El mismo mensaje: para <code>@NotEmpty</code>, <code>null</code> y <code>[]</code> son igual de vacíos</td>
+</tr>
+<tr>
+<td><code>{&quot;detalles&quot;:[{&quot;productoId&quot;:1,&quot;cantidad&quot;:0},{&quot;cantidad&quot;:2}]}</code></td>
+<td align="center"><code>400</code></td>
+<td><code>&quot;errores&quot;:{&quot;detalles[0].cantidad&quot;:&quot;La cantidad debe ser mayor que cero&quot;,&quot;detalles[1].productoId&quot;:&quot;El producto es obligatorio&quot;}</code></td>
+</tr>
+<tr>
+<td><code>{&quot;detalles&quot;:[{&quot;productoId&quot;:5,&quot;cantidad&quot;:25}]}</code></td>
+<td align="center"><code>201</code></td>
+<td>Venta 2, total <code>472.5</code>: vender <strong>todo</strong> el stock está permitido</td>
+</tr>
+<tr>
+<td><code>{&quot;detalles&quot;:[{&quot;productoId&quot;:5,&quot;cantidad&quot;:1}]}</code></td>
+<td align="center"><code>409</code></td>
+<td><code>&quot;Stock insuficiente para Detergente 2 kg: disponible 0, solicitado 1&quot;</code></td>
+</tr>
+</tbody>
+</table>
+<p>Fíjate en las rutas <code>detalles[0].cantidad</code> y <code>detalles[1].productoId</code>: el <code>@Valid</code> sobre la lista hace que el error diga <strong>en qué línea</strong> está el problema. El frontend de la semana 9 las usará para pintar en rojo la fila exacta.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F5.</strong> Dos efectos colaterales que vale la pena ver:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> http://localhost:8080/api/v1/ventas/abc
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> DELETE http://localhost:8080/api/v1/productos/8
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">{"timestamp":"2026-12-07T21:42:49.580696Z","status":400,"error":"Bad Request","message":"El parámetro 'id' tiene un valor inválido: abc","path":"/api/v1/ventas/abc"}
+HTTP 400
+{"timestamp":"2026-12-07T21:42:49.567461Z","status":409,"error":"Conflict","message":"La operación entra en conflicto con los datos existentes","path":"/api/v1/productos/8"}
+HTTP 409
+</code></pre></div></div>
+<p>La lejía (producto 8) ya se vendió, así que la FK nueva <code>FK_DETALLE_VENTAS_PRODUCTO</code> impide borrarla. La red de seguridad de la semana 3 (<code>DataIntegrityViolationException</code> → <code>409</code> genérico) la atrapa, y el <code>ORA</code> solo aparece en <strong>tu</strong> log:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">WARN p.e.u.s.e.GlobalExceptionHandler - Restricción de base de datos violada: ORA-02292: restricción de integridad (SALES_APP.FK_DETALLE_VENTAS_PRODUCTO) violada - registro secundario encontrado
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control F.</strong> <code>GET /api/v1/ventas</code> devuelve <strong>2</strong> ventas (ids 1 y 2), el detergente tiene stock <strong>0</strong> y el agua <strong>118</strong>. En Swagger UI aparece el grupo <strong>Ventas</strong> con <code>GET</code>/<code>POST /api/v1/ventas</code> y <code>GET /api/v1/ventas/{id}</code>.</p>
+</blockquote>
+<h3>Bloque G · Ver el rollback en el log</h3>
+<p>Con <code>show-sql: true</code> y el log de <code>pe.edu.upeu.sales</code> en <code>DEBUG</code> (perfil <code>dev</code>), la consola cuenta la historia completa.</p>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G1.</strong> Busca el log de la <strong>venta 1</strong> (la que salió bien). El orden importa:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Hibernate: insert into ventas (estado, fecha, total, id) values (?, ?, ?, default)
+Hibernate: insert into detalle_ventas (cantidad, nombre_producto, precio_unitario, id_producto, subtotal, id_venta, id) values (?, ?, ?, ?, ?, ?, default)   (x3)
+2026-12-07 16:42:49.219 [6d5573aa-f32a-401d-ad36-e2a1b0948117] INFO  p.e.u.s.v.v.service.VentaServiceImpl - Venta registrada id=1 lineas=3 total=37.7
+Hibernate: update productos set id_categoria=?, nombre=?, precio=?, stock=? where id=?   (x3, en el commit)
+</code></pre></div></div>
+<p>Los <code>INSERT</code> salen en el <code>save</code> porque el id es <code>IDENTITY</code> y Hibernate necesita que Oracle lo genere <strong>ya</strong>. Los <code>UPDATE</code> del stock salen <strong>después</strong> del <code>log.info</code>: en el flush del commit (dirty checking).</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G2.</strong> Ahora el log del <strong>intento fallido</strong> (agua x 5 + detergente x 100):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Hibernate: select p1_0.id, p1_0.id_categoria, p1_0.nombre, p1_0.precio, p1_0.stock from productos p1_0 where p1_0.id=?
+Hibernate: select c1_0.id, c1_0.descripcion, c1_0.nombre from categorias c1_0 where c1_0.id=?
+2026-12-07 16:42:49.370 [78b64374-88ed-40f4-bedc-49a1b35f5a94] DEBUG p.e.u.s.c.p.s.ProductoServiceImpl - Stock descontado productoId=1 cantidad=5 nuevoStock=113
+Hibernate: select p1_0.id, p1_0.id_categoria, p1_0.nombre, p1_0.precio, p1_0.stock from productos p1_0 where p1_0.id=?
+Hibernate: select c1_0.id, c1_0.descripcion, c1_0.nombre from categorias c1_0 where c1_0.id=?
+2026-12-07 16:42:49.373 [78b64374-88ed-40f4-bedc-49a1b35f5a94] WARN  o.s.w.s.m.m.a.ExceptionHandlerExceptionResolver - Resolved [pe.edu.upeu.sales.exception.StockInsuficienteException: Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100]
+</code></pre></div></div>
+<p>Léelo despacio:</p>
+<ol>
+<li><code>nuevoStock=113</code>: el agua <strong>sí</strong> bajó, pero solo en el objeto Java que Hibernate tiene en memoria.</li>
+<li><strong>No hay ningún <code>update productos</code></strong> ni ningún <code>insert</code>: la excepción llegó antes del <code>save</code> y antes del commit.</li>
+<li>Rollback: Hibernate descarta el contexto de persistencia y el <code>113</code> desaparece. En Oracle siempre hubo 118.</li>
+</ol>
+</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+Por cada línea hay <strong>2</strong> <code>SELECT</code>: el producto y su categoría (porque <code>obtener</code> arma un <code>ProductoResponse</code> con <code>CategoriaResumen</code>). <code>descontarStock</code> <strong>no</strong> vuelve a consultar: el producto ya está en el contexto de persistencia de <strong>esta</strong> transacción y <code>findById</code> lo reutiliza. Otra prueba de que ambos métodos comparten la misma transacción.</p>
+</blockquote>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control G.</strong> En tu consola, el intento fallido tiene un <code>nuevoStock=113</code> y <strong>cero</strong> líneas <code>update productos</code>. En la venta 1, en cambio, los tres <code>update productos</code> aparecen <strong>después</strong> de <code>Venta registrada</code>.</p>
+</blockquote>
+<h3>Bloque H · Pruebas automáticas</h3>
+<p>Son 11 pruebas nuevas en 3 clases. Copia las clases completas de la <a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-04/sales-backend/src/test/java/pe/edu/upeu/sales/ventas/venta">rama <code>semana-04</code></a>. Lo esencial:</p>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H1. <code>VentaServiceImplTest</code></strong> (Mockito puro, 2 pruebas, sin Spring ni Oracle). Usa el <code>VentaMapper</code> real con <code>@Spy</code> y <code>Mappers.getMapper(VentaMapper.class)</code>. Comprueba que el total se calcula con el <strong>precio del catálogo</strong> (<code>2 × 1.50 + 3 × 6.90 = 23.70</code>), que se llama <code>descontarStock</code> por cada línea, que cada detalle apunta a su venta (<code>agregarDetalle</code>) y que, sin stock, la excepción se propaga y <strong>nunca</strong> se llama <code>save</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="n">verify</span><span class="o">(</span><span class="n">ventaRepository</span><span class="o">,</span> <span class="n">never</span><span class="o">()).</span><span class="na">save</span><span class="o">(</span><span class="n">any</span><span class="o">());</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H2. <code>VentaControllerTest</code></strong> (<code>@WebMvcTest</code>, 8 pruebas, servicio con <code>@MockitoBean</code>): listar 200, obtener 200 y 404, crear 201, 400 sin detalles, 400 con errores <strong>anidados</strong>, 404 de producto y 409 con el mensaje exacto. La de errores anidados usa corchetes en <code>jsonPath</code> porque la clave contiene <code>[</code> y <code>.</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">jsonPath</span><span class="o">(</span><span class="s">"$.errores['detalles[0].cantidad']"</span><span class="o">).</span><span class="na">value</span><span class="o">(</span><span class="s">"La cantidad debe ser mayor que cero"</span><span class="o">))</span>
+<span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">jsonPath</span><span class="o">(</span><span class="s">"$.errores['detalles[1].productoId']"</span><span class="o">).</span><span class="na">value</span><span class="o">(</span><span class="s">"El producto es obligatorio"</span><span class="o">));</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H3. <code>VentaRollbackTest</code></strong> (<code>@SpringBootTest</code> contra Oracle, 1 prueba). Es la prueba <strong>más importante</strong> de la semana:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@SpringBootTest</span>   <span class="c1">// a propósito NO @Transactional: crear() abre y cierra su propia transacción</span>
+<span class="kd">class</span> <span class="nc">VentaRollbackTest</span> <span class="o">{</span>
+
+    <span class="nd">@Autowired</span>
+    <span class="kd">private</span> <span class="nc">VentaService</span> <span class="n">ventaService</span><span class="o">;</span>
+    <span class="nd">@Autowired</span>
+    <span class="kd">private</span> <span class="nc">ProductoService</span> <span class="n">productoService</span><span class="o">;</span>
+    <span class="nd">@Autowired</span>
+    <span class="kd">private</span> <span class="nc">JdbcTemplate</span> <span class="n">jdbc</span><span class="o">;</span>
+
+    <span class="nd">@Test</span>
+    <span class="kt">void</span> <span class="nf">crear_siUnaLineaNoTieneStock_noDescuentaNadaNiGuardaLaVenta</span><span class="o">()</span> <span class="o">{</span>
+        <span class="nc">Long</span> <span class="n">agua</span> <span class="o">=</span> <span class="mi">1L</span><span class="o">;</span>
+        <span class="nc">Long</span> <span class="n">detergente</span> <span class="o">=</span> <span class="mi">5L</span><span class="o">;</span>
+        <span class="kt">int</span> <span class="n">stockAguaAntes</span> <span class="o">=</span> <span class="n">productoService</span><span class="o">.</span><span class="na">obtener</span><span class="o">(</span><span class="n">agua</span><span class="o">).</span><span class="na">stock</span><span class="o">();</span>
+        <span class="kt">int</span> <span class="n">stockDetergente</span> <span class="o">=</span> <span class="n">productoService</span><span class="o">.</span><span class="na">obtener</span><span class="o">(</span><span class="n">detergente</span><span class="o">).</span><span class="na">stock</span><span class="o">();</span>
+        <span class="kt">long</span> <span class="n">ventasAntes</span> <span class="o">=</span> <span class="n">contar</span><span class="o">(</span><span class="s">"VENTAS"</span><span class="o">);</span>
+        <span class="kt">long</span> <span class="n">detallesAntes</span> <span class="o">=</span> <span class="n">contar</span><span class="o">(</span><span class="s">"DETALLE_VENTAS"</span><span class="o">);</span>
+
+        <span class="c1">// La 1.ª línea es válida (y su stock SÍ se descuenta en memoria); la 2.ª pide más de lo que hay.</span>
+        <span class="nc">VentaRequest</span> <span class="n">request</span> <span class="o">=</span> <span class="k">new</span> <span class="nc">VentaRequest</span><span class="o">(</span><span class="nc">List</span><span class="o">.</span><span class="na">of</span><span class="o">(</span>
+                <span class="k">new</span> <span class="nf">DetalleVentaRequest</span><span class="o">(</span><span class="n">agua</span><span class="o">,</span> <span class="mi">2</span><span class="o">),</span>
+                <span class="k">new</span> <span class="nf">DetalleVentaRequest</span><span class="o">(</span><span class="n">detergente</span><span class="o">,</span> <span class="n">stockDetergente</span> <span class="o">+</span> <span class="mi">1</span><span class="o">)));</span>
+
+        <span class="n">assertThatThrownBy</span><span class="o">(()</span> <span class="o">-&gt;</span> <span class="n">ventaService</span><span class="o">.</span><span class="na">crear</span><span class="o">(</span><span class="n">request</span><span class="o">))</span>
+                <span class="o">.</span><span class="na">isInstanceOf</span><span class="o">(</span><span class="nc">StockInsuficienteException</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">hasMessageContaining</span><span class="o">(</span><span class="s">"disponible "</span> <span class="o">+</span> <span class="n">stockDetergente</span><span class="o">);</span>
+
+        <span class="n">assertThat</span><span class="o">(</span><span class="n">productoService</span><span class="o">.</span><span class="na">obtener</span><span class="o">(</span><span class="n">agua</span><span class="o">).</span><span class="na">stock</span><span class="o">()).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="n">stockAguaAntes</span><span class="o">);</span>
+        <span class="n">assertThat</span><span class="o">(</span><span class="n">productoService</span><span class="o">.</span><span class="na">obtener</span><span class="o">(</span><span class="n">detergente</span><span class="o">).</span><span class="na">stock</span><span class="o">()).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="n">stockDetergente</span><span class="o">);</span>
+        <span class="n">assertThat</span><span class="o">(</span><span class="n">contar</span><span class="o">(</span><span class="s">"VENTAS"</span><span class="o">)).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="n">ventasAntes</span><span class="o">);</span>
+        <span class="n">assertThat</span><span class="o">(</span><span class="n">contar</span><span class="o">(</span><span class="s">"DETALLE_VENTAS"</span><span class="o">)).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="n">detallesAntes</span><span class="o">);</span>
+    <span class="o">}</span>
+
+    <span class="kd">private</span> <span class="kt">long</span> <span class="nf">contar</span><span class="o">(</span><span class="nc">String</span> <span class="n">tabla</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="n">jdbc</span><span class="o">.</span><span class="na">queryForObject</span><span class="o">(</span><span class="s">"SELECT COUNT(*) FROM "</span> <span class="o">+</span> <span class="n">tabla</span><span class="o">,</span> <span class="nc">Long</span><span class="o">.</span><span class="na">class</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!WARNING]
+<strong>No le pongas <code>@Transactional</code> a esta prueba.</strong> Un test <code>@Transactional</code> envuelve todo en <strong>su propia</strong> transacción, la de <code>crear</code> se une a ella (<code>REQUIRED</code>) y al final el test hace rollback de todo de todas formas: no estarías probando nada. Sin <code>@Transactional</code>, <code>crear</code> abre y cierra su transacción como cuando llega una petición HTTP. Y como la venta falla, la base queda igual que antes: la prueba se limpia sola.</p>
+</blockquote>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H4.</strong> Corre todo:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">./mvnw clean verify
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control H.</strong> <code>Tests run: 38, Failures: 0, Errors: 0</code> y <code>BUILD SUCCESS</code>. <code>ModularityTests</code> ahora ve 4 módulos (<code>catalogo</code>, <code>exception</code>, <code>filter</code>, <code>ventas</code>) y genera también <code>target/spring-modulith-docs/module-ventas.adoc</code> y <code>module-ventas.puml</code>. <code>SalesBackendApplicationTests</code> valida <code>VENTAS</code> y <code>DETALLE_VENTAS</code> con <code>ddl-auto: validate</code>. <code>VentaRollbackTest</code> y <code>SalesBackendApplicationTests</code> necesitan Oracle encendido.</p>
+</blockquote>
+<h2>🆘 ¿Te atascaste?</h2>
+<details>
+<summary><b><code>ModularityTests</code>: <i>Module 'ventas' depends on non-exposed type ...ProductoService within module 'catalogo'!</i></b></summary>
+<p>Pasó de verdad al construir la rama (paso B4). Para Spring Modulith, solo el paquete raíz <code>pe.edu.upeu.sales.catalogo</code> es API pública; <code>producto.service</code> y <code>producto.dto</code> son internos. Crea los dos <code>package-info.java</code> con <code>@NamedInterface(&quot;producto-service&quot;)</code> y <code>@NamedInterface(&quot;producto-dto&quot;)</code> (paso B5). Mensaje completo:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">- Module 'ventas' depends on non-exposed type pe.edu.upeu.sales.catalogo.producto.service.ProductoService within module 'catalogo'!
+- Module 'ventas' depends on non-exposed type pe.edu.upeu.sales.catalogo.producto.dto.ProductoResponse within module 'catalogo'!
+</code></pre></div></div>
+</details>
+<details>
+<summary><b><code>IllegalArgumentException: No named interface named 'producto-service' found!</code></b></summary>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">java.lang.IllegalArgumentException: No named interface named 'producto-service' found! Original dependency declaration: ventas -&gt; catalogo :: producto-service.
+</code></pre></div></div>
+<p><code>ventas/package-info.java</code> nombra una interfaz que no existe. Revisa que <code>catalogo/producto/service/package-info.java</code> exista, que esté en el paquete correcto y que el nombre sea <strong>idéntico</strong> (<code>producto-service</code>, con guion). La sintaxis de <code>allowedDependencies</code> es <code>&quot;módulo :: interfaz&quot;</code>.</p>
+</details>
+<details>
+<summary><b><i>Module 'ventas' depends on module 'catalogo' via ...VentaServiceImpl -> ...ProductoRepository</i></b></summary>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">- Module 'ventas' depends on module 'catalogo' via pe.edu.upeu.sales.ventas.venta.service.VentaServiceImpl -&gt; pe.edu.upeu.sales.catalogo.producto.repository.ProductoRepository. Allowed targets: catalogo :: producto-service, catalogo :: producto-dto, exception.
+</code></pre></div></div>
+<p>Tomaste el atajo: inyectaste <code>ProductoRepository</code> (o usaste la entidad <code>Producto</code>) para leer el precio o bajar el stock. Spring Modulith te dice exactamente qué clase lo hace y qué <strong>sí</strong> puedes usar. Pide todo a través de <code>ProductoService</code> (<code>obtener</code> y <code>descontarStock</code>).</p>
+</details>
+<details>
+<summary><b><code>Schema-validation: missing table [ventas]</code> al arrancar</b></summary>
+<p>El volumen de Oracle ya existía y <code>03_ventas.sql</code> nunca se ejecutó (los scripts de <code>db/</code> solo corren al <strong>crear</strong> el volumen). Elige una opción del paso A2: <code>down -v</code> y <code>up -d</code> (borra los datos de DEV), o ejecuta solo el script nuevo:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker <span class="nb">exec</span> <span class="nt">-i</span> sales-oracle sqlplus <span class="nt">-s</span> / as sysdba &lt; db/03_ventas.sql
+</code></pre></div></div>
+<p>Comprueba con <code>docker logs sales-oracle 2&gt;&amp;1 | grep 03_ventas</code> o con <code>SELECT COUNT(*) FROM VENTAS;</code>.</p>
+</details>
+<details>
+<summary><b>El agua bajó a 113 aunque la venta respondió 409 (no hubo rollback)</b></summary>
+<p>Revisa, en este orden:</p>
+<ol>
+<li>¿<code>crear</code> tiene <code>@Transactional</code>? Usa el de <code>org.springframework.transaction.annotation</code>, como en el resto del proyecto. Sin anotación, cada llamada a <code>descontarStock</code> abre y confirma <strong>su propia</strong> transacción, y el agua queda descontada aunque luego falle el detergente.</li>
+<li>¿Atrapaste la excepción dentro de <code>crear</code> con un <code>try/catch</code>? Entonces el método terminó &quot;bien&quot; y Spring hizo commit. Quita el <code>try/catch</code>.</li>
+<li>¿Tu excepción hereda de <code>Exception</code> (checked) en lugar de <code>RuntimeException</code>? Por defecto, Spring <strong>no</strong> hace rollback con excepciones checked. <code>StockInsuficienteException</code> hereda de <code>ConflictException</code>, que hereda de <code>RuntimeException</code>.</li>
+<li>¿Llamas a <code>crear</code> desde otro método <strong>de la misma clase</strong>? El proxy de Spring no intercepta llamadas internas (<code>this.crear(...)</code>) y la anotación se ignora. Llámalo desde el controlador, como en la guía.</li>
+</ol>
+</details>
+<details>
+<summary><b><code>UnexpectedRollbackException: Transaction silently rolled back because it has been marked as rollback-only</code></b></summary>
+<p>Atrapaste (con <code>try/catch</code>) la excepción que salió de <code>productoService.descontarStock</code>. Como ese método también es <code>@Transactional</code> y se unió a la transacción de <code>crear</code>, al lanzar la excepción ya <strong>marcó</strong> la transacción para rollback. Tu <code>catch</code> siguió adelante, <code>crear</code> intentó hacer commit y Spring se negó. La solución es la misma: no atrapes la excepción, deja que salga.</p>
+</details>
+<details>
+<summary><b><code>ORA-01400: cannot insert NULL into ("SALES_APP"."DETALLE_VENTAS"."ID_VENTA")</code></b></summary>
+<p>Este error <strong>no</strong> ocurrió en la rama porque se evitó desde el diseño, pero es el más común con relaciones bidireccionales. Agregaste el detalle solo a la lista (<code>venta.getDetalles().add(detalle)</code>) y no hiciste <code>detalle.setVenta(venta)</code>. El lado <strong>dueño</strong> (<code>DetalleVenta.venta</code>) es el que decide qué va en <code>ID_VENTA</code>, y estaba en <code>null</code>. Con <code>optional = false</code>, Hibernate puede quejarse antes con <em>not-null property references a null or transient value</em>. Usa siempre <code>venta.agregarDetalle(detalle)</code>.</p>
+</details>
+<details>
+<summary><b>Se guarda la venta, pero sin detalles</b></summary>
+<p>También es un error previsto, no capturado en la rama. Falta <code>cascade = CascadeType.ALL</code> en el <code>@OneToMany</code>. Sin cascada, <code>save(venta)</code> guarda solo la cabecera y los detalles quedan como objetos <em>transient</em> (Hibernate puede lanzar <code>TransientObjectException</code> o simplemente ignorarlos). Revisa el paso C2.</p>
+</details>
+<details>
+<summary><b>Una venta con <code>"cantidad":0</code> llega a Oracle y responde un 409 genérico</b></summary>
+<p>Olvidaste el <code>@Valid</code> <strong>sobre la lista</strong> en <code>VentaRequest</code>. Sin él, Bean Validation revisa que la lista no esté vacía, pero <strong>no</strong> entra a cada <code>DetalleVentaRequest</code>. Esta vez te salvó <code>CK_DETALLE_VENTAS_CANTIDAD</code> en Oracle (<code>ORA-02290</code>, traducido a 409 genérico), pero con una cantidad <strong>negativa</strong> algo peor ocurriría antes de llegar al <code>INSERT</code>: <code>descontarStock</code> <strong>sumaría</strong> stock. Valida en la frontera.</p>
+</details>
+<details>
+<summary><b><code>DELETE /api/v1/productos/8</code> responde 409 "La operación entra en conflicto con los datos existentes"</b></summary>
+<p>No es un error: es la integridad funcionando. El producto ya aparece en <code>DETALLE_VENTAS</code> y la FK <code>FK_DETALLE_VENTAS_PRODUCTO</code> lo protege (<code>ORA-02292</code> en tu log). Un producto vendido no se borra; en un sistema real se &quot;desactiva&quot;. Si quieres el mensaje claro en lugar del genérico, ese es el reto 🥇 de la semana 3 aplicado a ventas.</p>
+</details>
+<details>
+<summary><b><code>Port 8080 was already in use</code></b></summary>
+<p>Pasó de verdad al capturar las respuestas de esta guía. Arranca en otro puerto con <code>./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081</code> y cambia <code>8080</code> por <code>8081</code> en los <code>curl</code>. Las respuestas son idénticas.</p>
+</details>
+<h2>🏆 Retos por niveles</h2>
+<h3>🥉 Básico · La prueba del id inválido</h3>
+<p><code>GET /api/v1/ventas/abc</code> responde <code>400</code> (paso F5), pero ninguna prueba lo cubre. Agrega a <code>VentaControllerTest</code> una prueba que verifique el código, el mensaje y que el servicio <strong>no</strong> se llamó.</p>
+<details>
+<summary>Pista</summary>
+<p>El error ocurre al convertir <code>&quot;abc&quot;</code> en el <code>Long</code> del <code>@PathVariable</code>, antes de entrar al método. <code>verifyNoInteractions(ventaService)</code> lo demuestra.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Test</span>
+<span class="kt">void</span> <span class="nf">obtener_conIdNoNumerico_devuelve400</span><span class="o">()</span> <span class="kd">throws</span> <span class="nc">Exception</span> <span class="o">{</span>
+    <span class="n">mockMvc</span><span class="o">.</span><span class="na">perform</span><span class="o">(</span><span class="n">get</span><span class="o">(</span><span class="s">"/api/v1/ventas/abc"</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">status</span><span class="o">().</span><span class="na">isBadRequest</span><span class="o">())</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">jsonPath</span><span class="o">(</span><span class="s">"$.message"</span><span class="o">).</span><span class="na">value</span><span class="o">(</span><span class="s">"El parámetro 'id' tiene un valor inválido: abc"</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">jsonPath</span><span class="o">(</span><span class="s">"$.path"</span><span class="o">).</span><span class="na">value</span><span class="o">(</span><span class="s">"/api/v1/ventas/abc"</span><span class="o">));</span>
+
+    <span class="n">verifyNoInteractions</span><span class="o">(</span><span class="n">ventaService</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Ahora son 39 pruebas.</p>
+</details>
+<h3>🥈 Intermedio · El rollback también vale para el 404</h3>
+<p>En el paso F4, <code>{&quot;detalles&quot;:[{&quot;productoId&quot;:1,&quot;cantidad&quot;:1},{&quot;productoId&quot;:99,&quot;cantidad&quot;:1}]}</code> respondió <code>404</code>. En el log apareció <code>nuevoStock=117</code> para el agua, pero en Oracle siguió en 118. Escribe una segunda prueba en <code>VentaRollbackTest</code> que lo demuestre.</p>
+<details>
+<summary>Pista</summary>
+<p>Es casi igual a la prueba existente. Cambia la segunda línea por un producto que no existe y la excepción esperada por <code>ResourceNotFoundException</code>.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Test</span>
+<span class="kt">void</span> <span class="nf">crear_siUnProductoNoExiste_noDescuentaNadaNiGuardaLaVenta</span><span class="o">()</span> <span class="o">{</span>
+    <span class="nc">Long</span> <span class="n">agua</span> <span class="o">=</span> <span class="mi">1L</span><span class="o">;</span>
+    <span class="kt">int</span> <span class="n">stockAguaAntes</span> <span class="o">=</span> <span class="n">productoService</span><span class="o">.</span><span class="na">obtener</span><span class="o">(</span><span class="n">agua</span><span class="o">).</span><span class="na">stock</span><span class="o">();</span>
+    <span class="kt">long</span> <span class="n">ventasAntes</span> <span class="o">=</span> <span class="n">contar</span><span class="o">(</span><span class="s">"VENTAS"</span><span class="o">);</span>
+
+    <span class="nc">VentaRequest</span> <span class="n">request</span> <span class="o">=</span> <span class="k">new</span> <span class="nc">VentaRequest</span><span class="o">(</span><span class="nc">List</span><span class="o">.</span><span class="na">of</span><span class="o">(</span>
+            <span class="k">new</span> <span class="nf">DetalleVentaRequest</span><span class="o">(</span><span class="n">agua</span><span class="o">,</span> <span class="mi">1</span><span class="o">),</span>
+            <span class="k">new</span> <span class="nf">DetalleVentaRequest</span><span class="o">(</span><span class="mi">99L</span><span class="o">,</span> <span class="mi">1</span><span class="o">)));</span>
+
+    <span class="n">assertThatThrownBy</span><span class="o">(()</span> <span class="o">-&gt;</span> <span class="n">ventaService</span><span class="o">.</span><span class="na">crear</span><span class="o">(</span><span class="n">request</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">isInstanceOf</span><span class="o">(</span><span class="nc">ResourceNotFoundException</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+            <span class="o">.</span><span class="na">hasMessage</span><span class="o">(</span><span class="s">"Producto no encontrado: 99"</span><span class="o">);</span>
+
+    <span class="n">assertThat</span><span class="o">(</span><span class="n">productoService</span><span class="o">.</span><span class="na">obtener</span><span class="o">(</span><span class="n">agua</span><span class="o">).</span><span class="na">stock</span><span class="o">()).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="n">stockAguaAntes</span><span class="o">);</span>
+    <span class="n">assertThat</span><span class="o">(</span><span class="n">contar</span><span class="o">(</span><span class="s">"VENTAS"</span><span class="o">)).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="n">ventasAntes</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p><code>ResourceNotFoundException</code> también es una <code>RuntimeException</code>, así que provoca el mismo rollback. Lo que decide el rollback no es el código HTTP, sino que la excepción <strong>salga</strong> del método transaccional.</p>
+</details>
+<h3>🥇 Avanzado · Anular una venta</h3>
+<p>El enum ya tiene <code>ANULADA</code> y la base lo permite. Implementa <code>POST /api/v1/ventas/{id}/anular</code>: cambia el estado a <code>ANULADA</code>, <strong>devuelve</strong> al stock las unidades de cada línea y responde <code>200</code> con la venta. Si la venta ya estaba anulada, responde <code>409</code> con <code>&quot;La venta 1 ya está anulada&quot;</code>. Todo en una transacción.</p>
+<details>
+<summary>Pista</summary>
+<p>Necesitas un método nuevo en la API pública del catálogo, <code>reponerStock(Long id, Integer cantidad)</code>, porque <code>ventas</code> no puede tocar <code>Producto</code>. En <code>anular</code>, recorre <code>venta.getDetalles()</code> y llama a <code>reponerStock</code> por cada línea. No hace falta <code>save</code>: la venta y los productos son entidades <em>managed</em>.</p>
+</details>
+<details>
+<summary>Solución propuesta (no está en la rama <code>semana-04</code>)</summary>
+<p>En <code>ProductoService</code> / <code>ProductoServiceImpl</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Override</span>
+<span class="nd">@Transactional</span>
+<span class="kd">public</span> <span class="kt">void</span> <span class="nf">reponerStock</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">Integer</span> <span class="n">cantidad</span><span class="o">)</span> <span class="o">{</span>
+    <span class="nc">Producto</span> <span class="n">producto</span> <span class="o">=</span> <span class="n">buscarOFallar</span><span class="o">(</span><span class="n">id</span><span class="o">);</span>
+    <span class="n">producto</span><span class="o">.</span><span class="na">setStock</span><span class="o">(</span><span class="n">producto</span><span class="o">.</span><span class="na">getStock</span><span class="o">()</span> <span class="o">+</span> <span class="n">cantidad</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>En <code>VentaServiceImpl</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Override</span>
+<span class="nd">@Transactional</span>
+<span class="kd">public</span> <span class="nc">VentaResponse</span> <span class="nf">anular</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span>
+    <span class="nc">Venta</span> <span class="n">venta</span> <span class="o">=</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">findById</span><span class="o">(</span><span class="n">id</span><span class="o">)</span>
+            <span class="o">.</span><span class="na">orElseThrow</span><span class="o">(()</span> <span class="o">-&gt;</span> <span class="k">new</span> <span class="nc">ResourceNotFoundException</span><span class="o">(</span><span class="s">"Venta no encontrada: "</span> <span class="o">+</span> <span class="n">id</span><span class="o">));</span>
+    <span class="k">if</span> <span class="o">(</span><span class="n">venta</span><span class="o">.</span><span class="na">getEstado</span><span class="o">()</span> <span class="o">==</span> <span class="nc">EstadoVenta</span><span class="o">.</span><span class="na">ANULADA</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">throw</span> <span class="k">new</span> <span class="nf">ConflictException</span><span class="o">(</span><span class="s">"La venta "</span> <span class="o">+</span> <span class="n">id</span> <span class="o">+</span> <span class="s">" ya está anulada"</span><span class="o">);</span>
+    <span class="o">}</span>
+    <span class="n">venta</span><span class="o">.</span><span class="na">getDetalles</span><span class="o">().</span><span class="na">forEach</span><span class="o">(</span><span class="n">d</span> <span class="o">-&gt;</span> <span class="n">productoService</span><span class="o">.</span><span class="na">reponerStock</span><span class="o">(</span><span class="n">d</span><span class="o">.</span><span class="na">getProductoId</span><span class="o">(),</span> <span class="n">d</span><span class="o">.</span><span class="na">getCantidad</span><span class="o">()));</span>
+    <span class="n">venta</span><span class="o">.</span><span class="na">setEstado</span><span class="o">(</span><span class="nc">EstadoVenta</span><span class="o">.</span><span class="na">ANULADA</span><span class="o">);</span>
+    <span class="n">log</span><span class="o">.</span><span class="na">info</span><span class="o">(</span><span class="s">"Venta anulada id={}"</span><span class="o">,</span> <span class="n">id</span><span class="o">);</span>
+    <span class="k">return</span> <span class="n">ventaMapper</span><span class="o">.</span><span class="na">toResponse</span><span class="o">(</span><span class="n">venta</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>En <code>VentaController</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Anula una venta y devuelve su stock"</span><span class="o">)</span>
+<span class="nd">@PostMapping</span><span class="o">(</span><span class="s">"/{id}/anular"</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">VentaResponse</span> <span class="nf">anular</span><span class="o">(</span><span class="nd">@PathVariable</span> <span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="n">ventaService</span><span class="o">.</span><span class="na">anular</span><span class="o">(</span><span class="n">id</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Comprueba con SQL que, tras anular la venta 1, el agua vuelve a 120, la gaseosa a 60 y la lejía a 50. ¿Por qué <code>POST .../anular</code> y no <code>DELETE</code>? Porque una venta anulada <strong>no desaparece</strong>: queda en el historial con otro estado.</p>
+</details>
+<h2>✅ Autoevaluación</h2>
+<details>
+<summary><b>1. ¿Por qué el agua siguió en 118 si el log decía <code>nuevoStock=113</code>?</b></summary>
+<p>Porque el 113 solo existió en el objeto <code>Producto</code> que Hibernate tenía en memoria (entidad <em>managed</em>). El <code>UPDATE</code> se envía en el flush, justo antes del commit. La línea del detergente lanzó <code>StockInsuficienteException</code>, la excepción salió de <code>crear</code> y Spring hizo rollback: el <code>UPDATE</code> nunca llegó a confirmarse. En Oracle siempre hubo 118.</p>
+</details>
+<details>
+<summary><b>2. ¿Qué pasa si haces <code>venta.getDetalles().add(detalle)</code> en lugar de <code>venta.agregarDetalle(detalle)</code>?</b></summary>
+<p>La lista tiene el detalle, pero <code>detalle.venta</code> queda en <code>null</code>. Como <code>Venta.detalles</code> tiene <code>mappedBy</code>, es el lado <strong>inverso</strong>: Hibernate toma el valor de <code>ID_VENTA</code> del lado <strong>dueño</strong> (<code>DetalleVenta.venta</code>). Resultado: intento de insertar <code>ID_VENTA = NULL</code> (<code>ORA-01400</code>) o un error de Hibernate por <code>optional = false</code>. <code>agregarDetalle</code> sincroniza los dos lados en un solo lugar.</p>
+</details>
+<details>
+<summary><b>3. ¿Por qué <code>DetalleVenta</code> tiene <code>Long productoId</code> y no <code>@ManyToOne Producto producto</code>?</b></summary>
+<p>Porque <code>Producto</code> es una entidad <strong>interna</strong> del módulo <code>catalogo</code>. Si <code>ventas</code> la usara, <code>ModularityTests</code> fallaría y los dos módulos quedarían acoplados por el modelo de datos. <code>ventas</code> solo ve la API pública (<code>ProductoService</code>, <code>ProductoResponse</code>). La integridad no se pierde: Oracle la garantiza con <code>FK_DETALLE_VENTAS_PRODUCTO</code>.</p>
+</details>
+<details>
+<summary><b>4. ¿Por qué <code>VentaRollbackTest</code> no es <code>@Transactional</code>, a diferencia de lo que harías en muchas pruebas de integración?</b></summary>
+<p>Porque un test <code>@Transactional</code> abre su propia transacción, <code>crear</code> se une a ella y al final el test hace rollback de todo. No probarías el rollback <strong>de <code>crear</code></strong>, sino el del test. Sin la anotación, <code>crear</code> abre y cierra su transacción como en una petición real, y las consultas posteriores (<code>productoService.obtener</code>, <code>COUNT(*)</code>) leen lo que de verdad quedó en Oracle.</p>
+</details>
+<details>
+<summary><b>5. Un compañero propone que el cliente envíe también <code>precioUnitario</code> "para no consultar el catálogo". ¿Qué le respondes?</b></summary>
+<p>Que el precio es una regla de negocio y la decide el servidor. Si se acepta del cliente, cualquiera puede manipular el JSON y comprar a S/ 0.01. Además, la consulta al catálogo es necesaria de todos modos para validar que el producto existe y para descontar el stock. El servidor toma el precio vigente y lo <strong>copia</strong> en <code>PRECIO_UNITARIO</code> como foto del momento de la venta.</p>
+</details>
+<h2>🏠 Actividad autónoma (1.5 h)</h2>
+<p><strong>Documenta la operación de venta y demuestra que es atómica.</strong></p>
+<p>Entrega en tu repositorio, en <code>sales-backend/EVIDENCIAS-semana-04.md</code>:</p>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>Modelo:</strong> el diagrama entidad-relación de <code>VENTAS</code>, <code>DETALLE_VENTAS</code> y <code>PRODUCTOS</code> (puedes adaptar el <code>erDiagram</code> de esta guía) y, en tus palabras, qué hacen <code>mappedBy</code>, <code>cascade = ALL</code> y <code>orphanRemoval = true</code>.</li>
+<li><input type="checkbox" disabled="" /> <strong>Evidencia de rollback:</strong> el <code>curl</code> del paso F3 con su respuesta <code>409</code>, la consulta SQL del stock <strong>antes</strong> y <strong>después</strong>, y el fragmento de log con <code>nuevoStock=113</code> y <strong>sin</strong> <code>update productos</code>.</li>
+<li><input type="checkbox" disabled="" /> <strong>Tabla de endpoints de ventas:</strong> <code>Método | Ruta | Cuerpo | Éxito | Errores posibles</code>, con un ejemplo real de <code>201</code>, <code>400</code> (con errores anidados), <code>404</code> y <code>409</code>.</li>
+<li><input type="checkbox" disabled="" /> <strong>Módulos:</strong> el archivo <code>target/spring-modulith-docs/module-ventas.puml</code> (o una captura renderizada) y una explicación de por qué <code>ventas</code> no puede usar <code>ProductoRepository</code>.</li>
+<li><input type="checkbox" disabled="" /> <strong>Script de pruebas manuales:</strong> <code>sales-backend/http/ventas.http</code> (o una colección de Postman) con todas las peticiones del Bloque F en el orden de la guía.</li>
+<li><input type="checkbox" disabled="" /> <strong>Pruebas:</strong> la salida final de <code>./mvnw clean verify</code> (<code>Tests run: 38, Failures: 0</code>) y, si hiciste los retos, 39 o 40.</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+<strong>Para pensar (no se entrega código):</strong> dos cajeros venden al mismo tiempo el <strong>último</strong> detergente. Ambos leen <code>stock = 1</code>, ambos pasan el <code>if</code> y ambos descuentan. ¿Qué stock queda? Investiga cómo lo evitarían <code>@Version</code> (bloqueo optimista) o un <code>UPDATE PRODUCTOS SET STOCK = STOCK - ? WHERE ID = ? AND STOCK &gt;= ?</code>. Es una limitación conocida de la solución de hoy.</p>
+</blockquote>
+<h2>🏁 Cierre</h2>
+<p><strong>Ya sé hacer…</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Modelar una relación cabecera–detalle bidireccional con <code>@OneToMany(mappedBy)</code> y <code>@ManyToOne</code>, y explicar cuál es el lado dueño.</li>
+<li><input type="checkbox" disabled="" /> Guardar la cabecera y sus líneas con un solo <code>save</code> gracias a <code>cascade = ALL</code>, y mantener la relación sincronizada con <code>agregarDetalle</code>.</li>
+<li><input type="checkbox" disabled="" /> Hacer que una operación de varias líneas sea <strong>todo o nada</strong> con <code>@Transactional</code>, y demostrar el rollback en Oracle y con una prueba.</li>
+<li><input type="checkbox" disabled="" /> Explicar por qué el <code>UPDATE</code> del stock sale en el commit (dirty checking) y por qué una excepción checked no haría rollback.</li>
+<li><input type="checkbox" disabled="" /> Responder <code>409</code> con una excepción de dominio (<code>StockInsuficienteException</code>) reutilizando el manejador global.</li>
+<li><input type="checkbox" disabled="" /> Validar listas anidadas con <code>@Valid</code> y leer errores como <code>detalles[0].cantidad</code>.</li>
+<li><input type="checkbox" disabled="" /> Crear un módulo nuevo de Spring Modulith y exponer solo lo necesario de otro con <code>@NamedInterface</code> y <code>allowedDependencies</code>.</li>
+</ul>
+<p><strong>Guarda tu avance:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git add sales-backend
+git commit <span class="nt">-m</span> <span class="s2">"Semana 4: venta cabecera-detalle con descuento de stock transaccional"</span>
+git push
+</code></pre></div></div>
+<p>Compara tu trabajo con la solución: <code>git fetch origin &amp;&amp; git diff origin/semana-04 -- sales-backend/src</code>.</p>
+<p><strong>La próxima semana:</strong> consultas y <strong>reportes REST</strong> sobre lo que ya vendiste (por ejemplo, ventas en un rango de fechas o totales por producto) y <strong>CORS</strong>, para que una aplicación web en otro origen pueda llamar a tu API. Es la última pieza antes de la evaluación de la Unidad 1.</p>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-04-venta-cabecera-detalle.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

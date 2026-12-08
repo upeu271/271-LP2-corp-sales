@@ -1,1636 +1,567 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulación de la arquitectura · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Recorre paso a paso cómo viaja una petición por cada capa del Sistema de Ventas, y cómo crece la arquitectura semana a semana.">
+  <link rel="stylesheet" href="interactivo/assets/curso.css">
+  <style>
+    .sim { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
+    @media (max-width: 900px) { .sim { grid-template-columns: minmax(0, 1fr); } }
+    .sim-diagrama { position: sticky; top: 70px; }
+    @media (max-width: 900px) { .sim-diagrama { position: static; } }
+    .arq { width: 100%; height: auto; display: block; }
+    .arq .capa { cursor: pointer; }
+    .arq .capa rect { fill: var(--superficie-2); stroke: var(--borde); stroke-width: 1.5; transition: fill .25s, stroke .25s, opacity .25s; }
+    .arq .capa text { fill: var(--texto); font-family: var(--fuente); pointer-events: none; }
+    .arq .capa .n { font-size: 16px; font-weight: 700; }
+    .arq .capa .d { font-size: 12.5px; fill: var(--texto-suave); }
+    .arq .capa .candado { font-size: 11px; fill: var(--texto-suave); font-weight: 700; }
+    .arq .capa:hover rect, .arq .capa:focus rect { stroke: var(--acento); }
+    .arq .capa:focus { outline: none; }
+    .arq .capa:focus-visible rect { stroke-width: 3; }
+    .arq .capa.bloqueada rect { opacity: .45; stroke-dasharray: 5 4; }
+    .arq .capa.bloqueada .n, .arq .capa.bloqueada .d { opacity: .55; }
+    .arq .capa.visitada rect { stroke: var(--acento); }
+    .arq .capa.activa rect { fill: var(--acento-suave); stroke: var(--acento); stroke-width: 3; }
+    .arq .capa.fallo rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 3; }
+    .arq .capa.omitida rect { opacity: .3; }
+    .arq .capa.seleccionada rect { stroke-width: 3; stroke: var(--aviso); }
+    .arq .enlace { stroke: var(--borde); stroke-width: 2; }
+    .arq .enlace-lado { stroke: var(--borde); stroke-width: 2; stroke-dasharray: 4 4; }
+    .arq .zona { font-size: 11px; font-weight: 700; fill: var(--texto-suave); letter-spacing: .06em; font-family: var(--fuente); }
+    .arq .paquete { transition-property: transform; transition-timing-function: cubic-bezier(.4, 0, .2, 1); }
+    .arq .paquete circle { stroke: var(--superficie); stroke-width: 2.5; }
+    .arq .paquete text { font: 700 9.5px var(--mono); fill: #fff; text-anchor: middle; }
 
-<!doctype html>
-<html lang="es" class="no-js">
-  <head>
-    
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width,initial-scale=1">
-      
-      
-      
-        <link rel="canonical" href="https://upeu271.github.io/271siglacurso-corp-proyecto/">
-      
-      
-      
-        <link rel="next" href="proyecto-sello/">
-      
-      
-        
-      
-      
-      <link rel="icon" href="assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
-    
-    
-  
-    <title>{{PROYECTO}}</title>
-  
+    .controles { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .75rem; }
+    .controles .progreso { font-variant-numeric: tabular-nums; color: var(--texto-suave); font-size: .9rem; margin-left: auto; }
+    .selector-semana { display: grid; gap: .35rem; }
+    .selector-semana input[type=range] { width: 100%; accent-color: var(--acento); }
+    .selector-semana output { font-weight: 600; }
+    .escenarios { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .escenarios button {
+      font: inherit; font-size: .9rem; padding: .35rem .75rem; min-height: 38px; border-radius: 999px;
+      border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); cursor: pointer;
+    }
+    .escenarios button[aria-pressed="true"] { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
+    .escenarios button:disabled { opacity: .45; cursor: not-allowed; }
+    .metodo { font-family: var(--mono); font-weight: 700; }
+    .origen { display: inline-block; font-size: .78rem; padding: .1rem .5rem; border-radius: 999px; margin-left: .4rem; border: 1px solid var(--borde); }
+    .origen.real { border-color: var(--ok); color: var(--ok); }
+    .origen.ref { border-color: var(--aviso); color: var(--aviso); }
+    .ficha a { font-weight: 600; }
+    .paso-texto { margin: .25rem 0 .75rem; }
+    .vacio { color: var(--texto-suave); font-style: italic; }
+    .barra .acciones { display: flex; gap: .4rem; margin-left: auto; flex-wrap: wrap; }
+    @media (max-width: 560px) {
+      .barra .contenedor { flex-wrap: wrap; padding-block: .4rem; }
+      .barra .marca { width: 100%; }
+      .barra .acciones { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
 
-    
-      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
-      
-      
-
-
-    
-    
-      
-    
-    
-      
-        
-        
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
-        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
-      
-    
-    
-    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-    
-      
-
-    
-    
-  </head>
-  
-  
-    <body dir="ltr">
-  
-    
-    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
-    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
-    <label class="md-overlay" for="__drawer"></label>
-    <div data-md-component="skip">
-      
-        
-        <a href="#curso-semestre" class="md-skip">
-          Saltar a contenido
-        </a>
-      
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="./">LP2 · <span>Sistema de Ventas</span></a>
+      <div class="acciones">
+        <a class="boton chico" href="curso/" data-enlace-curso>📘 Curso</a>
+        <a class="boton chico" href="interactivo/">▶ Interactivas</a>
+        <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+      </div>
     </div>
-    <div data-md-component="announce">
-      
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Simulación de la arquitectura</span>
+      <h1>El viaje de una petición por el Sistema de Ventas</h1>
+      <p>Elige una semana y un escenario. Mira cómo la petición atraviesa cada capa, qué JSON lleva, qué código HTTP devuelve y qué código se ejecuta. Haz clic en cualquier capa para saber en qué semana se construye.</p>
     </div>
-    
-    
-      
 
-  
+    <div class="tarjeta" style="margin-bottom:1rem">
+      <div class="selector-semana">
+        <label for="semana">Arquitectura tal como está en la rama de la semana…</label>
+        <input id="semana" type="range" min="1" max="16" step="1" value="16" aria-describedby="semana-texto">
+        <output id="semana-texto" for="semana" aria-live="polite"></output>
+      </div>
+      <h2 style="font-size:1rem;margin:1rem 0 .5rem">Escenario</h2>
+      <div class="escenarios" role="group" aria-label="Escenarios" data-escenarios></div>
+      <p class="bajada" style="margin:.6rem 0 0" data-escenario-nota aria-live="polite"></p>
+    </div>
 
-<header class="md-header md-header--shadow" data-md-component="header">
-  <nav class="md-header__inner md-grid" aria-label="Cabecera">
-    <a href="." title="{{PROYECTO}}" class="md-header__button md-logo" aria-label="{{PROYECTO}}" data-md-component="logo">
-      
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
-
-    </a>
-    <label class="md-header__button md-icon" for="__drawer">
-      
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
-    </label>
-    <div class="md-header__title" data-md-component="header-title">
-      <div class="md-header__ellipsis">
-        <div class="md-header__topic">
-          <span class="md-ellipsis">
-            {{PROYECTO}}
-          </span>
+    <div class="sim">
+      <div class="tarjeta sim-diagrama">
+        <svg class="arq" viewBox="0 0 560 540" role="group" aria-label="Diagrama de capas del Sistema de Ventas. Cada capa es un botón.">
+          <g data-enlaces></g>
+          <g data-capas></g>
+          <g class="paquete" data-paquete transform="translate(160,43)" aria-hidden="true">
+            <circle r="14" data-paquete-c></circle>
+            <text y="3.5" data-paquete-t>REQ</text>
+          </g>
+        </svg>
+        <div class="controles">
+          <button class="boton" type="button" data-ctl="inicio" aria-label="Volver al inicio">⏮</button>
+          <button class="boton" type="button" data-ctl="anterior" aria-label="Paso anterior">◀</button>
+          <button class="boton primario" type="button" data-ctl="play" aria-label="Reproducir">▶ Reproducir</button>
+          <button class="boton" type="button" data-ctl="siguiente" aria-label="Paso siguiente">▶|</button>
+          <label class="bajada" style="margin:0;display:flex;gap:.35rem;align-items:center">Velocidad
+            <select data-ctl="velocidad">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </label>
+          <span class="progreso" data-progreso aria-live="polite"></span>
         </div>
-        <div class="md-header__topic" data-md-component="header-topic">
-          <span class="md-ellipsis">
-            
-              Inicio
-            
-          </span>
+        <p class="bajada" style="margin:.6rem 0 0;font-size:.85rem">Teclado: <kbd>Espacio</kbd> reproduce o pausa · <kbd>←</kbd> <kbd>→</kbd> paso a paso.</p>
+      </div>
+
+      <div>
+        <div class="tarjeta" aria-live="polite">
+          <h2 style="font-size:1.15rem" data-paso-titulo></h2>
+          <p class="paso-texto" data-paso-texto></p>
+          <h3>HTTP</h3>
+          <div class="http-linea" data-http-linea></div>
+          <pre data-http-cuerpo></pre>
+          <h3 style="margin-top:1rem">Código que se ejecuta <span class="origen" data-origen></span></h3>
+          <p class="archivo" data-codigo-archivo></p>
+          <pre><code data-codigo></code></pre>
+        </div>
+
+        <div class="tarjeta ficha" style="margin-top:1rem" data-ficha aria-live="polite">
+          <h2 style="font-size:1.05rem">Capa seleccionada</h2>
+          <p class="vacio">Haz clic en una capa del diagrama (o enfócala con Tab y pulsa Enter).</p>
         </div>
       </div>
     </div>
-    
-    
-      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
-    
-    
-    
-      
-      
-        <label class="md-header__button md-icon" for="__search">
-          
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
-        </label>
-        <div class="md-search" data-md-component="search" role="dialog">
-  <label class="md-search__overlay" for="__search"></label>
-  <div class="md-search__inner" role="search">
-    <form class="md-search__form" name="search">
-      <input type="text" class="md-search__input" name="query" aria-label="Búsqueda" placeholder="Búsqueda" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
-      <label class="md-search__icon md-icon" for="__search">
-        
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
-        
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
-      </label>
-      <nav class="md-search__options" aria-label="Buscar">
-        
-        <button type="reset" class="md-search__icon md-icon" title="Limpiar" aria-label="Limpiar" tabindex="-1">
-          
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-        </button>
-      </nav>
-      
-    </form>
-    <div class="md-search__output">
-      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
-        <div class="md-search-result" data-md-component="search-result">
-          <div class="md-search-result__meta">
-            Inicializando búsqueda
-          </div>
-          <ol class="md-search-result__list" role="presentation"></ol>
-        </div>
-      </div>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="interactivo/">Explicaciones interactivas por semana</a> ·
+      <a data-enlace-repo href="#">Repositorio</a>
     </div>
-  </div>
-</div>
-      
-    
-    
-      <div class="md-header__source">
-        <a href="https://github.com/upeu271/271siglacurso-corp-proyecto" title="Ir al repositorio" class="md-source" data-md-component="source">
-  <div class="md-source__icon md-icon">
-    
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
-  </div>
-  <div class="md-source__repository">
-    upeu271/271siglacurso-corp-proyecto
-  </div>
-</a>
-      </div>
-    
-  </nav>
-  
-</header>
-    
-    <div class="md-container" data-md-component="container">
-      
-      
-        
-          
-        
-      
-      <main class="md-main" data-md-component="main">
-        <div class="md-main__inner md-grid">
-          
-            
-              
-              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
-                <div class="md-sidebar__scrollwrap">
-                  <div class="md-sidebar__inner">
-                    
-
-
-
-<nav class="md-nav md-nav--primary" aria-label="Navegación" data-md-level="0">
-  <label class="md-nav__title" for="__drawer">
-    <a href="." title="{{PROYECTO}}" class="md-nav__button md-logo" aria-label="{{PROYECTO}}" data-md-component="logo">
-      
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
-
-    </a>
-    {{PROYECTO}}
-  </label>
-  
-    <div class="md-nav__source">
-      <a href="https://github.com/upeu271/271siglacurso-corp-proyecto" title="Ir al repositorio" class="md-source" data-md-component="source">
-  <div class="md-source__icon md-icon">
-    
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
-  </div>
-  <div class="md-source__repository">
-    upeu271/271siglacurso-corp-proyecto
-  </div>
-</a>
-    </div>
-  
-  <ul class="md-nav__list" data-md-scrollfix>
-    
-      
-      
-  
-  
-    
-  
-  
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Inicio
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="." class="md-nav__link md-nav__link--active">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Inicio
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Tabla de contenidos">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Tabla de contenidos
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#producto-del-curso" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Producto del curso
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#contenido" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Contenido
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Contenido">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#u1-nombre_unidad_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        U1: {{NOMBRE_UNIDAD_1}}
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#u2-nombre_unidad_2" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        U2: {{NOMBRE_UNIDAD_2}}
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#u3-nombre_unidad_3" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        U3: {{NOMBRE_UNIDAD_3}}
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#arquitectura" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Arquitectura
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#enlaces" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Enlaces
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
-        
-          
-          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Guía de Proyecto Sello
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Guía de Proyecto Sello
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="proyecto-sello/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Guía del proyecto
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="proyecto-sello/brief/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Brief técnico
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="proyecto-sello/u1-producto/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Producto U1
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="proyecto-sello/u2-producto/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Producto U2
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="proyecto-sello/u3-producto/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Producto U3 / Producto Final
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="proyecto-sello/matriz-competencias/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Matriz de competencias
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Silabos
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Silabos
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="silabo_curso_2026_2/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Silabo 2026-2
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    I. {{NOMBRE_UNIDAD_1}}
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    I. {{NOMBRE_UNIDAD_1}}
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S01_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S1 - {{TEMA_S1}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S02_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S2 - {{TEMA_S2}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S03_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S3 - {{TEMA_S3}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S04_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S4 - {{TEMA_S4}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S05_Evaluacion_Unidad_1/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S5 - Evaluación de la Unidad I
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    II. {{NOMBRE_UNIDAD_2}}
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    II. {{NOMBRE_UNIDAD_2}}
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S06_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S6 - {{TEMA_S6}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S07_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S7 - {{TEMA_S7}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S08_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S8 - {{TEMA_S8}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S09_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S9 - {{TEMA_S9}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S10_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S10 - {{TEMA_S10}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S11_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S11 - {{TEMA_S11}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S12_Evaluacion_Unidad_2/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S12 - Evaluación de la Unidad II
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    III. {{NOMBRE_UNIDAD_3}}
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    III. {{NOMBRE_UNIDAD_3}}
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S13_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S13 - {{TEMA_S13}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S14_Tema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S14 - {{TEMA_S14}}
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S15_Evaluacion_Unidad_3/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S15 - Evaluación de la Unidad III
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="sesiones/S16_Continuacion_Evaluacion/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    S16 - Continuación de la evaluación de la Unidad III
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-  </ul>
-</nav>
-                  </div>
-                </div>
-              </div>
-            
-            
-              
-              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
-                <div class="md-sidebar__scrollwrap">
-                  <div class="md-sidebar__inner">
-                    
-
-<nav class="md-nav md-nav--secondary" aria-label="Tabla de contenidos">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Tabla de contenidos
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#producto-del-curso" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Producto del curso
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#contenido" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Contenido
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Contenido">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#u1-nombre_unidad_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        U1: {{NOMBRE_UNIDAD_1}}
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#u2-nombre_unidad_2" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        U2: {{NOMBRE_UNIDAD_2}}
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#u3-nombre_unidad_3" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        U3: {{NOMBRE_UNIDAD_3}}
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#arquitectura" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Arquitectura
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#enlaces" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Enlaces
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-                  </div>
-                </div>
-              </div>
-            
-          
-          
-            <div class="md-content" data-md-component="content">
-              
-              <article class="md-content__inner md-typeset">
-                
-                  
-
-
-  
-  
-
-
-<h1 id="curso-semestre">{{CURSO}} {{SEMESTRE}}<a class="headerlink" href="#curso-semestre" title="Permanent link">&para;</a></h1>
-<p>{{DESCRIPCION_CORTA}}</p>
-<p><strong>Repositorio:</strong> <a href="https://github.com/upeu271/271siglacurso-corp-proyecto">upeu271/271siglacurso-corp-proyecto</a></p>
-<h2 id="producto-del-curso">Producto del curso<a class="headerlink" href="#producto-del-curso" title="Permanent link">&para;</a></h2>
-<p>Producto del curso = Producto U3:</p>
-<div class="highlight"><pre><span></span><code>{{PRODUCTO_DEL_CURSO}}
-</code></pre></div>
-<p>Resultado esperado del curso: {{RESULTADO_DEL_CURSO}}</p>
-<h2 id="contenido">Contenido<a class="headerlink" href="#contenido" title="Permanent link">&para;</a></h2>
-<h3 id="u1-nombre_unidad_1">U1: {{NOMBRE_UNIDAD_1}}<a class="headerlink" href="#u1-nombre_unidad_1" title="Permanent link">&para;</a></h3>
-<p>Producto U1: {{PRODUCTO_UNIDAD_1}}</p>
-<p>Resultado esperado U1: {{RESULTADO_U1}}</p>
-<table>
-<thead>
-<tr>
-<th>Sesión</th>
-<th>Tema (sílabo)</th>
-<th>Módulo que se toca</th>
-<th>Trabajo principal</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="sesiones/S01_Tema/">S1</a></td>
-<td>{{TEMA_S1}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S02_Tema/">S2</a></td>
-<td>{{TEMA_S2}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S03_Tema/">S3</a></td>
-<td>{{TEMA_S3}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S04_Tema/">S4</a></td>
-<td>{{TEMA_S4}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S05_Evaluacion_Unidad_1/">S5</a></td>
-<td>Evaluación de la Unidad I</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-</tbody>
-</table>
-<h3 id="u2-nombre_unidad_2">U2: {{NOMBRE_UNIDAD_2}}<a class="headerlink" href="#u2-nombre_unidad_2" title="Permanent link">&para;</a></h3>
-<p>Producto U2: {{PRODUCTO_UNIDAD_2}}</p>
-<p>Resultado esperado U2: {{RESULTADO_U2}}</p>
-<table>
-<thead>
-<tr>
-<th>Sesión</th>
-<th>Tema (sílabo)</th>
-<th>Módulo que se toca</th>
-<th>Trabajo principal</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="sesiones/S06_Tema/">S6</a></td>
-<td>{{TEMA_S6}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S07_Tema/">S7</a></td>
-<td>{{TEMA_S7}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S08_Tema/">S8</a></td>
-<td>{{TEMA_S8}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S09_Tema/">S9</a></td>
-<td>{{TEMA_S9}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S10_Tema/">S10</a></td>
-<td>{{TEMA_S10}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S11_Tema/">S11</a></td>
-<td>{{TEMA_S11}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S12_Evaluacion_Unidad_2/">S12</a></td>
-<td>Evaluación de la Unidad II</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-</tbody>
-</table>
-<h3 id="u3-nombre_unidad_3">U3: {{NOMBRE_UNIDAD_3}}<a class="headerlink" href="#u3-nombre_unidad_3" title="Permanent link">&para;</a></h3>
-<p>Producto U3: {{PRODUCTO_UNIDAD_3}}</p>
-<p>Resultado esperado U3: {{RESULTADO_U3}}</p>
-<table>
-<thead>
-<tr>
-<th>Sesión</th>
-<th>Tema (sílabo)</th>
-<th>Módulo que se toca</th>
-<th>Trabajo principal</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="sesiones/S13_Tema/">S13</a></td>
-<td>{{TEMA_S13}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S14_Tema/">S14</a></td>
-<td>{{TEMA_S14}}</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S15_Evaluacion_Unidad_3/">S15</a></td>
-<td>Evaluación de la Unidad III</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-<tr>
-<td><a href="sesiones/S16_Continuacion_Evaluacion/">S16</a></td>
-<td>Continuación de la evaluación de la Unidad III</td>
-<td>{{MODULO}}</td>
-<td>{{TRABAJO}}</td>
-</tr>
-</tbody>
-</table>
-<h2 id="arquitectura">Arquitectura<a class="headerlink" href="#arquitectura" title="Permanent link">&para;</a></h2>
-<pre class="mermaid"><code>flowchart TB
-    U["Usuario"] --&gt; S["{{SISTEMA}}"]</code></pre>
-<h2 id="enlaces">Enlaces<a class="headerlink" href="#enlaces" title="Permanent link">&para;</a></h2>
-<ul>
-<li><a href="silabo_curso_2026_2/">Sílabo 2026-2</a></li>
-<li><a href="proyecto-sello/">Guía de Proyecto Sello</a></li>
-</ul>
-
-
-
-
-
-
-
-
-
-
-
-
-                
-              </article>
-            </div>
-          
-          
-<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
-        </div>
-        
-          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
-  Volver al principio
-</button>
-        
-      </main>
-      
-        <footer class="md-footer">
-  
-  <div class="md-footer-meta md-typeset">
-    <div class="md-footer-meta__inner md-grid">
-      <div class="md-copyright">
-  
-  
-    Made with
-    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
-      Material for MkDocs
-    </a>
-  
-</div>
-      
-    </div>
-  </div>
-</footer>
-      
-    </div>
-    <div class="md-dialog" data-md-component="dialog">
-      <div class="md-dialog__inner md-typeset"></div>
-    </div>
-    
-    
-    
-      
-      
-      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.instant", "navigation.tracking", "navigation.top", "content.code.copy"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado al portapapeles", "clipboard.copy": "Copiar al portapapeles", "search.result.more.one": "1 m\u00e1s en esta p\u00e1gina", "search.result.more.other": "# m\u00e1s en esta p\u00e1gina", "search.result.none": "No se encontraron documentos", "search.result.one": "1 documento encontrado", "search.result.other": "# documentos encontrados", "search.result.placeholder": "Teclee para comenzar b\u00fasqueda", "search.result.term.missing": "Falta", "select.version": "Seleccionar versi\u00f3n"}, "version": null}</script>
-    
-    
-      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-    
-  </body>
+  </footer>
+
+  <script src="interactivo/assets/calendario.js"></script>
+  <script src="interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var C = window.CURSO;
+    var esc = Curso.escapar;
+    var NS = 'http://www.w3.org/2000/svg';
+    var nn = function (n) { return String(n).padStart(2, '0'); };
+    var enArchivo = location.protocol === 'file:';
+    document.querySelector('[data-enlace-repo]').href = C.urlRepo;
+    if (enArchivo) document.querySelector('[data-enlace-curso]').href = C.urlRepo + '/blob/main/docs/curso/README.md';
+
+    // ================= Capas =================
+    var CAPAS = [
+      { id: 'cliente', fila: 0, semana: 1, nombre: function (s) { return s >= 7 ? 'SPA Angular' : 'Cliente'; },
+        detalle: function (s) { return s >= 7 ? 'componentes + servicios HTTP' : 'curl · Swagger UI'; },
+        info: 'Quien consume la API. Hasta la semana 6 son curl y Swagger UI; desde la semana 7, la SPA en Angular con sus componentes y servicios HTTP.' },
+      { id: 'interceptor', fila: 1, semana: 11, nombre: function () { return 'Guard + interceptor'; }, detalle: function () { return 'Angular · token, 401/403'; },
+        info: 'El guard decide si puedes entrar a una ruta de la SPA; el interceptor agrega Authorization: Bearer a cada petición y reacciona ante 401 o 403.' },
+      { id: 'cors', fila: 2, semana: 5, nombre: function () { return 'CORS'; }, detalle: function () { return 'orígenes permitidos'; },
+        info: 'Permite que el navegador, desde otro origen (la SPA en localhost:4200), llame a la API en localhost:8080. Sin CORS, el navegador bloquea la respuesta.' },
+      { id: 'jwt', fila: 3, semana: 10, nombre: function () { return 'Filtro JWT'; }, detalle: function () { return 'Spring Security · roles'; },
+        info: 'Valida la firma y la expiración del token y decide, según el rol, si la petición puede llegar al controlador. Responde 401 sin token válido y 403 sin permiso.' },
+      { id: 'controller', fila: 4, semana: 1, nombre: function () { return 'Controller REST'; }, detalle: function () { return '@RestController · /api/v1'; },
+        info: 'Traduce HTTP a Java: lee la ruta, valida el cuerpo con @Valid (desde la semana 2), delega en el servicio y arma la respuesta. No tiene lógica de negocio.' },
+      { id: 'errores', fila: 4, lado: true, semana: 2, nombre: function () { return 'Manejo de errores'; }, detalle: function () { return '@RestControllerAdvice'; },
+        info: 'Convierte las excepciones (recurso no encontrado, validación, stock insuficiente) en respuestas HTTP claras, sin trazas internas.' },
+      { id: 'service', fila: 5, semana: 1, nombre: function () { return 'Service'; }, detalle: function () { return '@Transactional · reglas'; },
+        info: 'Dueño de las reglas de negocio y del límite transaccional: todo lo que hace dentro de una transacción se confirma (commit) o se deshace (rollback) junto.' },
+      { id: 'cache', fila: 5, lado: true, semana: 13, nombre: function () { return 'Caché Redis'; }, detalle: function () { return '@Cacheable · @CacheEvict'; },
+        info: 'Guarda resultados de consultas frecuentes en Redis. Un acierto responde sin tocar la base; un fallo consulta la base y guarda el resultado.' },
+      { id: 'repository', fila: 6, semana: 1, nombre: function () { return 'Repository'; }, detalle: function () { return 'Spring Data JPA'; },
+        info: 'La única puerta hacia la base de datos. Hibernate convierte sus métodos en SQL y las filas en entidades.' },
+      { id: 'bd', fila: 7, semana: 1, nombre: function () { return 'Oracle'; }, detalle: function () { return 'esquema SALES_APP'; },
+        info: 'Oracle 23 Free en un contenedor Docker. Las tablas se crean con scripts versionados y Hibernate solo las valida.' }
+    ];
+    var porId = {};
+    CAPAS.forEach(function (c) { porId[c.id] = c; });
+
+    var X_CENTRO = 20, X_LADO = 330, ANCHO_C = 270, ANCHO_L = 210, ALTO = 46, Y0 = 20, FILA = 64;
+    function centro(c) {
+      return { x: c.lado ? X_LADO + ANCHO_L / 2 : X_CENTRO + ANCHO_C / 2, y: Y0 + c.fila * FILA + ALTO / 2 };
+    }
+
+    // ================= Código real =================
+    var R = function (archivo, origen, texto) { return { archivo: archivo, origen: origen, texto: texto }; };
+    var S01 = { tipo: 'real', texto: 'Código real · rama semana-01' };
+    var ref = function (rama, semana) { return { tipo: 'ref', texto: 'Código real de bomerp (' + rama + ') · se construye en la semana ' + semana }; };
+
+    var COD = {
+      curl: R('terminal', S01, 'curl http://localhost:8080/api/v1/categorias'),
+      spaServicio: R('features/catalogo/categoria/categoria-service.ts', ref('s07', 7),
+        "@Injectable({ providedIn: 'root' })\nexport class CategoriaService {\n  private readonly http = inject(HttpClient);\n  private readonly api = inject(ApiService);\n  private readonly resource = '/api/v1/categorias';\n\n  listar(): Observable<Categoria[]> {\n    return this.http.get<Categoria[]>(this.api.buildUrl(this.resource));\n  }\n}"),
+      interceptor: R('core/interceptors/auth-interceptor.ts', ref('main', 11),
+        "export const authInterceptor: HttpInterceptorFn = (req, next) => {\n  const auth = inject(AuthService);\n  const conToken = (token: string | null) =>\n    token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;\n\n  return next(conToken(auth.accessToken())).pipe(\n    catchError((error: HttpErrorResponse) => {\n      if (error.status === 401) {\n        return from(auth.refrescar()).pipe(\n          switchMap((renovado) => {\n            if (!renovado) {\n              auth.iniciarLogin();\n              return throwError(() => error);\n            }\n            return next(conToken(auth.accessToken()));\n          }),\n        );\n      }\n      return throwError(() => error);\n    }),\n  );\n};"),
+      guard: R('core/guards/auth-guard.ts', ref('main', 11),
+        "export const authGuard: CanActivateFn = async (_route, state) => {\n  const auth = inject(AuthService);\n  if (auth.autenticado()) {\n    return true;\n  }\n  await auth.iniciarLogin(state.url);\n  return false;\n};"),
+      cors: R('CorsConfig.java', ref('s05', 5),
+        "@Bean\npublic CorsConfigurationSource corsConfigurationSource() {\n    CorsConfiguration configuracion = new CorsConfiguration();\n    configuracion.setAllowedOrigins(Arrays.stream(allowedOrigins.split(\",\"))\n            .map(String::trim)\n            .toList());\n    configuracion.setAllowedMethods(List.of(\"GET\", \"POST\", \"PUT\", \"PATCH\", \"DELETE\"));\n    configuracion.setAllowedHeaders(List.of(\"*\"));\n\n    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();\n    source.registerCorsConfiguration(\"/api/**\", configuracion);\n    return source;\n}"),
+      seguridad: R('SecurityConfig.java', ref('s10', 10),
+        "http\n        .csrf(csrf -> csrf.disable())\n        .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))\n        .authorizeHttpRequests(auth -> auth\n                .requestMatchers(\"/api/v1/auth/**\").permitAll()\n                .requestMatchers(HttpMethod.GET, \"/api/v1/productos/**\", \"/api/v1/categorias/**\").authenticated()\n                .requestMatchers(HttpMethod.POST, \"/api/v1/productos/**\", \"/api/v1/categorias/**\").hasRole(\"ADMIN\")\n                .requestMatchers(HttpMethod.POST, \"/api/v1/ventas\").hasAnyRole(\"VENDEDOR\", \"SUPERVISOR\")\n                .anyRequest().authenticated()\n        )\n        .oauth2ResourceServer(oauth2 -> oauth2\n                .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));"),
+      ctlListar: R('catalogo/categoria/controller/CategoriaController.java', S01,
+        "@GetMapping\npublic ResponseEntity<List<CategoriaResponse>> listar() {\n    return ResponseEntity.ok(categoriaService.listar());\n}"),
+      srvListar: R('catalogo/categoria/service/CategoriaServiceImpl.java', S01,
+        "@Override\n@Transactional(readOnly = true)\npublic List<CategoriaResponse> listar() {\n    return categoriaRepository.findAll().stream().map(this::toResponse).toList();\n}"),
+      srvListarCache: R('catalogo/categoria/service/CategoriaServiceImpl.java', ref('main', 13),
+        "@Override\n@Cacheable(\"categorias\")\n@Transactional(readOnly = true)\npublic List<CategoriaResponse> listar() {\n    log.info(\"Listando categorías - consulta real a la base\");\n    return categoriaRepository.findAll().stream().map(categoriaMapper::toResponse).toList();\n}"),
+      repo: R('catalogo/categoria/repository/CategoriaRepository.java', S01,
+        "public interface CategoriaRepository extends JpaRepository<Categoria, Long> {\n}"),
+      sqlListar: R('consola · show-sql: true', S01,
+        "Hibernate: \n    select\n        c1_0.id,\n        c1_0.descripcion,\n        c1_0.nombre \n    from\n        categorias c1_0"),
+      mapeo: R('catalogo/categoria/service/CategoriaServiceImpl.java', S01,
+        "private CategoriaResponse toResponse(Categoria categoria) {\n    return new CategoriaResponse(categoria.getId(), categoria.getNombre(), categoria.getDescripcion());\n}"),
+      dto: R('catalogo/categoria/dto/CategoriaResponse.java', S01,
+        "public record CategoriaResponse(Long id, String nombre, String descripcion) {\n}"),
+      ctlCrear: R('catalogo/producto/controller/ProductoController.java', ref('s02', 2),
+        "@Operation(summary = \"Registra un producto nuevo\")\n@PostMapping\n@ResponseStatus(HttpStatus.CREATED)\npublic ProductoResponse crear(@Valid @RequestBody ProductoRequest request) {\n    return productoService.crear(request);\n}"),
+      reqProducto: R('catalogo/producto/dto/ProductoRequest.java', ref('s02', 2),
+        "@NotBlank\n@Size(max = 120)\nprivate String nombre;\n\n@NotNull\n@DecimalMin(value = \"0.0\", inclusive = true)\nprivate BigDecimal precio;\n\n@NotNull\n@PositiveOrZero\nprivate Integer stock;"),
+      srvCrear: R('catalogo/producto/service/ProductoServiceImpl.java', ref('s02', 2),
+        "public ProductoResponse crear(ProductoRequest request) {\n    Producto producto = productoMapper.toEntity(request);\n    return productoMapper.toResponse(productoRepository.save(producto));\n}"),
+      ctlVenta: R('ventas/venta/controller/VentaController.java', ref('s04', 4),
+        "@Operation(summary = \"Registra una venta con sus detalles, descontando stock\")\n@PostMapping\n@ResponseStatus(HttpStatus.CREATED)\npublic VentaResponse crear(@Valid @RequestBody VentaRequest request) {\n    return ventaService.crear(request);\n}"),
+      srvVenta: R('ventas/venta/service/VentaServiceImpl.java', ref('s04', 4),
+        "@Override\n@Transactional\npublic VentaResponse crear(VentaRequest request) {\n    Venta venta = new Venta();\n    venta.setFecha(LocalDateTime.now());\n    venta.setEstado(EstadoVenta.REGISTRADA);\n\n    BigDecimal total = BigDecimal.ZERO;\n    for (DetalleVentaRequest detalleRequest : request.getDetalles()) {\n        ProductoResponse producto = productoService.obtener(detalleRequest.getProductoId());\n        productoService.descontarStock(detalleRequest.getProductoId(), detalleRequest.getCantidad());\n        ...\n    }\n    venta.setTotal(total);\n    return ventaMapper.toResponse(ventaRepository.save(venta));\n}"),
+      descontar: R('catalogo/producto/service/ProductoServiceImpl.java', ref('s04', 4),
+        "public void descontarStock(Long id, Integer cantidad) {\n    Producto producto = buscarOFallar(id);\n    if (producto.getStock() < cantidad) {\n        throw new StockInsuficienteException(\n                \"Stock insuficiente para \" + producto.getNombre()\n                        + \": disponible \" + producto.getStock() + \", solicitado \" + cantidad);\n    }\n    producto.setStock(producto.getStock() - cantidad);\n    productoRepository.save(producto);\n}"),
+      handler409: R('exception/GlobalExceptionHandler.java', ref('s05', 4),
+        "@ExceptionHandler(StockInsuficienteException.class)\npublic ResponseEntity<Map<String, Object>> handleStockInsuficiente(StockInsuficienteException ex) {\n    Map<String, Object> body = new HashMap<>();\n    body.put(\"timestamp\", Instant.now().toString());\n    body.put(\"status\", HttpStatus.CONFLICT.value());\n    body.put(\"error\", \"Conflict\");\n    body.put(\"message\", ex.getMessage());\n    return ResponseEntity.status(HttpStatus.CONFLICT).body(body);\n}"),
+      jwtServicio: R('seguridad/auth/service/JwtService.java', ref('s10', 10),
+        "JwtClaimsSet claims = JwtClaimsSet.builder()\n        .issuer(issuer)\n        .subject(String.valueOf(usuario.getId()))\n        .issuedAt(ahora)\n        .expiresAt(ahora.plusSeconds(expiracionSegundos))\n        .claim(\"email\", usuario.getEmail())\n        .claim(\"realm_access\", Map.of(\"roles\", roles))\n        .build();")
+    };
+
+    var JSON_CATEGORIAS = '[{"id":1,"nombre":"Bebidas","descripcion":"Gaseosas, jugos y agua"},\n {"id":2,"nombre":"Abarrotes","descripcion":"Arroz, azúcar, aceite y menestras"},\n {"id":3,"nombre":"Limpieza","descripcion":"Detergentes y artículos de aseo"}]';
+    var TOKEN = 'eyJhbGciOiJSUzI1NiIsImtpZCI6Ij…';
+
+    // ================= Escenarios =================
+    // Cada paso: { capa, tipo: 'ida'|'vuelta'|'error', titulo, texto, http: {linea, cuerpo}, codigo }
+    function solicitud(metodo, ruta, s, extra) {
+      var cab = [];
+      if (s >= 7) cab.push('Origin: http://localhost:4200');
+      if (extra && extra.token !== undefined) { if (extra.token) cab.push('Authorization: Bearer ' + extra.token); }
+      else if (s >= 10) cab.push('Authorization: Bearer ' + TOKEN);
+      if (extra && extra.cuerpo) cab.push('Content-Type: application/json');
+      return { linea: metodo + ' ' + ruta + ' HTTP/1.1', cuerpo: cab.join('\n') + (extra && extra.cuerpo ? '\n\n' + extra.cuerpo : '') || '(sin cabeceras especiales)' };
+    }
+
+    // Tramo de entrada común: cliente → [interceptor] → [CORS] → [JWT]
+    function entrada(pasos, s, metodo, ruta, opciones) {
+      opciones = opciones || {};
+      var req = solicitud(metodo, ruta, s, opciones);
+      pasos.push({ capa: 'cliente', tipo: 'ida', titulo: s >= 7 ? 'La SPA hace la petición' : 'El cliente hace la petición',
+        texto: s >= 7 ? 'Un componente llama al servicio HTTP de Angular, que arma la URL a partir de environment.apiBaseUrl.' : 'Hasta la semana 6 la API se prueba con curl o desde Swagger UI.',
+        http: req, codigo: s >= 7 ? COD.spaServicio : COD.curl });
+      if (s >= 11) pasos.push({ capa: 'interceptor', tipo: 'ida', titulo: 'El interceptor adjunta el token',
+        texto: opciones.token === '' ? 'No hay sesión: el interceptor no tiene token que agregar. (En la SPA, el guard ni siquiera te dejaría entrar a la ruta: te enviaría al login.)' : 'Cada petición sale con Authorization: Bearer <token>, sin que el componente tenga que acordarse.',
+        http: req, codigo: opciones.token === '' ? COD.guard : COD.interceptor });
+      if (s >= 7) pasos.push({ capa: 'cors', tipo: 'ida', titulo: 'CORS: el origen está permitido',
+        texto: metodo === 'GET' ? 'El navegador envía Origin: http://localhost:4200. Como está en la lista blanca, el backend responde con Access-Control-Allow-Origin y el navegador entrega la respuesta a la SPA.' : 'Antes del ' + metodo + ' con JSON, el navegador hace una petición previa OPTIONS (preflight). El backend la aprueba porque el origen y el método están permitidos.',
+        http: req, codigo: COD.cors });
+      if (s >= 10 && !opciones.saltarJwt) pasos.push({ capa: 'jwt', tipo: 'ida', titulo: 'El filtro JWT valida el token',
+        texto: 'Spring Security verifica la firma RS256, que el token no haya expirado y que el rol permita esta ruta' + (opciones.rol ? ' (aquí: ' + opciones.rol + ').' : '.'),
+        http: req, codigo: COD.seguridad });
+      return req;
+    }
+
+    var ESCENARIOS = [
+      { id: 'listar', nombre: 'Listar categorías', metodo: 'GET', ruta: '/api/v1/categorias', semana: 1,
+        pasos: function (s) {
+          var p = [];
+          entrada(p, s, 'GET', '/api/v1/categorias');
+          p.push({ capa: 'controller', tipo: 'ida', titulo: 'El controlador recibe la petición', texto: 'Spring enruta GET /api/v1/categorias a CategoriaController.listar() y delega en el servicio.', codigo: COD.ctlListar });
+          p.push({ capa: 'service', tipo: 'ida', titulo: 'El servicio abre una transacción de solo lectura', texto: 'readOnly = true: Hibernate no necesita rastrear cambios.', codigo: s >= 13 ? COD.srvListarCache : COD.srvListar });
+          if (s >= 13) p.push({ capa: 'cache', tipo: 'ida', titulo: 'Caché: fallo', texto: 'Es la primera consulta: la clave "categorias" no está en Redis, así que el método se ejecuta de verdad.', codigo: COD.srvListarCache });
+          p.push({ capa: 'repository', tipo: 'ida', titulo: 'El repositorio consulta', texto: 'findAll() viene de JpaRepository; no escribiste su implementación.', codigo: COD.repo });
+          p.push({ capa: 'bd', tipo: 'ida', titulo: 'Hibernate genera el SQL', texto: 'Este es el SQL real que aparece en la consola con show-sql: true.', codigo: COD.sqlListar });
+          p.push({ capa: 'repository', tipo: 'vuelta', titulo: 'Las filas vuelven como entidades', texto: 'Hibernate crea un objeto Categoria por cada fila. La entidad no sale del backend.', codigo: COD.repo });
+          p.push({ capa: 'service', tipo: 'vuelta', titulo: 'El servicio mapea entidad → DTO', texto: 'Se copia solo lo que el contrato necesita a CategoriaResponse.' + (s >= 13 ? ' Además, @Cacheable guarda la lista en Redis para la próxima vez.' : ''), codigo: COD.mapeo });
+          p.push({ capa: 'controller', tipo: 'vuelta', titulo: 'El controlador responde 200 OK', texto: 'ResponseEntity.ok(...) fija el estado y Jackson serializa los DTO a JSON.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: COD.dto });
+          p.push({ capa: 'cliente', tipo: 'vuelta', titulo: s >= 7 ? 'La SPA pinta la tabla' : 'El cliente recibe el JSON', texto: 'El cliente solo conoce el contrato /api/v1, no las tablas ni las entidades.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: s >= 7 ? COD.spaServicio : COD.curl });
+          return p;
+        } },
+      { id: 'crear', nombre: 'Crear producto', metodo: 'POST', ruta: '/api/v1/productos', semana: 2,
+        pasos: function (s) {
+          var cuerpo = '{"nombre":"Yogur natural 1 L","precio":7.50,"stock":30}';
+          var p = [];
+          entrada(p, s, 'POST', '/api/v1/productos', { cuerpo: cuerpo, rol: 'POST de productos requiere ROLE_ADMIN' });
+          p.push({ capa: 'controller', tipo: 'ida', titulo: '@Valid revisa el cuerpo', texto: 'Antes de llamar al servicio, Bean Validation comprueba el ProductoRequest. Si el nombre viniera vacío o el precio negativo, el manejador de errores respondería 400 sin tocar la base.', http: { linea: 'POST /api/v1/productos HTTP/1.1', cuerpo: cuerpo }, codigo: COD.reqProducto });
+          p.push({ capa: 'controller', tipo: 'ida', titulo: 'El controlador delega', texto: '@ResponseStatus(HttpStatus.CREATED) hace que la respuesta exitosa sea 201.', codigo: COD.ctlCrear });
+          p.push({ capa: 'service', tipo: 'ida', titulo: 'El servicio convierte DTO → entidad', texto: 'El mapper crea la entidad Producto a partir del request.', codigo: COD.srvCrear });
+          p.push({ capa: 'repository', tipo: 'ida', titulo: 'save() persiste la entidad', texto: 'JpaRepository.save() decide que es un INSERT porque la entidad no tiene id.', codigo: COD.srvCrear });
+          p.push({ capa: 'bd', tipo: 'ida', titulo: 'INSERT en PRODUCTOS', texto: 'Oracle asigna el id con la columna IDENTITY y verifica los CHECK (precio y stock no negativos).', codigo: R('SQL (simplificado)', ref('s02', 2), 'insert into productos (nombre, precio, stock) values (?, ?, ?)') });
+          p.push({ capa: 'service', tipo: 'vuelta', titulo: 'Entidad guardada → DTO', texto: 'La entidad ya tiene id; se devuelve como ProductoResponse.', codigo: COD.srvCrear });
+          var resp = { linea: 'HTTP/1.1 201 Created', cuerpo: '{"id":6,"nombre":"Yogur natural 1 L","precio":7.50,"stock":30}' };
+          p.push({ capa: 'controller', tipo: 'vuelta', titulo: '201 Created', texto: 'El recurso nuevo vuelve con su id.', http: resp, codigo: COD.ctlCrear });
+          p.push({ capa: 'cliente', tipo: 'vuelta', titulo: 'El cliente recibe el producto creado', texto: s >= 8 ? 'La SPA cierra el formulario y refresca la lista.' : 'Desde la semana 8 lo hará un formulario de la SPA.', http: resp, codigo: s >= 7 ? COD.spaServicio : COD.curl });
+          return p;
+        } },
+      { id: 'stock', nombre: 'Venta con stock insuficiente', metodo: 'POST', ruta: '/api/v1/ventas', semana: 4,
+        pasos: function (s) {
+          var cuerpo = '{"detalles":[\n  {"productoId":1,"cantidad":2},\n  {"productoId":5,"cantidad":40}\n]}';
+          var p = [];
+          entrada(p, s, 'POST', '/api/v1/ventas', { cuerpo: cuerpo, rol: 'registrar ventas requiere VENDEDOR o SUPERVISOR' });
+          p.push({ capa: 'controller', tipo: 'ida', titulo: 'El controlador recibe la venta', texto: 'Cabecera con una colección de detalles; @Valid revisa que haya detalles y cantidades positivas.', http: { linea: 'POST /api/v1/ventas HTTP/1.1', cuerpo: cuerpo }, codigo: COD.ctlVenta });
+          p.push({ capa: 'service', tipo: 'ida', titulo: 'Empieza la transacción', texto: '@Transactional: todo lo que pase de aquí en adelante se confirma junto o se deshace junto.', codigo: COD.srvVenta });
+          p.push({ capa: 'repository', tipo: 'ida', titulo: 'Detalle 1: agua mineral × 2', texto: 'Hay 120 unidades: alcanza. El stock baja a 118 dentro de la transacción (todavía no está confirmado).', codigo: COD.descontar });
+          p.push({ capa: 'bd', tipo: 'ida', titulo: 'UPDATE pendiente', texto: 'Oracle registra el cambio de stock, pero aún no hay COMMIT: nadie más lo ve.', codigo: R('SQL (simplificado)', ref('s04', 4), 'update productos set stock = 118 where id = 1   -- sin COMMIT todavía') });
+          p.push({ capa: 'service', tipo: 'error', titulo: 'Detalle 2: detergente × 40 → ¡no alcanza!', texto: 'Solo hay 25 unidades. descontarStock lanza StockInsuficienteException.', codigo: COD.descontar });
+          p.push({ capa: 'bd', tipo: 'error', titulo: 'ROLLBACK', texto: 'La excepción sale del método @Transactional y Spring deshace la transacción: el agua vuelve a 120 y no se guarda ninguna venta. Todo o nada.', codigo: R('SQL (simplificado)', ref('s04', 4), 'rollback   -- el stock del producto 1 vuelve a 120') });
+          var resp = { linea: 'HTTP/1.1 409 Conflict', cuerpo: '{"timestamp":"2027-04-05T15:42:10.512Z","status":409,"error":"Conflict",\n "message":"Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 40"}' };
+          p.push({ capa: 'errores', tipo: 'error', titulo: 'El manejador global responde 409', texto: 'En lugar de un 500 con traza, el cliente recibe un 409 Conflict con un mensaje que puede mostrar.', http: resp, codigo: COD.handler409 });
+          p.push({ capa: 'cliente', tipo: 'error', titulo: s >= 9 ? 'La SPA muestra el mensaje' : 'El cliente recibe el 409', texto: s >= 9 ? 'El formulario de venta mantiene los datos y muestra el mensaje para corregir la cantidad.' : 'El mensaje dice exactamente qué producto falló y por qué.', http: resp, codigo: s >= 7 ? COD.spaServicio : COD.curl });
+          return p;
+        } },
+      { id: 'sintoken', nombre: 'Petición sin token', metodo: 'GET', ruta: '/api/v1/categorias', semana: 10,
+        pasos: function (s) {
+          var p = [];
+          entrada(p, s, 'GET', '/api/v1/categorias', { token: '', saltarJwt: true });
+          var resp = { linea: 'HTTP/1.1 401 Unauthorized', cuerpo: 'WWW-Authenticate: Bearer\n\n(cuerpo vacío)' };
+          p.push({ capa: 'jwt', tipo: 'error', titulo: 'El filtro JWT rechaza la petición', texto: 'No hay cabecera Authorization. La ruta exige estar autenticado, así que Spring Security corta aquí: el controlador, el servicio y la base ni se enteran.', http: resp, codigo: COD.seguridad });
+          p.push({ capa: 'cliente', tipo: 'error', titulo: '401 Unauthorized', texto: s >= 11 ? 'En la SPA, el interceptor captura el 401 e inicia el login.' : '401 significa "no sé quién eres". (403 sería "sé quién eres, pero no tienes permiso".)', http: resp, codigo: s >= 11 ? COD.interceptor : COD.seguridad });
+          return p;
+        } },
+      { id: 'expirado', nombre: 'Token expirado', metodo: 'GET', ruta: '/api/v1/categorias', semana: 10,
+        pasos: function (s) {
+          var p = [];
+          entrada(p, s, 'GET', '/api/v1/categorias', { token: TOKEN + ' (exp: hace 10 min)', saltarJwt: true });
+          var resp = { linea: 'HTTP/1.1 401 Unauthorized', cuerpo: 'WWW-Authenticate: Bearer error="invalid_token",\n  error_description="An error occurred while attempting to decode the Jwt: Jwt expired at 2027-05-17T15:20:00Z",\n  error_uri="https://tools.ietf.org/html/rfc6750#section-3.1"' };
+          p.push({ capa: 'jwt', tipo: 'error', titulo: 'La firma es válida, pero el token expiró', texto: 'El token se emitió con expiresAt = issuedAt + expiración. Ya pasó esa hora, así que se rechaza aunque la firma sea correcta.', http: resp, codigo: COD.jwtServicio });
+          if (s >= 11) p.push({ capa: 'interceptor', tipo: 'vuelta', titulo: 'El interceptor intenta renovar', texto: 'Ante un 401, intenta refrescar la sesión; si no puede, envía al usuario al login.', http: resp, codigo: COD.interceptor });
+          p.push({ capa: 'cliente', tipo: 'error', titulo: s >= 11 ? 'El usuario vuelve a iniciar sesión' : 'El cliente debe pedir un token nuevo', texto: (s >= 11 ? '' : 'Desde la semana 11 la SPA reaccionará sola ante un 401. ') + 'Los tokens de vida corta limitan el daño si alguien roba uno.', http: resp, codigo: s >= 11 ? COD.interceptor : COD.seguridad });
+          return p;
+        } },
+      { id: 'cachefallo', nombre: 'Caché: fallo', metodo: 'GET', ruta: '/api/v1/categorias', semana: 13,
+        pasos: function (s) {
+          var p = [];
+          entrada(p, s, 'GET', '/api/v1/categorias');
+          p.push({ capa: 'controller', tipo: 'ida', titulo: 'El controlador delega', texto: 'Nada cambia en el controlador: la caché es transparente para él.', codigo: COD.ctlListar });
+          p.push({ capa: 'service', tipo: 'ida', titulo: 'El proxy de @Cacheable intercepta', texto: 'Spring envuelve el servicio: antes de ejecutar listar() pregunta a Redis.', codigo: COD.srvListarCache });
+          p.push({ capa: 'cache', tipo: 'ida', titulo: 'Redis: la clave no existe (fallo)', texto: 'Primera consulta, o se invalidó con @CacheEvict al crear o editar una categoría.', codigo: COD.srvListarCache });
+          p.push({ capa: 'repository', tipo: 'ida', titulo: 'Se ejecuta el método real', texto: 'En el log aparece: "Listando categorías - consulta real a la base".', codigo: COD.repo });
+          p.push({ capa: 'bd', tipo: 'ida', titulo: 'SELECT en Oracle', texto: 'Ida y vuelta a la base: la parte más lenta del recorrido.', codigo: COD.sqlListar });
+          p.push({ capa: 'cache', tipo: 'vuelta', titulo: 'Se guarda el resultado en Redis', texto: 'La lista de DTO queda en la caché "categorias" para las siguientes peticiones.', codigo: COD.srvListarCache });
+          p.push({ capa: 'controller', tipo: 'vuelta', titulo: '200 OK', texto: 'Misma respuesta que sin caché.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: COD.ctlListar });
+          p.push({ capa: 'cliente', tipo: 'vuelta', titulo: 'Respuesta entregada', texto: 'Compara el tiempo con el escenario de acierto.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: COD.spaServicio });
+          return p;
+        } },
+      { id: 'cacheacierto', nombre: 'Caché: acierto', metodo: 'GET', ruta: '/api/v1/categorias', semana: 13,
+        pasos: function (s) {
+          var p = [];
+          entrada(p, s, 'GET', '/api/v1/categorias');
+          p.push({ capa: 'controller', tipo: 'ida', titulo: 'El controlador delega', texto: 'Igual que siempre.', codigo: COD.ctlListar });
+          p.push({ capa: 'service', tipo: 'ida', titulo: 'El proxy de @Cacheable intercepta', texto: 'Pregunta a Redis antes de ejecutar el método.', codigo: COD.srvListarCache });
+          p.push({ capa: 'cache', tipo: 'vuelta', titulo: 'Redis: ¡acierto!', texto: 'La lista ya está en caché. El cuerpo de listar() no se ejecuta: no hay log "consulta real a la base", ni SQL, ni viaje a Oracle.', codigo: COD.srvListarCache });
+          p.push({ capa: 'controller', tipo: 'vuelta', titulo: '200 OK, más rápido', texto: 'El repositorio y Oracle quedaron fuera del recorrido.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: COD.ctlListar });
+          p.push({ capa: 'cliente', tipo: 'vuelta', titulo: 'Respuesta entregada', texto: 'Ojo: si alguien crea una categoría, @CacheEvict vacía la caché para no devolver datos viejos.', http: { linea: 'HTTP/1.1 200 OK', cuerpo: JSON_CATEGORIAS }, codigo: COD.spaServicio });
+          return p;
+        } }
+    ];
+
+    // ================= Dibujo del diagrama =================
+    var gCapas = document.querySelector('[data-capas]');
+    var gEnlaces = document.querySelector('[data-enlaces]');
+    var refCapa = {};
+
+    function linea(x1, y1, x2, y2, clase) {
+      var l = document.createElementNS(NS, 'line');
+      l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+      l.setAttribute('class', clase); gEnlaces.appendChild(l);
+    }
+    // enlaces verticales de la columna central y laterales
+    for (var f = 0; f < 7; f++) linea(155, Y0 + f * FILA + ALTO, 155, Y0 + (f + 1) * FILA, 'enlace');
+    [4, 5].forEach(function (f) { var y = Y0 + f * FILA + ALTO / 2; linea(X_CENTRO + ANCHO_C, y, X_LADO, y, 'enlace-lado'); });
+    [['FRONTEND', 0], ['BACKEND', 2], ['DATOS', 7]].forEach(function (z) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', 548); t.setAttribute('y', Y0 + z[1] * FILA + 28); t.setAttribute('text-anchor', 'end');
+      t.setAttribute('class', 'zona'); t.textContent = z[0]; gEnlaces.appendChild(t);
+    });
+
+    CAPAS.forEach(function (c) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'capa'); g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button');
+      var x = c.lado ? X_LADO : X_CENTRO, w = c.lado ? ANCHO_L : ANCHO_C, y = Y0 + c.fila * FILA;
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', ALTO); r.setAttribute('rx', 10);
+      var n = document.createElementNS(NS, 'text'); n.setAttribute('class', 'n'); n.setAttribute('x', x + 12); n.setAttribute('y', y + 21);
+      var d = document.createElementNS(NS, 'text'); d.setAttribute('class', 'd'); d.setAttribute('x', x + 12); d.setAttribute('y', y + 38);
+      var k = document.createElementNS(NS, 'text'); k.setAttribute('class', 'candado'); k.setAttribute('x', x + w - 10); k.setAttribute('y', y + 20); k.setAttribute('text-anchor', 'end');
+      g.appendChild(r); g.appendChild(n); g.appendChild(d); g.appendChild(k);
+      g.addEventListener('click', function () { mostrarFicha(c); });
+      g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); mostrarFicha(c); } });
+      gCapas.appendChild(g);
+      refCapa[c.id] = { g: g, n: n, d: d, k: k };
+    });
+
+    // ================= Estado =================
+    var estado = {
+      semana: Curso.almacen.leer('sim:semana', 16),
+      escenario: Curso.almacen.leer('sim:escenario', 'listar'),
+      pasos: [], i: 0, reproduciendo: false, temporizador: null, velocidad: 1
+    };
+    var $ = function (s) { return document.querySelector(s); };
+    var rango = $('#semana');
+    var paquete = $('[data-paquete]'), pc = $('[data-paquete-c]'), pt = $('[data-paquete-t]');
+    var COLORES = { ida: 'var(--acento)', vuelta: 'var(--ok)', error: 'var(--error)' };
+
+    function semanaDatos(n) { return C.semanas.filter(function (x) { return x.numero === n; })[0]; }
+
+    function pintarSemana() {
+      var s = estado.semana, d = semanaDatos(s);
+      rango.value = s;
+      $('#semana-texto').textContent = 'Semana ' + s + ' · ' + d.tema + ' · lunes ' + d.fecha;
+      CAPAS.forEach(function (c) {
+        var r = refCapa[c.id], bloqueada = c.semana > s;
+        r.g.classList.toggle('bloqueada', bloqueada);
+        r.n.textContent = c.nombre(s);
+        r.d.textContent = c.detalle(s);
+        r.k.textContent = bloqueada ? '🔒 sem. ' + c.semana : '';
+        r.g.setAttribute('aria-label', c.nombre(s) + (bloqueada ? ', se construye en la semana ' + c.semana : '') + '. Ver detalles.');
+      });
+      var cont = $('[data-escenarios]');
+      cont.innerHTML = '';
+      ESCENARIOS.forEach(function (e) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = e.nombre + (e.semana > s ? ' 🔒' : '');
+        b.disabled = e.semana > s;
+        b.title = e.semana > s ? 'Disponible desde la semana ' + e.semana : e.metodo + ' ' + e.ruta;
+        b.setAttribute('aria-pressed', e.id === estado.escenario ? 'true' : 'false');
+        b.addEventListener('click', function () { elegirEscenario(e.id); });
+        cont.appendChild(b);
+      });
+      var actual = ESCENARIOS.filter(function (e) { return e.id === estado.escenario; })[0];
+      if (!actual || actual.semana > s) { elegirEscenario('listar'); return; }
+      prepararEscenario();
+    }
+
+    function elegirEscenario(id) {
+      estado.escenario = id;
+      Curso.almacen.guardar('sim:escenario', id);
+      pintarSemana();
+    }
+
+    function prepararEscenario() {
+      pausar();
+      var e = ESCENARIOS.filter(function (x) { return x.id === estado.escenario; })[0];
+      estado.pasos = e.pasos(estado.semana);
+      estado.i = 0;
+      $('[data-escenario-nota]').innerHTML = '<span class="metodo">' + e.metodo + ' ' + esc(e.ruta) + '</span> · ' + estado.pasos.length + ' pasos · disponible desde la semana ' + e.semana + '.';
+      mostrarPaso(true);
+    }
+
+    function mostrarPaso(sinAnimar) {
+      var p = estado.pasos[estado.i];
+      // capas: activa, visitada, fallo, omitida
+      var usadas = {};
+      estado.pasos.forEach(function (x) { usadas[x.capa] = true; });
+      var visitadas = {};
+      for (var j = 0; j < estado.i; j++) visitadas[estado.pasos[j].capa] = true;
+      CAPAS.forEach(function (c) {
+        var g = refCapa[c.id].g;
+        g.classList.toggle('activa', c.id === p.capa && p.tipo !== 'error');
+        g.classList.toggle('fallo', c.id === p.capa && p.tipo === 'error');
+        g.classList.toggle('visitada', !!visitadas[c.id] && c.id !== p.capa);
+        g.classList.toggle('omitida', !usadas[c.id] && c.semana <= estado.semana);
+      });
+      // paquete
+      var cc = centro(porId[p.capa]);
+      // El paquete se ubica en el extremo derecho de la caja para no tapar el nombre; el color indica la dirección.
+      var dx = (porId[p.capa].lado ? ANCHO_L : ANCHO_C) / 2 - 22;
+      paquete.style.transitionDuration = sinAnimar ? '0s' : (0.7 / estado.velocidad) + 's';
+      paquete.style.transform = 'translate(' + (cc.x + dx) + 'px,' + (cc.y + 1) + 'px)';
+      paquete.removeAttribute('transform');
+      pc.style.fill = COLORES[p.tipo];
+      pt.textContent = p.tipo === 'ida' ? 'REQ' : (p.tipo === 'vuelta' ? 'DTO' : 'ERR');
+      // panel
+      $('[data-paso-titulo]').textContent = (estado.i + 1) + '. ' + p.titulo;
+      $('[data-paso-texto]').textContent = p.texto;
+      var http = p.http;
+      if (!http) { for (var k = estado.i; k >= 0; k--) if (estado.pasos[k].http) { http = estado.pasos[k].http; break; } }
+      var cod = (http.linea.match(/HTTP\/1\.1 (\d)/) || [])[1];
+      $('[data-http-linea]').innerHTML = '<span class="' + (cod ? 'c' + cod : 'c3') + '">' + esc(http.linea) + '</span>';
+      $('[data-http-cuerpo]').textContent = http.cuerpo;
+      $('[data-codigo-archivo]').textContent = p.codigo.archivo;
+      $('[data-codigo]').textContent = p.codigo.texto;
+      var o = $('[data-origen]');
+      o.textContent = p.codigo.origen.texto;
+      o.className = 'origen ' + p.codigo.origen.tipo;
+      $('[data-progreso]').textContent = 'Paso ' + (estado.i + 1) + ' de ' + estado.pasos.length;
+      $('[data-ctl="anterior"]').disabled = estado.i === 0;
+      $('[data-ctl="siguiente"]').disabled = estado.i === estado.pasos.length - 1;
+    }
+
+    function ir(i) {
+      estado.i = Math.max(0, Math.min(estado.pasos.length - 1, i));
+      mostrarPaso(false);
+    }
+    function tic() {
+      if (estado.i >= estado.pasos.length - 1) { pausar(); return; }
+      ir(estado.i + 1);
+      estado.temporizador = setTimeout(tic, 1800 / estado.velocidad);
+    }
+    function reproducir() {
+      if (estado.i >= estado.pasos.length - 1) ir(0);
+      estado.reproduciendo = true;
+      var b = $('[data-ctl="play"]'); b.textContent = '⏸ Pausa'; b.setAttribute('aria-label', 'Pausar');
+      estado.temporizador = setTimeout(tic, 1200 / estado.velocidad);
+    }
+    function pausar() {
+      estado.reproduciendo = false;
+      clearTimeout(estado.temporizador);
+      var b = $('[data-ctl="play"]'); b.textContent = '▶ Reproducir'; b.setAttribute('aria-label', 'Reproducir');
+    }
+
+    $('[data-ctl="play"]').addEventListener('click', function () { estado.reproduciendo ? pausar() : reproducir(); });
+    $('[data-ctl="anterior"]').addEventListener('click', function () { pausar(); ir(estado.i - 1); });
+    $('[data-ctl="siguiente"]').addEventListener('click', function () { pausar(); ir(estado.i + 1); });
+    $('[data-ctl="inicio"]').addEventListener('click', function () { pausar(); ir(0); });
+    $('[data-ctl="velocidad"]').addEventListener('change', function (e) { estado.velocidad = parseFloat(e.target.value); });
+    rango.addEventListener('input', function () {
+      estado.semana = parseInt(rango.value, 10);
+      Curso.almacen.guardar('sim:semana', estado.semana);
+      pintarSemana();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.target.closest('input, select, textarea, button, [role=button]')) return;
+      if (e.key === ' ') { e.preventDefault(); estado.reproduciendo ? pausar() : reproducir(); }
+      if (e.key === 'ArrowRight') { pausar(); ir(estado.i + 1); }
+      if (e.key === 'ArrowLeft') { pausar(); ir(estado.i - 1); }
+    });
+
+    // ================= Ficha de capa =================
+    function mostrarFicha(c) {
+      CAPAS.forEach(function (x) { refCapa[x.id].g.classList.toggle('seleccionada', x === c); });
+      var d = semanaDatos(c.semana);
+      var guia = d.tieneGuia ? (enArchivo ? d.guia : d.guiaSitio) : null;
+      var enlaces = [];
+      enlaces.push(guia ? '<a href="' + guia + '">📘 Guía de la semana ' + c.semana + '</a>' : '📘 Guía de la semana ' + c.semana + ' (próximamente)');
+      if (d.publicada) enlaces.push('<a href="interactivo/semana-' + nn(c.semana) + '/index.html">▶ Explicación interactiva</a>');
+      enlaces.push(d.tieneGuia ? '<a href="' + C.urlRepo + '/tree/' + d.rama + '">🌿 Rama ' + d.rama + '</a>' : '🌿 Rama ' + d.rama + ' (próximamente)');
+      var estadoTexto = c.semana <= estado.semana
+        ? '✅ Ya existe en la rama de la semana ' + estado.semana + '.'
+        : '🔒 Todavía no existe en la semana ' + estado.semana + '.';
+      $('[data-ficha]').innerHTML =
+        '<h2 style="font-size:1.05rem">' + esc(c.nombre(Math.max(estado.semana, c.semana))) + '</h2>' +
+        '<p>' + esc(c.info) + '</p>' +
+        '<p><strong>Se construye en la semana ' + c.semana + ':</strong> ' + esc(d.tema) + ' (lunes ' + d.fecha + '). ' + estadoTexto + '</p>' +
+        '<p>' + enlaces.join(' · ') + '</p>';
+    }
+
+    pintarSemana();
+  })();
+  </script>
+</body>
 </html>

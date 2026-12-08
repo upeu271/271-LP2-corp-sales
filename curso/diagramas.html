@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diagramas del Sistema de Ventas · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Diagramas del Sistema de Ventas</h1>
+<p>Esta página reúne los diagramas del sistema <strong>completo</strong>, tal como queda al final del curso. Cada guía semanal tiene,
+además, sus propios diagramas de clases y de secuencia con lo que se construye esa semana.</p>
+<blockquote>
+<p>[!NOTE]
+Los nombres de clases, métodos, tablas y rutas son los reales del código de las ramas <code>semana-NN</code>.
+Los diagramas están escritos en <a href="https://mermaid.js.org/">Mermaid</a>: GitHub y el sitio del curso los dibujan solos.</p>
+</blockquote>
+<h2>Índice</h2>
+<ol>
+<li><a href="#1-vista-de-m%C3%B3dulos">Vista de módulos</a></li>
+<li><a href="#2-modelo-de-datos-oracle">Modelo de datos (Oracle)</a></li>
+<li><a href="#3-diagrama-de-clases--backend">Diagrama de clases · backend</a></li>
+<li><a href="#4-diagrama-de-clases--frontend">Diagrama de clases · frontend</a></li>
+<li><a href="#5-secuencia--iniciar-sesi%C3%B3n">Secuencia · iniciar sesión</a></li>
+<li><a href="#6-secuencia--registrar-una-venta">Secuencia · registrar una venta</a></li>
+<li><a href="#7-secuencia--anular-una-venta">Secuencia · anular una venta</a></li>
+<li><a href="#8-secuencia--token-vencido-y-renovaci%C3%B3n">Secuencia · token vencido y renovación</a></li>
+<li><a href="#9-secuencia--cach%C3%A9-de-categor%C3%ADas">Secuencia · caché de categorías</a></li>
+<li><a href="#10-despliegue">Despliegue</a></li>
+<li><a href="#11-en-qu%C3%A9-semana-nace-cada-pieza">En qué semana nace cada pieza</a></li>
+</ol>
+<h2>1. Vista de módulos</h2>
+<p>El backend es un monolito modular (Spring Modulith). <code>ventas</code> solo usa la <strong>API pública</strong> de <code>catalogo</code>
+(<code>ProductoService</code> y sus DTO, expuestos con <code>@NamedInterface</code>), nunca sus entidades ni repositorios.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart LR
+  subgraph SPA["sales-frontend (Angular)"]
+    direction TB
+    CORE["core: auth, guards, interceptores, ApiService"]
+    FCAT["features/catalogo"]
+    FVEN["features/ventas"]
+    FLOG["features/login"]
+  end
+  subgraph API["sales-backend (Spring Boot)"]
+    direction TB
+    SEG["seguridad: AuthController, JwtService, SecurityConfig"]
+    CAT["catalogo: categorias y productos"]
+    VEN["ventas: ventas, detalles, reportes"]
+    EXC["exception: GlobalExceptionHandler"]
+  end
+  DB[("Oracle · esquema SALES_APP")]
+  REDIS[("Redis · caché")]
+
+  FLOG --&gt;|"POST /api/v1/auth/login"| SEG
+  FCAT --&gt;|"/api/v1/categorias, /api/v1/productos"| CAT
+  FVEN --&gt;|"/api/v1/ventas"| VEN
+  CORE -.-&gt;|"Authorization: Bearer JWT"| SEG
+  VEN --&gt;|"ProductoService (API pública)"| CAT
+  CAT --&gt; DB
+  VEN --&gt; DB
+  SEG --&gt; DB
+  CAT -.-&gt;|"@Cacheable (semana 13)"| REDIS
+</code></pre></div></div>
+<h2>2. Modelo de datos (Oracle)</h2>
+<p>Las tablas se crean con los scripts <code>sales-backend/db/01…06_*.sql</code>; Hibernate solo las valida (<code>ddl-auto: validate</code>).
+<code>DETALLE_VENTAS</code> guarda el <code>ID_PRODUCTO</code> y una copia del nombre y del precio al momento de la venta;
+<code>VENTAS.VENDEDOR</code> guarda el <code>username</code> del token (no hay FK hacia <code>USUARIOS</code>).</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">erDiagram
+  CATEGORIAS ||--o{ PRODUCTOS : "clasifica"
+  PRODUCTOS ||--o{ DETALLE_VENTAS : "se vende en"
+  VENTAS ||--|{ DETALLE_VENTAS : "contiene"
+  USUARIOS ||--o{ USUARIOS_ROLES : "tiene"
+  ROLES ||--o{ USUARIOS_ROLES : "asignado a"
+
+  CATEGORIAS {
+    NUMBER ID PK
+    VARCHAR2 NOMBRE UK
+    VARCHAR2 DESCRIPCION
+  }
+  PRODUCTOS {
+    NUMBER ID PK
+    VARCHAR2 NOMBRE
+    NUMBER PRECIO "CHECK &gt;= 0"
+    NUMBER STOCK "CHECK &gt;= 0"
+    NUMBER ID_CATEGORIA FK "NOT NULL"
+  }
+  VENTAS {
+    NUMBER ID PK
+    TIMESTAMP FECHA
+    VARCHAR2 ESTADO "REGISTRADA | ANULADA"
+    NUMBER TOTAL
+    VARCHAR2 VENDEDOR "username del JWT"
+  }
+  DETALLE_VENTAS {
+    NUMBER ID PK
+    NUMBER ID_VENTA FK
+    NUMBER ID_PRODUCTO FK
+    VARCHAR2 NOMBRE_PRODUCTO
+    NUMBER CANTIDAD "CHECK &gt; 0"
+    NUMBER PRECIO_UNITARIO
+    NUMBER SUBTOTAL
+  }
+  USUARIOS {
+    NUMBER ID PK
+    VARCHAR2 USERNAME UK
+    VARCHAR2 EMAIL UK
+    VARCHAR2 PASSWORD "hash BCrypt"
+    VARCHAR2 NOMBRE
+    BOOLEAN ACTIVO
+  }
+  ROLES {
+    NUMBER ID PK
+    VARCHAR2 NOMBRE "ADMIN | SUPERVISOR | VENDEDOR"
+  }
+  USUARIOS_ROLES {
+    NUMBER ID_USUARIO FK
+    NUMBER ID_ROL FK
+  }
+</code></pre></div></div>
+<h2>3. Diagrama de clases · backend</h2>
+<p>Entidades, servicios y controladores de los tres módulos. Los DTO de entrada/salida (<code>*Request</code>, <code>*Response</code>) y los
+mappers de MapStruct se omiten para que el diagrama sea legible; aparecen en las guías de cada semana.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+  direction LR
+
+  namespace catalogo {
+    class Categoria {
+      -Long id
+      -String nombre
+      -String descripcion
+    }
+    class Producto {
+      -Long id
+      -String nombre
+      -BigDecimal precio
+      -Integer stock
+    }
+    class CategoriaService {
+      &lt;&lt;interface&gt;&gt;
+      +listar() List~CategoriaResponse~
+      +obtener(Long id) CategoriaResponse
+      +crear(CategoriaRequest r) CategoriaResponse
+      +actualizar(Long id, CategoriaRequest r) CategoriaResponse
+      +eliminar(Long id) void
+    }
+    class ProductoService {
+      &lt;&lt;interface&gt;&gt;
+      +buscar(String q, Long categoriaId, Pageable p) PaginaResponse~ProductoResponse~
+      +obtener(Long id) ProductoResponse
+      +crear(ProductoRequest r) ProductoResponse
+      +actualizar(Long id, ProductoRequest r) ProductoResponse
+      +eliminar(Long id) void
+      +listarStockBajo(int umbral) List~ProductoResponse~
+      +descontarStock(Long id, Integer cantidad) void
+      +reponerStock(Long id, Integer cantidad) void
+    }
+    class CategoriaController
+    class ProductoController
+    class CategoriaRepository {
+      &lt;&lt;interface&gt;&gt;
+    }
+    class ProductoRepository {
+      &lt;&lt;interface&gt;&gt;
+    }
+  }
+
+  namespace ventas {
+    class Venta {
+      -Long id
+      -LocalDateTime fecha
+      -EstadoVenta estado
+      -BigDecimal total
+      -String vendedor
+      +agregarDetalle(DetalleVenta d) void
+    }
+    class DetalleVenta {
+      -Long id
+      -Long productoId
+      -String nombreProducto
+      -Integer cantidad
+      -BigDecimal precioUnitario
+      -BigDecimal subtotal
+    }
+    class EstadoVenta {
+      &lt;&lt;enumeration&gt;&gt;
+      REGISTRADA
+      ANULADA
+    }
+    class VentaService {
+      &lt;&lt;interface&gt;&gt;
+      +buscar(EstadoVenta e, LocalDate desde, LocalDate hasta) List~VentaResponse~
+      +obtener(Long id) VentaResponse
+      +crear(VentaRequest r, String vendedor) VentaResponse
+      +anular(Long id) VentaResponse
+      +reporte(LocalDate desde, LocalDate hasta) VentaReporte
+      +topProductos(LocalDate desde, LocalDate hasta, int limite) List~ProductoVendido~
+    }
+    class VentaController
+    class VentaRepository {
+      &lt;&lt;interface&gt;&gt;
+    }
+  }
+
+  namespace seguridad {
+    class Usuario {
+      -Long id
+      -String username
+      -String email
+      -String password
+      -String nombre
+      -boolean activo
+    }
+    class Rol {
+      -Long id
+      -String nombre
+    }
+    class AuthService {
+      &lt;&lt;interface&gt;&gt;
+      +login(LoginRequest r) TokenResponse
+      +refresh(RefreshRequest r) TokenResponse
+      +obtener(String username) UsuarioResponse
+      +registrar(RegistroRequest r) UsuarioResponse
+    }
+    class JwtService
+    class AuthController
+    class SecurityConfig
+  }
+
+  Categoria "1" &lt;-- "*" Producto : categoria
+  Venta "1" *-- "1..*" DetalleVenta : detalles
+  Venta --&gt; EstadoVenta
+  Usuario "*" --&gt; "*" Rol : roles
+
+  CategoriaController --&gt; CategoriaService
+  ProductoController --&gt; ProductoService
+  VentaController --&gt; VentaService
+  AuthController --&gt; AuthService
+  CategoriaService ..&gt; CategoriaRepository
+  ProductoService ..&gt; ProductoRepository
+  VentaService ..&gt; VentaRepository
+  VentaService ..&gt; ProductoService : API pública de catalogo
+  AuthService ..&gt; JwtService
+  DetalleVenta ..&gt; Producto : productoId (sin FK de objeto)
+  Venta ..&gt; Usuario : vendedor = username
+</code></pre></div></div>
+<h2>4. Diagrama de clases · frontend</h2>
+<p>La SPA está organizada en <code>core</code> (infraestructura transversal), <code>shared</code> (piezas reutilizables), <code>layout</code> y <code>features</code>.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+  direction LR
+  class AuthService {
+    +usuario Signal
+    +roles Signal
+    +autenticado Signal
+    +login(credenciales) Observable
+    +refrescar() Observable
+    +logout(returnUrl) void
+    +tieneRol(roles) boolean
+  }
+  class authInterceptor {
+    &lt;&lt;HttpInterceptorFn&gt;&gt;
+    Bearer solo hacia apiBaseUrl
+    401 → refrescar() → reintento
+  }
+  class traceIdInterceptor {
+    &lt;&lt;HttpInterceptorFn&gt;&gt;
+    X-Trace-ID
+  }
+  class errorInterceptor {
+    &lt;&lt;HttpInterceptorFn&gt;&gt;
+    status 0 y 5xx → aviso
+  }
+  class authGuard {
+    &lt;&lt;CanActivateFn&gt;&gt;
+  }
+  class rolGuard {
+    &lt;&lt;CanActivateChildFn&gt;&gt;
+    data.roles
+  }
+  class SiTieneRol {
+    &lt;&lt;Directive&gt;&gt;
+  }
+  class ApiService {
+    +url(ruta) string
+  }
+  class CategoriaService
+  class ProductoService {
+    +buscar(filtro) Observable~Pagina~
+  }
+  class VentaService {
+    +crear(request) Observable~Venta~
+    +anular(id) Observable~Venta~
+    +reporte(desde, hasta) Observable~VentaReporte~
+  }
+  class Login
+  class Layout
+  class CategoriaList
+  class CategoriaForm
+  class ProductoList
+  class ProductoForm
+  class VentaForm {
+    FormArray de lineas
+    total computed
+  }
+  class VentaList
+  class VentaDetalle
+  class VentaReporteComponent
+
+  authInterceptor ..&gt; AuthService
+  authGuard ..&gt; AuthService
+  rolGuard ..&gt; AuthService
+  SiTieneRol ..&gt; AuthService
+  Login ..&gt; AuthService
+  Layout ..&gt; AuthService
+  CategoriaService ..&gt; ApiService
+  ProductoService ..&gt; ApiService
+  VentaService ..&gt; ApiService
+  CategoriaList ..&gt; CategoriaService
+  CategoriaForm ..&gt; CategoriaService
+  ProductoList ..&gt; ProductoService
+  ProductoForm ..&gt; ProductoService
+  ProductoForm ..&gt; CategoriaService
+  VentaForm ..&gt; VentaService
+  VentaForm ..&gt; ProductoService : autocomplete
+  VentaList ..&gt; VentaService
+  VentaDetalle ..&gt; VentaService
+  VentaReporteComponent ..&gt; VentaService
+</code></pre></div></div>
+<h2>5. Secuencia · iniciar sesión</h2>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+  autonumber
+  actor U as Usuario
+  participant L as Login (SPA)
+  participant AS as AuthService (SPA)
+  participant AC as AuthController
+  participant AUS as AuthServiceImpl
+  participant DB as Oracle
+  participant JS as JwtService
+
+  U-&gt;&gt;L: usuario y contraseña
+  L-&gt;&gt;AS: login(credenciales)
+  AS-&gt;&gt;AC: POST /api/v1/auth/login
+  AC-&gt;&gt;AUS: login(LoginRequest)
+  AUS-&gt;&gt;DB: buscar usuario + roles
+  alt credenciales incorrectas o usuario inactivo
+    AUS--&gt;&gt;AC: BadCredentialsException
+    AC--&gt;&gt;AS: 401 "Usuario o contraseña incorrectos"
+    AS--&gt;&gt;L: error → mensaje en el formulario
+  else credenciales correctas (BCrypt)
+    AUS-&gt;&gt;JS: generar accessToken (15 min) y refreshToken (8 h)
+    JS--&gt;&gt;AUS: JWT firmados con RS256
+    AUS--&gt;&gt;AC: TokenResponse
+    AC--&gt;&gt;AS: 200 {accessToken, refreshToken, usuario}
+    AS-&gt;&gt;AS: guardar en sessionStorage y actualizar signals
+    AS--&gt;&gt;L: ok
+    L-&gt;&gt;U: navegar a returnUrl (validado) o /inicio
+  end
+</code></pre></div></div>
+<h2>6. Secuencia · registrar una venta</h2>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+  autonumber
+  actor V as Vendedor
+  participant F as VentaForm (SPA)
+  participant I as authInterceptor
+  participant SEC as Filtro JWT
+  participant VC as VentaController
+  participant VS as VentaServiceImpl
+  participant PS as ProductoService (catalogo)
+  participant DB as Oracle
+
+  V-&gt;&gt;F: líneas (producto, cantidad)
+  F-&gt;&gt;F: subtotales y total con computed
+  F-&gt;&gt;I: POST /api/v1/ventas
+  I-&gt;&gt;SEC: + Authorization: Bearer
+  SEC-&gt;&gt;SEC: firma, exp y rol VENDEDOR/SUPERVISOR/ADMIN
+  SEC-&gt;&gt;VC: petición autenticada (sub = vendedor)
+  VC-&gt;&gt;VS: crear(request, vendedor)
+  Note over VS,DB: @Transactional: todo o nada
+  loop por cada línea
+    VS-&gt;&gt;PS: obtener(productoId) → precio actual
+    VS-&gt;&gt;PS: descontarStock(productoId, cantidad)
+  end
+  alt stock suficiente en todas las líneas
+    VS-&gt;&gt;DB: INSERT venta + detalles, UPDATE stock (COMMIT)
+    VS--&gt;&gt;VC: VentaResponse
+    VC--&gt;&gt;F: 201 Created
+    F-&gt;&gt;V: navegar al detalle de la venta
+  else alguna línea sin stock
+    PS--&gt;&gt;VS: StockInsuficienteException
+    VS--&gt;&gt;DB: ROLLBACK (el stock no cambia)
+    VC--&gt;&gt;F: 409 "Stock insuficiente para … disponible N, solicitado M"
+    F-&gt;&gt;V: mensaje, sin perder lo ingresado
+  end
+</code></pre></div></div>
+<h2>7. Secuencia · anular una venta</h2>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+  autonumber
+  actor S as Supervisor
+  participant VL as VentaList (SPA)
+  participant D as ConfirmDialog
+  participant VC as VentaController
+  participant VS as VentaServiceImpl
+  participant PS as ProductoService
+  participant DB as Oracle
+
+  S-&gt;&gt;VL: Anular venta N
+  VL-&gt;&gt;D: ¿Confirmas?
+  D--&gt;&gt;VL: sí
+  VL-&gt;&gt;VC: PATCH /api/v1/ventas/N/anular
+  Note over VC: requiere SUPERVISOR o ADMIN (si no, 403)
+  VC-&gt;&gt;VS: anular(N)
+  alt la venta no existe
+    VS--&gt;&gt;VC: ResourceNotFoundException → 404
+  else ya estaba ANULADA
+    VS--&gt;&gt;VC: VentaYaAnuladaException → 409
+  else REGISTRADA
+    loop por cada detalle
+      VS-&gt;&gt;PS: reponerStock(productoId, cantidad)
+    end
+    VS-&gt;&gt;DB: estado = ANULADA (COMMIT)
+    VC--&gt;&gt;VL: 200 venta ANULADA
+    VL-&gt;&gt;VL: refrescar la lista
+  end
+</code></pre></div></div>
+<h2>8. Secuencia · token vencido y renovación</h2>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+  autonumber
+  participant C as Componente
+  participant I as authInterceptor
+  participant AS as AuthService
+  participant API as Backend
+  C-&gt;&gt;I: 3 peticiones a la vez
+  I-&gt;&gt;API: GET con accessToken vencido
+  API--&gt;&gt;I: 401 WWW-Authenticate: Bearer error="invalid_token"
+  I-&gt;&gt;AS: refrescar() (una sola petición compartida)
+  AS-&gt;&gt;API: POST /api/v1/auth/refresh {refreshToken}
+  alt refreshToken válido
+    API--&gt;&gt;AS: 200 tokens nuevos
+    AS--&gt;&gt;I: accessToken nuevo
+    I-&gt;&gt;API: reintento de las 3 peticiones
+    API--&gt;&gt;C: 200
+  else refreshToken vencido o usuario inactivo
+    API--&gt;&gt;AS: 401
+    AS-&gt;&gt;AS: logout()
+    I--&gt;&gt;C: error
+    Note over C: navega a /login?returnUrl=… con "Tu sesión expiró"
+  end
+</code></pre></div></div>
+<h2>9. Secuencia · caché de categorías</h2>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+  autonumber
+  participant CC as CategoriaController
+  participant P as Proxy @Cacheable
+  participant CS as CategoriaServiceImpl
+  participant R as Redis
+  participant DB as Oracle
+  CC-&gt;&gt;P: listar()
+  P-&gt;&gt;R: GET categorias
+  alt fallo (clave ausente)
+    R--&gt;&gt;P: (vacío)
+    P-&gt;&gt;CS: listar()
+    CS-&gt;&gt;DB: SELECT … FROM categorias
+    DB--&gt;&gt;CS: filas
+    CS--&gt;&gt;P: List~CategoriaResponse~
+    P-&gt;&gt;R: SET categorias (con TTL)
+  else acierto
+    R--&gt;&gt;P: List~CategoriaResponse~
+    Note over CS,DB: ni el servicio ni Oracle se ejecutan
+  end
+  P--&gt;&gt;CC: lista
+  Note over P,R: crear, actualizar o eliminar una categoría → @CacheEvict
+</code></pre></div></div>
+<h2>10. Despliegue</h2>
+<p>Así queda la pila de producción que se arma en la semana 13 con Docker Compose.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart LR
+  B["Navegador"] --&gt;|"HTTP"| N["frontend · nginx&lt;br/&gt;SPA compilada"]
+  N --&gt;|"/api → proxy"| A["backend · Spring Boot&lt;br/&gt;perfil prod"]
+  A --&gt;|"JDBC"| O[("oracle&lt;br/&gt;Oracle Free 23")]
+  A --&gt;|"caché"| RD[("redis")]
+</code></pre></div></div>
+<h2>11. En qué semana nace cada pieza</h2>
+<table>
+<thead>
+<tr>
+<th>Pieza</th>
+<th align="center">Semana</th>
+<th>Rama</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Proyecto, capas, <code>Categoria</code>, <code>Producto</code> (solo lectura)</td>
+<td align="center">1</td>
+<td><code>semana-01</code></td>
+</tr>
+<tr>
+<td>CRUD de productos, validación, <code>GlobalExceptionHandler</code>, MapStruct</td>
+<td align="center">2</td>
+<td><code>semana-02</code></td>
+</tr>
+<tr>
+<td><code>Producto</code> → <code>Categoria</code>, CRUD de categorías, 409, N+1</td>
+<td align="center">3</td>
+<td><code>semana-03</code></td>
+</tr>
+<tr>
+<td>Módulo <code>ventas</code>: <code>Venta</code> / <code>DetalleVenta</code>, transacción y rollback</td>
+<td align="center">4</td>
+<td><code>semana-04</code></td>
+</tr>
+<tr>
+<td>Paginación, reportes JPQL, CORS</td>
+<td align="center">5</td>
+<td><code>semana-05</code></td>
+</tr>
+<tr>
+<td>SPA Angular: core, layout, categorías</td>
+<td align="center">7</td>
+<td><code>semana-07</code></td>
+</tr>
+<tr>
+<td>Productos en la SPA (tabla dependiente)</td>
+<td align="center">8</td>
+<td><code>semana-08</code></td>
+</tr>
+<tr>
+<td>Formulario de venta cabecera–detalle, anular, reporte</td>
+<td align="center">9</td>
+<td><code>semana-09</code></td>
+</tr>
+<tr>
+<td>Seguridad JWT propia en el backend: <code>Usuario</code>, <code>Rol</code>, roles</td>
+<td align="center">10</td>
+<td><code>semana-10</code></td>
+</tr>
+<tr>
+<td>Login, interceptor con refresh y guards en la SPA</td>
+<td align="center">11</td>
+<td><code>semana-11</code></td>
+</tr>
+<tr>
+<td>Caché Redis, perfil prod, Docker</td>
+<td align="center">13</td>
+<td><code>semana-13</code></td>
+</tr>
+<tr>
+<td>Pruebas de integración y estabilización</td>
+<td align="center">14</td>
+<td><code>semana-14</code></td>
+</tr>
+</tbody>
+</table>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/diagramas.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

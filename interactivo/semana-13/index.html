@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 13 · Optimización y preparación para producción · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Sigue al Sistema de Ventas desde docker compose hasta la caché de Redis, juega con un simulador de caché (aciertos, TTL, invalidación, Redis caído) y arma el docker compose con sus healthchecks.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .conector { stroke: var(--borde); stroke-width: 2; fill: none; }
+    .diagrama .conector.activa { stroke: var(--acento); stroke-width: 3; }
+    .diagrama .zona { fill: none; stroke: var(--texto-suave); stroke-width: 1.5; stroke-dasharray: 7 5; }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 11px; font-family: var(--fuente); }
+    .diagrama .puerto rect { fill: var(--aviso-suave); stroke: var(--aviso); stroke-width: 1.5; }
+    .diagrama .puerto text { fill: var(--texto); font-size: 11px; font-family: var(--mono); font-weight: 700; text-anchor: middle; }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .nodo.ok rect { fill: var(--ok-suave); stroke: var(--ok); stroke-width: 2.5; }
+    [hidden] { display: none !important; }
+    pre.compacto { white-space: pre-wrap; word-break: break-word; }
+    main :not(pre) > code { overflow-wrap: anywhere; }
+    .lab .opciones code { white-space: normal; overflow-wrap: anywhere; }
+    .lab select { width: 100%; max-width: 100%; }
+    .grupo-botones { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .9rem; }
+    .grupo-botones .boton { font-family: var(--mono); font-size: .8rem; }
+    .interruptor { display: flex; gap: .5rem; align-items: flex-start; font-size: .92rem; margin: .2rem 0 .6rem; }
+    .interruptor input { accent-color: var(--acento); width: 18px; height: 18px; margin-top: .2rem; flex: none; }
+    .reloj { font-family: var(--mono); font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .fila-estado { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; margin-bottom: .4rem; }
+    .chip { display: inline-block; padding: .1rem .6rem; border-radius: 999px; font-size: .8rem; border: 1px solid var(--borde); }
+    .chip.si { border-color: var(--ok); background: var(--ok-suave); }
+    .chip.no { border-color: var(--error); background: var(--error-suave); }
+    .chip.neutro { background: var(--superficie-2); }
+    .contadores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .4rem 0 .8rem; }
+    .contadores div { background: var(--superficie-2); border-radius: 8px; padding: .4rem .5rem; text-align: center; font-size: .78rem; color: var(--texto-suave); }
+    .contadores strong { display: block; font-size: 1.35rem; color: var(--texto); font-variant-numeric: tabular-nums; }
+    .tabla-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .almacen { width: 100%; border-collapse: collapse; font-size: .78rem; margin: .2rem 0 .8rem; }
+    .almacen th, .almacen td { text-align: left; padding: .28rem .4rem; border-bottom: 1px solid var(--borde); font-family: var(--mono); overflow-wrap: anywhere; vertical-align: top; }
+    .almacen th { font-family: var(--fuente); color: var(--texto-suave); font-size: .74rem; }
+    .almacen tr.vieja td { background: var(--aviso-suave); }
+    .almacen tr.nueva td { background: color-mix(in srgb, var(--acento-suave) 60%, transparent); }
+    .almacen td:nth-child(2) { white-space: nowrap; }
+    .almacen td:first-child { min-width: 9rem; }
+    .almacen td.vacio { font-family: var(--fuente); color: var(--texto-suave); font-style: italic; }
+    .ps { min-width: 520px; }
+    .claves { min-width: 560px; }
+    pre.log { max-height: 220px; overflow: auto; font-size: .74rem; }
+    .cadena { list-style: none; padding: 0; margin: .3rem 0 .9rem; }
+    .cadena li { padding: .35rem .6rem; border-left: 3px solid var(--borde); margin-bottom: .25rem; background: var(--superficie-2); border-radius: 0 6px 6px 0; font-size: .86rem; }
+    .cadena li.pasa { border-left-color: var(--ok); }
+    .cadena li.desvia { border-left-color: var(--aviso); }
+    .cadena li.corta { border-left-color: var(--error); }
+    .cadena li.info { border-left-color: var(--acento); }
+    pre.yaml { font-size: .76rem; }
+    pre.yaml mark { background: rgb(253 224 71 / 35%); color: inherit; border-radius: 3px; }
+    .referencia { width: 100%; min-width: 480px; border-collapse: collapse; font-size: .82rem; }
+    .referencia th, .referencia td { padding: .3rem .45rem; border-bottom: 1px solid var(--borde); text-align: right; }
+    .referencia th:first-child, .referencia td:first-child { text-align: left; font-family: var(--mono); font-size: .76rem; }
+    details.nota { margin-top: .8rem; }
+    details.nota summary { cursor: pointer; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 3 · Semana 13 · <span data-dato="fecha"></span></span>
+      <h1>Optimización y preparación para producción</h1>
+      <p>Sigue al Sistema de Ventas desde <code>docker compose up</code> hasta la caché de Redis: nginx en la puerta, el backend en la red interna, Oracle y Redis detrás. Después juega con la caché (aciertos, TTL, invalidación y Redis caído) y arma el <code>compose.yml</code> para ver en qué orden arranca todo.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-13</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. De tu laptop a producción</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. El círculo es lo que viaja en cada paso; su color dice qué es.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama del despliegue (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 900 300" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Despliegue del Sistema de Ventas con docker compose</title>
+          <desc id="svg-desc">A la izquierda, el navegador. Dentro de un recuadro punteado, la red interna de compose: el frontend con nginx, que es lo único publicado en el puerto 8088; el backend Spring Boot; y, a la derecha, Redis arriba y Oracle abajo, ambos conectados solo al backend.</desc>
+          <rect class="zona" x="192" y="12" width="698" height="276" rx="14"></rect>
+          <text class="rotulo" x="216" y="32">Red interna de compose · proyecto sales-prod</text>
+          <text class="rotulo" x="216" y="278">Sin puertos publicados: 8080, 1521 y 6379 solo existen aquí dentro</text>
+          <g data-conectores></g>
+          <g data-nodos></g>
+          <g class="puerto" aria-hidden="true">
+            <rect x="170" y="137" width="46" height="26" rx="6"></rect>
+            <text x="193" y="154">8088</text>
+          </g>
+          <g class="paquete" data-paquete>
+            <circle r="16" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>GET</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Simulador de caché ===================== -->
+    <section id="laboratorio" aria-labelledby="t-lab">
+      <h2 id="t-lab">2. Laboratorio: simulador de caché</h2>
+      <p class="bajada">Envía peticiones, adelanta el reloj, apaga Redis o cambia <code>spring.cache.type</code>. Los nombres de las claves, los TTL, los mensajes del log y las respuestas son los del <code>sales-backend</code> real de la rama <code>semana-13</code>. Las líneas que empiezan con <code>#</code> son explicaciones, no salen en el log.</p>
+
+      <div class="rejilla-2 lab">
+        <div class="tarjeta">
+          <fieldset class="campo">
+            <legend><code>spring.cache.type</code> (al cambiarlo, el backend se reinicia)</legend>
+            <div class="opciones" data-modo>
+              <label><input type="radio" name="modo" value="redis" checked> <code>redis</code> (dev y prod)</label>
+              <label><input type="radio" name="modo" value="none"> <code>none</code> (el "antes" de la medición)</label>
+              <label><input type="radio" name="modo" value="simple"> <code>simple</code> (perfil <code>test</code>: mapa en memoria)</label>
+            </div>
+          </fieldset>
+
+          <label class="interruptor"><input type="checkbox" data-redis checked> <span>El contenedor <code>sales-redis</code> responde</span></label>
+
+          <div class="campo">
+            <label for="lab-id">Id de categoría para <code>GET</code> y <code>PUT</code></label>
+            <select id="lab-id" data-id>
+              <option value="1">1 · Bebidas</option>
+              <option value="2">2 · Abarrotes</option>
+              <option value="3">3 · Limpieza</option>
+              <option value="4" selected>4 · Lácteos</option>
+            </select>
+          </div>
+
+          <h3>Peticiones (como <code>admin</code>)</h3>
+          <div class="grupo-botones">
+            <button class="boton" type="button" data-op="listar">GET /categorias</button>
+            <button class="boton" type="button" data-op="obtener">GET /categorias/{id}</button>
+            <button class="boton" type="button" data-op="reporte">GET /ventas/reporte (nov.)</button>
+            <button class="boton" type="button" data-op="put">PUT /categorias/{id}</button>
+            <button class="boton" type="button" data-op="venta">POST /ventas</button>
+          </div>
+
+          <h3>Reloj</h3>
+          <div class="grupo-botones">
+            <button class="boton" type="button" data-reloj-mas="60">+1 min</button>
+            <button class="boton" type="button" data-reloj-mas="600">+10 min</button>
+            <button class="boton" type="button" data-reloj-mas="1800">+30 min</button>
+            <button class="boton" type="button" data-reiniciar-cache>Empezar de nuevo</button>
+          </div>
+
+          <details class="nota">
+            <summary>Mediciones reales de la rama (10 GET seguidos)</summary>
+            <div class="tabla-scroll">
+              <table class="referencia">
+                <thead><tr><th>Endpoint</th><th>SQL sin caché</th><th>SQL con Redis</th><th>Prom. sin</th><th>Prom. con</th></tr></thead>
+                <tbody>
+                  <tr><td>/api/v1/categorias</td><td>10</td><td>1</td><td>6.5 ms</td><td>5.5 ms</td></tr>
+                  <tr><td>/api/v1/categorias/1</td><td>10</td><td>1</td><td>5.5 ms</td><td>4.1 ms</td></tr>
+                  <tr><td>/api/v1/ventas/reporte</td><td>20</td><td>2</td><td>7.3 ms</td><td>5.4 ms</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="bajada">Con <code>ab -n 2000 -c 20</code>: 2304.27 → 4249.32 req/s y p99 34 → 10 ms. Con Redis detenido: <code>200 0.533350s</code> por petición (el <code>timeout: 500ms</code> de Lettuce).</p>
+          </details>
+        </div>
+
+        <div class="tarjeta">
+          <div class="fila-estado">
+            <span>Reloj: <span class="reloj" data-reloj>00:00</span></span>
+            <span class="chip" data-chip-redis></span>
+            <span class="chip neutro" data-chip-modo></span>
+          </div>
+          <div class="contadores">
+            <div><strong data-cont-sql>0</strong>SQL de lectura a Oracle</div>
+            <div><strong data-cont-hit>0</strong>aciertos (hit)</div>
+            <div><strong data-cont-miss>0</strong>fallos (miss)</div>
+          </div>
+
+          <h3 data-titulo-almacen>Redis · <code>redis-cli --scan --pattern "sales::*"</code></h3>
+          <div class="tabla-scroll">
+            <table class="almacen claves">
+              <thead><tr><th scope="col">Clave</th><th scope="col">TTL</th><th scope="col">Valor (JSON)</th></tr></thead>
+              <tbody data-almacen></tbody>
+            </table>
+          </div>
+
+          <h3>Última respuesta</h3>
+          <div aria-live="polite">
+            <div class="http-linea" data-resp-estado></div>
+            <pre class="compacto" data-resp-cuerpo></pre>
+            <p class="bajada" data-leccion></p>
+          </div>
+
+          <h3>Log del backend</h3>
+          <pre class="compacto log" data-log tabindex="0" aria-label="Log del backend"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Constructor del compose ===================== -->
+    <section id="compose" aria-labelledby="t-compose">
+      <h2 id="t-compose">3. Laboratorio: arma el <code>docker compose</code></h2>
+      <p class="bajada">Elige cómo preparas <code>deploy/</code> y cómo escribes los servicios <code>backend</code> y <code>frontend</code>; luego pulsa <strong>docker compose up -d</strong>. Las líneas resaltadas en amarillo son las que se apartan del <code>compose.yml</code> de la rama.</p>
+
+      <div class="rejilla-2 lab">
+        <form class="tarjeta" data-compose onsubmit="return false">
+          <fieldset class="campo">
+            <legend>Antes de levantar</legend>
+            <label class="interruptor"><input type="checkbox" name="env" checked> <span>Copiaste <code>.env.example</code> a <code>.env</code> (define <code>DB_PASSWORD</code>)</span></label>
+            <label class="interruptor"><input type="checkbox" name="claves" checked> <span>Ejecutaste <code>./generar-claves.sh</code> (crea <code>secrets/jwt-*.pem</code>)</span></label>
+          </fieldset>
+
+          <fieldset class="campo">
+            <legend><code>backend.depends_on.oracle.condition</code></legend>
+            <div class="opciones">
+              <label><input type="radio" name="deporacle" value="healthy" checked> <code>service_healthy</code></label>
+              <label><input type="radio" name="deporacle" value="started"> <code>service_started</code></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="campo">
+            <legend>Healthcheck del backend</legend>
+            <div class="opciones">
+              <label><input type="radio" name="health" value="readiness" checked> <code>/actuator/health/readiness</code> (readinessState + db)</label>
+              <label><input type="radio" name="health" value="health"> <code>/actuator/health</code> (todo, incluido Redis)</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="campo">
+            <legend><code>frontend.depends_on.backend.condition</code></legend>
+            <div class="opciones">
+              <label><input type="radio" name="depfront" value="healthy" checked> <code>service_healthy</code></label>
+              <label><input type="radio" name="depfront" value="started"> <code>service_started</code></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="campo">
+            <legend>Más del backend</legend>
+            <label class="interruptor"><input type="checkbox" name="tz" checked> <span><code>TZ: America/Lima</code></span></label>
+            <div class="opciones">
+              <label><input type="radio" name="puertos" value="no" checked> Sin <code>ports</code> (solo nginx llega a él)</label>
+              <label><input type="radio" name="puertos" value="si"> <code>ports: ["8080:8080"]</code></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="campo">
+            <legend>Y después del arranque…</legend>
+            <label class="interruptor"><input type="checkbox" name="rediscae"> <span>Redis se cae a media mañana</span></label>
+          </fieldset>
+
+          <div class="grupo-botones">
+            <button class="boton primario" type="button" data-compose-up>▶ docker compose up -d</button>
+            <button class="boton" type="button" data-compose-reset>Volver al de la rama</button>
+          </div>
+        </form>
+
+        <div class="tarjeta">
+          <h3>Lo que pasa</h3>
+          <div data-c-resumen aria-live="polite"></div>
+          <ol class="cadena" data-c-linea></ol>
+          <h3><code>docker compose ps</code></h3>
+          <div class="tabla-scroll">
+            <table class="almacen ps">
+              <thead><tr><th scope="col">NAME</th><th scope="col">IMAGE</th><th scope="col">STATUS</th><th scope="col">PORTS</th></tr></thead>
+              <tbody data-c-ps></tbody>
+            </table>
+          </div>
+          <h3>Tu <code>deploy/compose.yml</code> (extracto)</h3>
+          <pre class="yaml" data-c-yaml tabindex="0" aria-label="Extracto del compose.yml generado"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 4. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">4. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 13;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre class="compacto"><code>' + esc(texto) + '</code></pre>';
+    }
+
+    // =====================================================================
+    // 1. Recorrido
+    // =====================================================================
+    var nodos = [
+      { id: 'nav', x: 15, y: 115, w: 130, h: 70, titulo: 'Navegador', sub: 'localhost:8088' },
+      { id: 'ngx', x: 230, y: 115, w: 150, h: 70, titulo: 'frontend · nginx', sub: 'SPA + proxy /api/' },
+      { id: 'be', x: 430, y: 115, w: 170, h: 70, titulo: 'backend', sub: 'Spring Boot · prod · :8080' },
+      { id: 'rd', x: 680, y: 48, w: 185, h: 64, titulo: 'Redis', sub: 'caché · 64 MB · :6379' },
+      { id: 'or', x: 680, y: 188, w: 185, h: 64, titulo: 'Oracle', sub: 'FREEPDB1 · volumen · :1521' }
+    ];
+    var conectores = {
+      'nav-ngx': 'M145,150 L230,150',
+      'ngx-be': 'M380,150 L430,150',
+      'be-rd': 'M600,135 L680,82',
+      'be-or': 'M600,165 L680,218'
+    };
+    var posPaquete = { nav: [80, 96], ngx: [305, 96], be: [515, 96], rd: [645, 60], or: [645, 240] };
+
+    var gNodos = document.querySelector('[data-nodos]');
+    var gCon = document.querySelector('[data-conectores]');
+    var refNodo = {}, refCon = {};
+
+    nodos.forEach(function (n) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo');
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', n.x); r.setAttribute('y', n.y);
+      r.setAttribute('width', n.w); r.setAttribute('height', n.h); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', n.x + n.w / 2); t.setAttribute('y', n.y + n.h / 2 - 3); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', n.x + n.w / 2); s.setAttribute('y', n.y + n.h / 2 + 15); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo[n.id] = g;
+    });
+    Object.keys(conectores).forEach(function (k) {
+      var p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', conectores[k]);
+      p.setAttribute('class', 'conector');
+      gCon.appendChild(p);
+      refCon[k] = p;
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var colores = { peticion: 'var(--acento)', docker: '#0f766e', sql: '#7c3aed', cache: 'var(--ok)', error: 'var(--error)', aviso: 'var(--aviso)' };
+
+    var pasos = [
+      { titulo: 'Construir las imágenes (multi-etapa)', activos: ['ngx', 'be'], con: [], en: 'be', carga: 'docker', etiqueta: 'build',
+        html: '<p><code>docker compose up -d --build</code> construye dos imágenes. Cada Dockerfile compila en una etapa grande y copia <strong>solo el resultado</strong> a una pequeña:</p>' +
+          '<ul><li><strong>backend</strong>: JDK 21 + Maven → jar en capas → JRE 21 Alpine con el usuario <code>sales</code>. <strong>468 MB</strong> (la etapa de build pesaba 1.27 GB).</li>' +
+          '<li><strong>frontend</strong>: Node 22 + <code>ng build</code> → nginx 1.27 Alpine con 1.24 MB de SPA. <strong>77.4 MB</strong> (la etapa de build: 1.06 GB).</li></ul>' +
+          codigo('sales-backend/Dockerfile (extracto)', 'FROM eclipse-temurin:21-jdk-alpine AS build\n...\nRUN ./mvnw -B -q package -DskipTests \\\n && java -Djarmode=tools -jar target/sales-backend-*.jar extract --layers --launcher --destination extraido\n\nFROM eclipse-temurin:21-jre-alpine\nRUN addgroup -S sales && adduser -S -G sales sales\nCOPY --from=build /workspace/extraido/dependencies/ ./\n...\nUSER sales') },
+      { titulo: 'El orden de arranque lo deciden los healthchecks', activos: ['rd', 'or'], con: [], en: 'or', carga: 'docker', etiqueta: 'up',
+        html: '<p>Oracle y Redis arrancan primero porque no dependen de nadie. El backend espera a que los dos estén <strong>healthy</strong> (<code>healthcheck.sh</code> y <code>redis-cli ping</code>), y el frontend espera al backend.</p>' +
+          codigo('deploy/compose.yml', 'backend:\n  depends_on:\n    oracle:\n      condition: service_healthy\n    redis:\n      condition: service_healthy\nfrontend:\n  depends_on:\n    backend:\n      condition: service_healthy') +
+          '<p>Con la pila detenida y el volumen de Oracle ya creado, la rama midió <code>real 27.25</code> s hasta tener los cuatro servicios <code>(healthy)</code>.</p>' },
+      { titulo: 'El backend arranca con el perfil prod', activos: ['be'], con: [], en: 'be', carga: 'docker', etiqueta: 'prod',
+        html: '<p>La imagen es la misma que podrías usar en cualquier servidor: lo que cambia llega por <strong>variables de entorno</strong> y <strong>secretos</strong>. Si falta <code>DB_PASSWORD</code>, no arranca.</p>' +
+          codigo('deploy/compose.yml (backend.environment)', 'SPRING_PROFILES_ACTIVE: prod\nTZ: America/Lima\nDB_HOST: oracle\nDB_PASSWORD: ${DB_PASSWORD}\nREDIS_HOST: redis\nSALES_JWT_CLAVEPRIVADA: file:/run/secrets/jwt-private.pem\nSALES_JWT_CLAVEPUBLICA: file:/run/secrets/jwt-public.pem') +
+          codigo('docker compose logs backend', 'Started SalesBackendApplication in 4.901 seconds (process running for 5.128)') +
+          '<p>Su healthcheck pregunta por <code>/actuator/health/readiness</code> (la app arrancó <em>y</em> Oracle responde) → <code>{"status":"UP"}</code>.</p>' },
+      { titulo: 'El navegador pide la SPA: index.html nunca se cachea', activos: ['nav', 'ngx'], con: ['nav-ngx'], en: 'ngx', carga: 'peticion', etiqueta: 'GET /',
+        html: '<p>Solo el puerto <strong>8088</strong> está publicado: el navegador habla únicamente con nginx. <code>/ventas/10</code> no es un archivo, así que nginx responde <code>index.html</code> (<em>fallback</em>) y el router de Angular resuelve la ruta.</p>' +
+          codigo('curl -s -I http://localhost:8088/', 'HTTP/1.1 200 OK\nContent-Type: text/html\nCache-Control: no-cache\nX-Content-Type-Options: nosniff\nX-Frame-Options: DENY') +
+          '<p><code>no-cache</code>: en cada visita el navegador pregunta otra vez, así descubre los nombres (con hash) de la versión nueva.</p>' },
+      { titulo: 'main-J5APWYWE.js: un año en caché y con gzip', activos: ['nav', 'ngx'], con: ['nav-ngx'], en: 'nav', carga: 'cache', etiqueta: 'JS',
+        html: '<p>Los archivos con hash en el nombre se pueden guardar <strong>un año</strong>: si el contenido cambia, cambia el nombre.</p>' +
+          codigo('curl -s -I -H "Accept-Encoding: gzip" http://localhost:8088/main-J5APWYWE.js', 'HTTP/1.1 200 OK\nCache-Control: public, max-age=31536000, immutable\nContent-Encoding: gzip') +
+          '<p>344128 bytes sin comprimir, <strong>106943</strong> con gzip. Y <code>main</code> ya bajó de 503.73 a <strong>344.13 kB</strong>: <code>MatSnackBar</code> (con el overlay de CDK) ya no viaja en el bundle inicial. Un <code>/main-NOEXISTE.js</code> responde <strong>404</strong>, no <code>index.html</code>.</p>' },
+      { titulo: 'Login por el mismo origen: nginx reenvía /api', activos: ['nav', 'ngx', 'be'], con: ['nav-ngx', 'ngx-be'], en: 'be', carga: 'peticion', etiqueta: 'POST',
+        html: '<p>La SPA de producción se compiló con <code>apiBaseUrl: \'\'</code>: llama a <code>/api/v1/auth/login</code> en su <strong>mismo origen</strong> y nginx lo reenvía a <code>http://backend:8080</code>. Sin CORS y sin preflight.</p>' +
+          codigo('sales-frontend/nginx.conf', 'resolver 127.0.0.11 valid=10s ipv6=off;\nlocation /api/ {\n    set $backend ${BACKEND_URL};   # http://backend:8080 (envsubst al arrancar)\n    proxy_pass $backend;\n    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    proxy_set_header X-Forwarded-Proto $scheme;\n}') +
+          '<p>Con base vacía, <code>startsWith(\'\')</code> sería siempre <code>true</code> y el Bearer viajaría a cualquier dominio. Por eso el interceptor usa <code>rutaDelBackend</code>: solo rutas que empiezan con <code>/</code> y no con <code>//</code>.</p>' },
+      { titulo: 'Primer GET /categorias: fallo (miss) → Oracle → Redis', activos: ['be', 'rd', 'or'], con: ['ngx-be', 'be-rd', 'be-or'], en: 'or', carga: 'sql', etiqueta: 'SQL',
+        html: '<p>El proxy de caché busca <code>sales::categorias::SimpleKey []</code> en Redis. No está: ejecuta <code>listar()</code>, que consulta Oracle, y guarda el resultado <strong>después del commit</strong> (<code>transactionAware</code>) con un TTL de 30 minutos.</p>' +
+          codigo('docker compose logs backend (una línea JSON por evento)', '{"@timestamp":"2026-12-07T23:55:25.601354553Z","log":{"level":"INFO","logger":"pe.edu.upeu.sales.catalogo.categoria.service.CategoriaServiceImpl"},...,"message":"Listando categorías - consulta real a la base","traceId":"16eb91c2-d2b8-44ac-b493-ffbf043a4d75","ecs":{"version":"8.11"}}') },
+      { titulo: 'Segundo GET: acierto (hit), cero SQL', activos: ['be', 'rd'], con: ['ngx-be', 'be-rd'], en: 'rd', carga: 'cache', etiqueta: 'HIT',
+        html: '<p>Ahora la clave existe: el proxy devuelve el JSON de Redis y <code>CategoriaServiceImpl.listar()</code> <strong>ni se ejecuta</strong>. En la rama, 3 GET seguidos dieron <strong>1</strong> sola línea <em>consulta real a la base</em>.</p>' +
+          codigo('docker compose exec redis redis-cli GET "sales::categorias::SimpleKey []"', '[{"id":1,"nombre":"Bebidas","descripcion":"Gaseosas, jugos y agua"},{"id":2,"nombre":"Abarrotes",...},{"id":3,"nombre":"Limpieza",...},{"id":4,"nombre":"Lácteos","descripcion":"Leche, yogurt y quesos"}]') +
+          '<p>Es JSON del tipo exacto (<code>JacksonJsonRedisSerializer</code> + <code>JavaType</code>), sin <code>@class</code>. Con carga (<code>ab -c 20</code>) esto llevó el throughput de 2304 a <strong>4249</strong> req/s.</p>' },
+      { titulo: 'El reporte: TTL de 2 minutos y se vacía con cada venta', activos: ['be', 'rd'], con: ['be-rd'], en: 'rd', carga: 'cache', etiqueta: 'TTL',
+        html: '<p>El reporte se cachea por <code>(desde, hasta)</code>. Cada venta nueva o anulada lo vacía entero (<code>allEntries = true</code>), y aun así su TTL es corto por si una invalidación falla.</p>' +
+          codigo('redis-cli --scan --pattern "sales::*"   (antes y después de POST /api/v1/ventas)', 'sales::categorias::SimpleKey []\nsales::reporte-ventas::SimpleKey [2026-12-07, 2026-12-07]\n\n# POST /api/v1/ventas (supervisor) -> 201\nsales::categorias::SimpleKey []') +
+          '<p>Ojo con el <strong>espacio</strong> después de la coma en la clave: sin él, <code>TTL</code> responde <code>-2</code> (no existe).</p>' },
+      { titulo: 'PUT /categorias/4: invalidar después del commit', activos: ['be', 'rd', 'or'], con: ['ngx-be', 'be-or', 'be-rd'], en: 'rd', carga: 'aviso', etiqueta: 'DEL',
+        html: '<p><code>actualizar(4, ...)</code> tiene <code>@Caching</code> con dos <code>@CacheEvict</code>: borra <strong>toda</strong> la caché <code>categorias</code> y solo <code>categoria::4</code>. La categoría 1 sigue cacheada.</p>' +
+          codigo('docker exec sales-redis redis-cli --scan --pattern "sales::categ*"   (después del PUT)', 'sales::categoria::1') +
+          '<p>El siguiente <code>GET /categorias</code> es un fallo: vuelve a Oracle y la clave reaparece.</p>' },
+      { titulo: 'Redis se cae: la API sigue respondiendo', activos: ['be', 'or'], con: ['ngx-be', 'be-or'], en: 'rd', carga: 'error', etiqueta: '✕', caido: 'rd',
+        html: '<p>El <code>CacheErrorHandler</code> de <code>CacheConfig</code> registra un <code>WARN</code> y deja ejecutar el método contra Oracle. Cada petición paga el <code>timeout: 500ms</code> de Lettuce:</p>' +
+          codigo('curl ... /api/v1/categorias   (con sales-redis detenido)', '200 0.533350s\n200 0.528219s\n\nWARN  pe.edu.upeu.sales.CacheConfig - Caché \'categorias\' no disponible al leer SimpleKey []: Redis command timed out. Se consulta la base.') +
+          '<p><code>readiness</code> es <code>readinessState,db</code>, sin Redis: el backend sigue <strong>healthy</strong>. La caché es una copia, no la fuente de verdad.</p>' },
+      { titulo: 'Lo que NO se ve desde afuera', activos: ['nav', 'ngx'], con: ['nav-ngx'], en: 'ngx', carga: 'aviso', etiqueta: '200?',
+        html: '<p>En producción, Swagger, <code>/v3/api-docs</code>, <code>/actuator/metrics</code> y <code>/actuator/env</code> no existen, y el backend no tiene puerto publicado. Pero cuidado con esta trampa:</p>' +
+          codigo('curl -s -i http://localhost:8088/swagger-ui.html', 'HTTP/1.1 200 OK\nContent-Type: text/html\n    <title>Sistema de Ventas</title>') +
+          '<p>Ese 200 es el <code>index.html</code> de la SPA (fallback de nginx). Dentro de la red, el backend responde <strong>404</strong>. Revisa siempre el <code>Content-Type</code>. 🎯</p>' }
+    ];
+
+    function mostrar(i, paso) {
+      nodos.forEach(function (n) {
+        var g = refNodo[n.id];
+        g.classList.toggle('activo', paso.activos.indexOf(n.id) >= 0 && paso.caido !== n.id);
+        g.classList.toggle('error', paso.caido === n.id);
+      });
+      Object.keys(refCon).forEach(function (k) { refCon[k].classList.toggle('activa', paso.con.indexOf(k) >= 0); });
+      var p = posPaquete[paso.en];
+      paquete.setAttribute('transform', 'translate(' + p[0] + ',' + p[1] + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // =====================================================================
+    // 2. Simulador de caché
+    // =====================================================================
+    var CATS = {
+      1: ['Bebidas', 'Gaseosas, jugos y agua'],
+      2: ['Abarrotes', 'Arroz, azúcar, aceite y menestras'],
+      3: ['Limpieza', 'Detergentes y artículos de aseo'],
+      4: ['Lácteos', 'Leche, yogurt y quesos']
+    };
+    function jsonCat(id) { return '{"id":' + id + ',"nombre":"' + CATS[id][0] + '","descripcion":"' + CATS[id][1] + '"}'; }
+    var LISTA = '[' + [1, 2, 3, 4].map(jsonCat).join(',') + ']';
+    var REPORTE = '{"desde":"2026-11-01","hasta":"2026-11-30","agregado":{...},"ventas":[...]}';
+    var VENTA = '{"id":8,"fecha":"2026-12-07T18:54:24.546650969","estado":"REGISTRADA","total":25.5,"vendedor":"vendedor","detalles":[...]}';
+    var TTL = { 'categorias': 1800, 'categoria': 1800, 'reporte-ventas': 120 };
+    var CLAVE_SIMPLE = { listar: 'SimpleKey []', reporte: 'SimpleKey [2026-11-01, 2026-11-30]' };
+    var LOG_CAT = 'p.e.u.s.c.c.s.CategoriaServiceImpl';
+    var LOG_VEN = 'p.e.u.s.v.v.s.VentaServiceImpl';
+    var LOG_CFG = 'pe.edu.upeu.sales.CacheConfig';
+
+    var ui = {
+      modo: document.querySelector('[data-modo]'),
+      redis: document.querySelector('[data-redis]'),
+      id: document.querySelector('[data-id]'),
+      reloj: document.querySelector('[data-reloj]'),
+      chipRedis: document.querySelector('[data-chip-redis]'),
+      chipModo: document.querySelector('[data-chip-modo]'),
+      sql: document.querySelector('[data-cont-sql]'),
+      hit: document.querySelector('[data-cont-hit]'),
+      miss: document.querySelector('[data-cont-miss]'),
+      titulo: document.querySelector('[data-titulo-almacen]'),
+      almacen: document.querySelector('[data-almacen]'),
+      estado: document.querySelector('[data-resp-estado]'),
+      cuerpo: document.querySelector('[data-resp-cuerpo]'),
+      leccion: document.querySelector('[data-leccion]'),
+      log: document.querySelector('[data-log]')
+    };
+
+    var st;
+    function inicial() {
+      st = { t: 0, modo: 'redis', redis: true, enRedis: {}, enMemoria: {}, sql: 0, hit: 0, miss: 0, log: [], ultima: null };
+      ui.redis.checked = true;
+      ui.modo.querySelector('input[value="redis"]').checked = true;
+      ui.estado.innerHTML = '<span>Aún no envías ninguna petición.</span>';
+      ui.cuerpo.textContent = '';
+      ui.leccion.textContent = '💡 Empieza con dos GET /categorias seguidos y mira los contadores y la tabla de Redis.';
+    }
+
+    function hora() {
+      var base = 10 * 3600 + st.t; // 10:00:00 + reloj
+      var h = Math.floor(base / 3600) % 24, m = Math.floor(base / 60) % 60, s = base % 60;
+      return '2026-12-07 ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '.000';
+    }
+    function log(nivel, logger, mensaje) { st.log.push(hora() + ' ' + (nivel + '  ').slice(0, 5) + ' ' + logger + ' - ' + mensaje); }
+    function nota(texto) { st.log.push('# ' + texto); }
+
+    function claveRedis(cache, simple) { return 'sales::' + cache + '::' + simple; }
+    function almacenActivo() { return st.modo === 'simple' ? st.enMemoria : st.enRedis; }
+
+    function purgar() {
+      Object.keys(st.enRedis).forEach(function (k) {
+        if (st.t >= st.enRedis[k].expira) {
+          delete st.enRedis[k];
+          if (st.redis) nota('venció el TTL de ' + k + ': Redis la borró sola');
+        }
+      });
+    }
+
+    function datosLectura(op, id) {
+      if (op === 'listar') return { cache: 'categorias', simple: CLAVE_SIMPLE.listar, sql: 1, cuerpo: LISTA, logger: LOG_CAT, msg: 'Listando categorías - consulta real a la base', ruta: 'GET /api/v1/categorias' };
+      if (op === 'obtener') return { cache: 'categoria', simple: String(id), sql: 1, cuerpo: jsonCat(id), logger: LOG_CAT, msg: 'Obteniendo categoría id=' + id + ' - consulta real a la base', ruta: 'GET /api/v1/categorias/' + id };
+      return { cache: 'reporte-ventas', simple: CLAVE_SIMPLE.reporte, sql: 2, cuerpo: REPORTE, logger: LOG_VEN, msg: 'Reporte de ventas 2026-11-01..2026-11-30 - consulta real a la base', ruta: 'GET /api/v1/ventas/reporte?desde=2026-11-01&hasta=2026-11-30' };
+    }
+
+    function responder(codigo, detalle, cuerpo, leccion) {
+      var texto = { 200: 'OK', 201: 'Created' }[codigo];
+      ui.estado.innerHTML = '<span class="c' + String(codigo)[0] + '">HTTP/1.1 ' + codigo + ' ' + texto + '</span> · <span>' + esc(detalle) + '</span>';
+      ui.cuerpo.textContent = cuerpo;
+      ui.leccion.textContent = '💡 ' + leccion;
+    }
+
+    function leer(op, id) {
+      purgar();
+      var d = datosLectura(op, id);
+      st.log.push('');
+      nota(d.ruta);
+      if (st.modo === 'none') {
+        st.sql += d.sql;
+        log('INFO', d.logger, d.msg);
+        responder(200, 'sin caché: el método se ejecutó (' + d.sql + ' SQL)', d.cuerpo,
+          'Con spring.cache.type=none las anotaciones se ignoran: cada petición va a Oracle. Es el "antes" de la medición (10 GET = ' + (10 * d.sql) + ' SQL).');
+        return;
+      }
+      if (st.modo === 'redis' && !st.redis) {
+        st.sql += d.sql;
+        log('WARN', LOG_CFG, 'Caché \'' + d.cache + '\' no disponible al leer ' + d.simple + ': Redis command timed out. Se consulta la base.');
+        log('INFO', d.logger, d.msg);
+        responder(200, 'Redis no responde · ≈0.53 s (timeout de 500 ms)', d.cuerpo,
+          'La API sigue respondiendo gracias al CacheErrorHandler, pero cada petición espera el timeout de Lettuce y va a Oracle. Sin "timeout: 500ms", esperaría 60 s.');
+        return;
+      }
+      var almacen = almacenActivo();
+      var clave = st.modo === 'simple' ? d.cache + ' → ' + d.simple : claveRedis(d.cache, d.simple);
+      var entrada = almacen[clave];
+      if (entrada) {
+        st.hit++;
+        nota('acierto: el proxy devolvió el valor guardado; ' + (op === 'reporte' ? 'VentaServiceImpl.reporte()' : 'CategoriaServiceImpl.' + op + '()') + ' NO se ejecutó');
+        entrada.marca = 'leida';
+        var resto = entrada.expira === null ? '' : ' · quedan ' + formatoTtl(entrada.expira - st.t);
+        responder(200, 'acierto (hit) · 0 SQL' + resto, entrada.valor,
+          entrada.vieja
+            ? '⚠️ Devolvió una entrada que debió borrarse cuando Redis no respondía. Si el dato hubiera cambiado, verías el valor viejo hasta que venza su TTL: por eso el TTL es la red de seguridad.'
+            : 'Ni una línea en el log: el método no corrió. Para Oracle, esta petición no existió.');
+        return;
+      }
+      st.miss++;
+      st.sql += d.sql;
+      log('INFO', d.logger, d.msg);
+      almacen[clave] = { valor: d.cuerpo, expira: st.modo === 'simple' ? null : st.t + TTL[d.cache], marca: 'nueva', vieja: false };
+      if (st.modo === 'simple') {
+        nota('ConcurrentMapCacheManager guardó el valor en un mapa en memoria (sin TTL)');
+      } else {
+        nota('tras el commit: SET ' + clave + ' con TTL ' + TTL[d.cache] + ' s');
+      }
+      responder(200, 'fallo (miss) · ' + d.sql + ' SQL y se guardó', d.cuerpo,
+        st.modo === 'simple'
+          ? 'En el perfil test la caché es un mapa en memoria: funciona igual con @Cacheable y @CacheEvict, pero no tiene TTL y se pierde al reiniciar. Por eso las pruebas no necesitan Redis.'
+          : 'Primer pedido (o la clave venció o se invalidó): se consultó Oracle y el resultado quedó en Redis por ' + (TTL[d.cache] / 60) + ' minutos.');
+    }
+
+    function borrar(almacen, cache, simple, todas) {
+      Object.keys(almacen).forEach(function (k) {
+        var esDeLaCache = st.modo === 'simple' ? k.indexOf(cache + ' → ') === 0 : k.indexOf('sales::' + cache + '::') === 0;
+        if (esDeLaCache && (todas || k === (st.modo === 'simple' ? cache + ' → ' + simple : claveRedis(cache, simple)))) delete almacen[k];
+      });
+    }
+
+    function escribir(op, id) {
+      purgar();
+      st.log.push('');
+      var evicts, codigo, cuerpo, ruta;
+      if (op === 'put') {
+        ruta = 'PUT /api/v1/categorias/' + id;
+        codigo = 200; cuerpo = jsonCat(id);
+        evicts = [{ cache: 'categorias', todas: true }, { cache: 'categoria', simple: String(id) }];
+      } else {
+        ruta = 'POST /api/v1/ventas';
+        codigo = 201; cuerpo = VENTA;
+        evicts = [{ cache: 'reporte-ventas', todas: true }];
+      }
+      nota(ruta + (op === 'put' ? ' (mismos datos: la BD queda igual)' : ' {"detalles":[{"productoId":1,"cantidad":2},{"productoId":3,"cantidad":1}]}'));
+      if (op === 'put') nota('Hibernate: select ... (findById) · select ... (existsByNombreIgnoreCaseAndIdNot) · commit');
+      else nota('Hibernate: insert de la venta y su detalle, descuento de stock · commit');
+
+      if (st.modo === 'none') {
+        nota('spring.cache.type=none: no hay caché que invalidar');
+        responder(codigo, 'sin caché', cuerpo, 'Sin caché no hay nada que invalidar, pero tampoco nada que ahorrar en las lecturas.');
+        return;
+      }
+      if (st.modo === 'redis' && !st.redis) {
+        evicts.forEach(function (e) {
+          Object.keys(st.enRedis).forEach(function (k) {
+            if (k.indexOf('sales::' + e.cache + '::') === 0 && (e.todas || k === claveRedis(e.cache, e.simple))) st.enRedis[k].vieja = true;
+          });
+        });
+        nota('la rama no probó escrituras con Redis detenido: aquí no se muestran su respuesta ni su log');
+        nota('lo seguro: el evict no puede llegar a Redis, así que las entradas que debía borrar siguen allí');
+        ui.estado.innerHTML = '<span class="c5">Resultado no medido en la rama</span> · <span>el evict no llega a Redis</span>';
+        ui.cuerpo.textContent = '';
+        ui.leccion.textContent = '💡 La venta o el cambio se guarda en Oracle, pero Redis no se entera. Si Redis vuelve con esas entradas, quedarán viejas hasta que venza su TTL: por eso el TTL es la red de seguridad (y el del reporte es corto).';
+        return;
+      }
+      var almacen = almacenActivo();
+      evicts.forEach(function (e) {
+        borrar(almacen, e.cache, e.simple, e.todas);
+        nota('después del commit: evict ' + (e.todas ? 'de TODA la caché ' + e.cache + ' (allEntries = true)' : 'de ' + (st.modo === 'simple' ? e.cache + ' → ' + e.simple : claveRedis(e.cache, e.simple))));
+      });
+      responder(codigo, op === 'put' ? 'se invalidaron categorias y categoria::' + id : 'se invalidó reporte-ventas', cuerpo,
+        op === 'put'
+          ? 'La lista completa se borró (cualquier cambio la deja vieja) y solo la entrada de la categoría ' + id + '. Las demás categorías por id siguen cacheadas.'
+          : 'Una venta nueva cambia el reporte de cualquier rango que incluya su fecha: se vacía toda la caché reporte-ventas. Las categorías no se tocan.');
+    }
+
+    function formatoTtl(seg) {
+      var m = Math.floor(seg / 60), s = seg % 60;
+      return m + ' min ' + String(s).padStart(2, '0') + ' s';
+    }
+
+    function pintar() {
+      ui.reloj.textContent = String(Math.floor(st.t / 3600)).padStart(2, '0') === '00'
+        ? String(Math.floor(st.t / 60)).padStart(2, '0') + ':' + String(st.t % 60).padStart(2, '0')
+        : Math.floor(st.t / 3600) + ' h ' + String(Math.floor(st.t / 60) % 60).padStart(2, '0') + ' min';
+      ui.chipRedis.className = 'chip ' + (st.redis ? 'si' : 'no');
+      ui.chipRedis.textContent = st.redis ? 'sales-redis: PONG' : 'sales-redis: no responde';
+      ui.chipModo.textContent = 'spring.cache.type=' + st.modo;
+      ui.sql.textContent = st.sql;
+      ui.hit.textContent = st.hit;
+      ui.miss.textContent = st.miss;
+
+      var filas = [];
+      if (st.modo === 'simple') {
+        ui.titulo.innerHTML = 'Mapa en memoria · <code>ConcurrentMapCacheManager</code>';
+      } else if (st.modo === 'none') {
+        ui.titulo.innerHTML = 'Redis · la app lo ignora con <code>type=none</code>';
+      } else {
+        ui.titulo.innerHTML = 'Redis · <code>redis-cli --scan --pattern "sales::*"</code>';
+      }
+      if (st.modo !== 'simple' && !st.redis) {
+        filas.push('<tr><td class="vacio" colspan="3">Redis no responde: desde aquí no puedes ver sus claves.</td></tr>');
+      } else {
+        var alm = almacenActivo();
+        var claves = Object.keys(alm).sort();
+        if (!claves.length) filas.push('<tr><td class="vacio" colspan="3">(vacío)</td></tr>');
+        claves.forEach(function (k) {
+          var e = alm[k];
+          var ttl = e.expira === null ? 'sin TTL' : (e.expira - st.t) + ' s';
+          var clase = e.vieja ? 'vieja' : (e.marca === 'nueva' ? 'nueva' : '');
+          var valor = e.valor.length > 70 ? e.valor.slice(0, 70) + '…' : e.valor;
+          filas.push('<tr class="' + clase + '"><td>' + esc(k) + (e.vieja ? ' ⚠️ vieja' : '') + '</td><td>' + esc(ttl) + '</td><td>' + esc(valor) + '</td></tr>');
+          e.marca = '';
+        });
+      }
+      ui.almacen.innerHTML = filas.join('');
+      var lineas = st.log.slice(-40);
+      while (lineas.length && lineas[0] === '') lineas.shift();
+      ui.log.textContent = lineas.length ? lineas.join('\n') : '(sin líneas todavía)';
+      ui.log.scrollTop = ui.log.scrollHeight;
+    }
+
+    document.querySelectorAll('[data-op]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var op = b.getAttribute('data-op'), id = Number(ui.id.value);
+        if (op === 'put' || op === 'venta') escribir(op, id); else leer(op, id);
+        pintar();
+      });
+    });
+    document.querySelectorAll('[data-reloj-mas]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var mas = Number(b.getAttribute('data-reloj-mas'));
+        st.t += mas;
+        st.log.push('');
+        nota('pasaron ' + (mas / 60) + ' min');
+        purgar();
+        ui.leccion.textContent = '💡 El reloj avanzó ' + (mas / 60) + ' min. ' + (st.modo === 'simple'
+          ? 'En el mapa en memoria nada vence: ConcurrentMapCacheManager no tiene TTL.'
+          : 'Las claves con TTL vencido desaparecen solas. El reporte (2 min) muere mucho antes que las categorías (30 min).');
+        pintar();
+      });
+    });
+    ui.redis.addEventListener('change', function () {
+      st.redis = ui.redis.checked;
+      st.log.push('');
+      if (!st.redis) {
+        nota('docker stop sales-redis');
+        ui.leccion.textContent = '💡 Redis no responde. Prueba un GET (sigue dando 200, pero lento) y un PUT (el evict falla).';
+      } else {
+        nota('docker start sales-redis');
+        purgar();
+        var viejas = Object.keys(st.enRedis).filter(function (k) { return st.enRedis[k].vieja; });
+        ui.leccion.textContent = viejas.length
+          ? '⚠️ Redis volvió con ' + viejas.length + ' entrada(s) que debieron borrarse mientras no respondía. Hasta que venza su TTL, un GET devolverá ese valor.'
+          : '💡 Redis volvió. Las entradas que tenía antes siguen ahí (las que no vencieron).';
+      }
+      pintar();
+    });
+    ui.modo.addEventListener('change', function (e) {
+      if (!e.target.matches('input[name="modo"]')) return;
+      st.modo = e.target.value;
+      st.enMemoria = {};
+      st.log.push('');
+      nota('reinicias el backend con spring.cache.type=' + st.modo);
+      ui.leccion.textContent = st.modo === 'none'
+        ? '💡 Sin caché: cada GET va a Oracle. Redis sigue encendido con lo que tenía, pero la app ya no lo mira.'
+        : st.modo === 'simple'
+          ? '💡 Como en las pruebas (perfil test): un mapa en memoria. Empieza vacío en cada arranque y no tiene TTL.'
+          : '💡 De vuelta a Redis. Como Redis es otro contenedor, las claves que no vencieron siguen ahí aunque reiniciaste el backend.';
+      pintar();
+    });
+    document.querySelector('[data-reiniciar-cache]').addEventListener('click', function () { inicial(); pintar(); });
+
+    inicial();
+    pintar();
+
+    // =====================================================================
+    // 3. Constructor del docker compose
+    // =====================================================================
+    var fc = document.querySelector('[data-compose]');
+    var co = {
+      resumen: document.querySelector('[data-c-resumen]'),
+      linea: document.querySelector('[data-c-linea]'),
+      ps: document.querySelector('[data-c-ps]'),
+      yaml: document.querySelector('[data-c-yaml]'),
+      up: document.querySelector('[data-compose-up]')
+    };
+    var RAMA = { env: true, claves: true, deporacle: 'healthy', health: 'readiness', depfront: 'healthy', tz: true, puertos: 'no', rediscae: false };
+    var temporizadores = [];
+    var sinMovimiento = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function valores() {
+      return {
+        env: fc.env.checked, claves: fc.claves.checked, deporacle: fc.deporacle.value, health: fc.health.value,
+        depfront: fc.depfront.value, tz: fc.tz.checked, puertos: fc.puertos.value, rediscae: fc.rediscae.checked
+      };
+    }
+
+    function yaml(v) {
+      var L = [];
+      function l(texto, distinto) { L.push({ t: texto, d: !!distinto }); }
+      l('# deploy/.env: ' + (v.env ? 'DB_PASSWORD=CambiaEstaClave_2026' : '(no existe)'), !v.env);
+      l('# deploy/secrets/: ' + (v.claves ? 'jwt-private.pem, jwt-public.pem' : '(vacío)'), !v.claves);
+      l('name: sales-prod');
+      l('services:');
+      l('  # oracle (healthcheck.sh) y redis (redis-cli ping): como en la rama');
+      l('  backend:');
+      l('    build: ../sales-backend');
+      l('    image: sales-backend:semana-13');
+      l('    restart: unless-stopped');
+      l('    depends_on:');
+      l('      oracle:');
+      l('        condition: service_' + v.deporacle, v.deporacle !== 'healthy');
+      l('      redis:');
+      l('        condition: service_healthy');
+      l('    environment:');
+      l('      SPRING_PROFILES_ACTIVE: prod');
+      if (v.tz) l('      TZ: America/Lima'); else l('      # (sin TZ: el contenedor usa UTC)', true);
+      l('      DB_HOST: oracle');
+      l('      DB_USERNAME: SALES_APP');
+      l('      DB_PASSWORD: ${DB_PASSWORD}');
+      l('      REDIS_HOST: redis');
+      l('      SALES_JWT_CLAVEPRIVADA: file:/run/secrets/jwt-private.pem');
+      l('      SALES_JWT_CLAVEPUBLICA: file:/run/secrets/jwt-public.pem');
+      l('    secrets:');
+      l('      - jwt-private.pem');
+      l('      - jwt-public.pem');
+      if (v.puertos === 'si') { l('    ports:', true); l('      - "8080:8080"', true); }
+      l('    healthcheck:');
+      l('      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health' + (v.health === 'readiness' ? '/readiness' : '') + ' || exit 1"]', v.health !== 'readiness');
+      l('      start_period: 60s');
+      l('  frontend:');
+      l('    build: ../sales-frontend');
+      l('    image: sales-frontend:semana-13');
+      l('    depends_on:');
+      l('      backend:');
+      l('        condition: service_' + v.depfront, v.depfront !== 'healthy');
+      l('    environment:');
+      l('      BACKEND_URL: http://backend:8080');
+      l('    ports:');
+      l('      - "8088:80"');
+      return L.map(function (x) { return x.d ? '<mark>' + esc(x.t) + '</mark>' : esc(x.t); }).join('\n');
+    }
+
+    function simularCompose(v) {
+      var eventos = [], ps = [], nivel = 'ok';
+      function ev(clase, html) { eventos.push({ c: clase, h: html }); if (clase === 'corta') nivel = 'error'; else if (clase === 'desvia' && nivel === 'ok') nivel = 'aviso'; }
+
+      if (!v.env) {
+        ev('corta', '⛔ Compose ni siquiera crea la red: <code>${DB_PASSWORD:?Define DB_PASSWORD en deploy/.env}</code> exige la variable y muestra tu mensaje, <em>Define DB_PASSWORD en deploy/.env</em>. Fallar al inicio es mejor que un Oracle con una clave vacía.');
+        return { eventos: eventos, ps: ps, nivel: 'error', titulo: 'No se levantó nada.', detalle: 'Falta deploy/.env. Copia .env.example y cambia las contraseñas.' };
+      }
+      if (!v.claves) {
+        ev('corta', '⛔ El secreto <code>jwt-private.pem</code> apunta a <code>./secrets/jwt-private.pem</code>, que no existe: Compose no puede crear el backend. Ejecuta <code>./generar-claves.sh</code> (y nunca subas <code>secrets/</code> a git).');
+        return { eventos: eventos, ps: ps, nivel: 'error', titulo: 'No se levantó la pila.', detalle: 'Faltan los secretos del JWT.' };
+      }
+
+      ev('info', 'Construye (si hace falta) <code>sales-backend:semana-13</code> y <code>sales-frontend:semana-13</code>, y crea la red <code>sales-prod_default</code> y el volumen <code>sales-prod_oracle-data</code>.');
+      ev('pasa', '<strong>oracle</strong> y <strong>redis</strong> arrancan a la vez: no dependen de nadie.');
+      ev('pasa', '<code>redis-cli ping</code> → <code>PONG</code>: <strong>redis (healthy)</strong> en segundos.');
+
+      if (v.deporacle === 'started') {
+        ev('desvia', '⚠️ Con <code>service_started</code>, el <strong>backend</strong> arranca apenas existe el contenedor de Oracle, que todavía se está inicializando. Spring no puede conectarse al arrancar (<em>Application run failed</em>), el contenedor termina y <code>restart: unless-stopped</code> lo relanza una y otra vez hasta que Oracle acepta conexiones. "Funciona", pero con reinicios y errores en el log.');
+        ev('pasa', '<code>healthcheck.sh</code>: <strong>oracle (healthy)</strong>.');
+      } else {
+        ev('pasa', '<code>healthcheck.sh</code>: <strong>oracle (healthy)</strong>. (Con un volumen nuevo, la rama vio el init de los 6 scripts de <code>db/</code> y healthy en ~15 s.)');
+        ev('pasa', 'Ahora sí arranca el <strong>backend</strong> con el perfil <code>prod</code>, sus variables y los secretos en <code>/run/secrets/</code>: <code>Started SalesBackendApplication in 4.901 seconds</code>.');
+      }
+
+      if (v.depfront === 'started') {
+        ev('desvia', '⚠️ Con <code>service_started</code>, el <strong>frontend</strong> arranca mientras el backend todavía no escucha. nginx ya sirve la SPA, pero <code>/api</code> no tiene a quién reenviar: los primeros logins reciben <strong>502 Bad Gateway</strong>.');
+      }
+      ev('pasa', 'Healthcheck del backend: <code>' + (v.health === 'readiness' ? '/actuator/health/readiness' : '/actuator/health') + '</code> → <code>{"status":"UP"}</code> → <strong>backend (healthy)</strong>.');
+      if (v.depfront === 'healthy') {
+        ev('pasa', 'Recién ahora arranca el <strong>frontend</strong>: <code>envsubst</code> escribe <code>http://backend:8080</code> en <code>nginx.conf</code>, y <code>wget http://127.0.0.1/</code> lo deja <strong>(healthy)</strong>.');
+        ev('info', 'En la rama, con el volumen de Oracle ya creado: <code>time docker compose up -d --wait</code> → <strong>real 27.25</strong> s. Abre <code>http://localhost:8088</code>.');
+      } else {
+        ev('pasa', 'Cuando el backend termina de arrancar, los 502 desaparecen y la SPA funciona.');
+      }
+
+      if (v.puertos === 'si') {
+        ev('desvia', '⚠️ El backend queda publicado en <code>0.0.0.0:8080</code>: cualquiera en tu red puede hablarle directo, saltándose nginx y sus cabeceras. En la rama, sin <code>ports</code>, <code>curl -m 2 http://localhost:8082/actuator/health</code> ni siquiera conecta (exit 7). Para diagnosticar, la rama sugiere <code>127.0.0.1:8082:8080</code> (solo tu PC) y comentado.');
+      }
+      if (!v.tz) {
+        ev('desvia', '⚠️ Sin <code>TZ</code>, el contenedor usa <strong>UTC</strong>. Le pasó a la rama: una venta de las 18:52 en Lima se guardó como <code>"fecha":"2026-12-07T23:52:41"</code> y el reporte "de hoy" quedó corrido 5 horas.');
+      }
+
+      var backendStatus = 'Up (healthy)';
+      if (v.rediscae) {
+        if (v.health === 'readiness') {
+          ev('pasa', 'Redis se cae: la API sigue respondiendo <strong>200</strong> desde Oracle (≈0.53 s por petición, <code>WARN ... Se consulta la base.</code>). <code>readiness</code> = <code>readinessState,db</code>, sin Redis: el backend sigue <strong>(healthy)</strong>.');
+        } else {
+          ev('corta', '⛔ Redis se cae: <code>/actuator/health</code> incluye el componente <code>redis</code>, pasa a <strong>DOWN</strong> (503), <code>wget</code> falla y el backend queda <strong>(unhealthy)</strong>… aunque la API responde 200 desde Oracle. Un orquestador lo sacaría del tráfico o lo reiniciaría sin motivo. Por eso la rama usa el grupo <code>readiness</code>.');
+          backendStatus = 'Up (unhealthy)';
+        }
+      }
+
+      ps.push(['sales-prod-backend-1', 'sales-backend:semana-13', backendStatus, v.puertos === 'si' ? '0.0.0.0:8080->8080/tcp' : '8080/tcp']);
+      ps.push(['sales-prod-frontend-1', 'sales-frontend:semana-13', 'Up (healthy)', '0.0.0.0:8088->80/tcp']);
+      ps.push(['sales-prod-oracle-1', 'gvenzl/oracle-free:23-slim', 'Up (healthy)', '']);
+      ps.push(['sales-prod-redis-1', 'redis:7.4-alpine', v.rediscae ? 'Exited' : 'Up (healthy)', v.rediscae ? '' : '6379/tcp']);
+
+      var titulos = {
+        ok: ['Todo (healthy) y en orden.', 'Es el compose.yml de la rama: solo 8088 publicado, arranque por healthchecks y secretos fuera de la imagen.'],
+        aviso: ['Levanta, pero con problemas.', 'Revisa los pasos en amarillo: todos pasaron de verdad o se previeron al diseñar la rama.'],
+        error: ['Algo importante falló.', 'Revisa el paso en rojo.']
+      };
+      return { eventos: eventos, ps: ps, nivel: nivel, titulo: titulos[nivel][0], detalle: titulos[nivel][1] };
+    }
+
+    function limpiarTemporizadores() { temporizadores.forEach(clearTimeout); temporizadores = []; }
+
+    function pintarYaml() {
+      co.yaml.innerHTML = yaml(valores());
+    }
+
+    function esperarUp() {
+      limpiarTemporizadores();
+      co.resumen.innerHTML = '<div class="estado aviso"><span class="icono" aria-hidden="true">⏸️</span><div><strong>Pila detenida.</strong>Pulsa <code>docker compose up -d</code> para ver qué pasa con esta configuración.</div></div>';
+      co.linea.innerHTML = '';
+      co.ps.innerHTML = '<tr><td class="vacio" colspan="4">(ningún contenedor)</td></tr>';
+    }
+
+    function levantar() {
+      limpiarTemporizadores();
+      var r = simularCompose(valores());
+      co.linea.innerHTML = '';
+      co.ps.innerHTML = '<tr><td class="vacio" colspan="4">(arrancando…)</td></tr>';
+      co.resumen.innerHTML = '<div class="estado aviso"><span class="icono" aria-hidden="true">⏳</span><div><strong>docker compose up -d</strong>Siguiendo el arranque…</div></div>';
+      var demora = sinMovimiento ? 0 : 350;
+      r.eventos.forEach(function (e, i) {
+        temporizadores.push(setTimeout(function () {
+          var li = document.createElement('li');
+          li.className = e.c;
+          li.innerHTML = e.h;
+          co.linea.appendChild(li);
+        }, demora * i));
+      });
+      temporizadores.push(setTimeout(function () {
+        var clase = r.nivel === 'ok' ? 'ok' : r.nivel === 'aviso' ? 'aviso' : 'error';
+        var icono = r.nivel === 'ok' ? '✅' : r.nivel === 'aviso' ? '⚠️' : '⛔';
+        co.resumen.innerHTML = '<div class="estado ' + clase + '"><span class="icono" aria-hidden="true">' + icono + '</span><div><strong>' + esc(r.titulo) + '</strong>' + esc(r.detalle) + '</div></div>';
+        co.ps.innerHTML = r.ps.length
+          ? r.ps.map(function (f) { return '<tr><td>' + f.map(esc).join('</td><td>') + '</td></tr>'; }).join('')
+          : '<tr><td class="vacio" colspan="4">(vacío: no se creó ningún contenedor)</td></tr>';
+      }, demora * r.eventos.length));
+    }
+
+    fc.addEventListener('change', function () { pintarYaml(); esperarUp(); });
+    co.up.addEventListener('click', levantar);
+    document.querySelector('[data-compose-reset]').addEventListener('click', function () {
+      fc.env.checked = RAMA.env; fc.claves.checked = RAMA.claves; fc.tz.checked = RAMA.tz; fc.rediscae.checked = RAMA.rediscae;
+      ['deporacle', 'health', 'depfront', 'puertos'].forEach(function (n) {
+        fc.querySelector('input[name="' + n + '"][value="' + RAMA[n] + '"]').checked = true;
+      });
+      pintarYaml();
+      esperarUp();
+    });
+    pintarYaml();
+    esperarUp();
+
+    // =====================================================================
+    // 4. Quiz
+    // =====================================================================
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'Dentro de <code>CategoriaServiceImpl</code> agregas un método que llama a <code>this.listar()</code>. ¿Usa la caché <code>categorias</code>?',
+          opciones: ['Sí, <code>@Cacheable</code> funciona en cualquier llamada', 'No: la llamada no sale del objeto y no pasa por el proxy de caché', 'Solo si el TTL no venció', 'Solo con <code>spring.cache.type=simple</code>'], correcta: 1,
+          explicacion: 'Spring aplica la caché con un proxy alrededor del service. <code>this.listar()</code> es una llamada interna: no atraviesa el proxy, así que siempre consulta Oracle.' },
+        { texto: 'En la rama se cachean las categorías y el reporte, pero <strong>no</strong> la lista de productos. ¿Por qué?',
+          opciones: ['Porque <code>ProductoResponse</code> no se puede serializar a JSON', 'Porque Redis no acepta listas paginadas', 'Porque el stock cambia con cada venta y una lista vieja mostraría stock que ya no existe', 'Porque los productos están en otro módulo'], correcta: 2,
+          explicacion: 'Conviene cachear lo que se lee mucho y cambia poco. Las categorías casi no cambian (TTL 30 min); el reporte cambia con cada venta y por eso tiene TTL de 2 min y se vacía al registrar o anular.' },
+        { texto: 'Redis se cae a media mañana. ¿Qué pasa en la pila de la rama?',
+          opciones: ['La API responde 500 hasta que vuelva Redis', 'La API sigue respondiendo 200 desde Oracle (más lenta) y el backend sigue healthy', 'El backend queda unhealthy y Docker lo reinicia', 'nginx devuelve 502'], correcta: 1,
+          explicacion: 'El <code>CacheErrorHandler</code> registra un WARN y deja ejecutar el método (≈0.53 s por el timeout de 500 ms). El healthcheck usa <code>readiness</code> = <code>readinessState,db</code>, sin Redis.' },
+        { texto: 'En producción la SPA usa <code>apiBaseUrl: \'\'</code>. ¿Qué hace <code>rutaDelBackend(\'//cdn.ejemplo.com/x.json\', \'\')</code>?',
+          opciones: ['Devuelve <code>\'//cdn.ejemplo.com/x.json\'</code>: empieza con <code>/</code>', 'Devuelve <code>null</code>: <code>//</code> es relativa al protocolo y apunta a otro dominio', 'Lanza un error', 'Devuelve <code>\'/x.json\'</code>'], correcta: 1,
+          explicacion: 'Con base vacía, solo se aceptan rutas que empiezan con <code>/</code> y no con <code>//</code>. Así el Bearer nunca viaja a un CDN o a una API de terceros. Con el <code>startsWith(\'\')</code> anterior, viajaba a todos.' },
+        { texto: '<code>curl http://localhost:8088/swagger-ui.html</code> responde <code>200</code> en producción. ¿Qué concluyes?',
+          opciones: ['Que springdoc sigue activo: hay que apagarlo', 'Nada todavía: es el <code>index.html</code> de la SPA (fallback de nginx); el backend responde 404', 'Que nginx tiene un error de configuración', 'Que el perfil <code>prod</code> no se activó'], correcta: 1,
+          explicacion: 'nginx solo reenvía <code>/api/</code>; cualquier otra ruta que no sea un archivo cae en <code>index.html</code>. El <code>Content-Type: text/html</code> y el <code>&lt;title&gt;Sistema de Ventas&lt;/title&gt;</code> lo delatan.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>

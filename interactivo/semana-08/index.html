@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 8 · CRUD de tablas dependientes · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Sigue una búsqueda con debounce y switchMap desde la tecla hasta la página que devuelve el backend, maneja una tabla de productos paginada en el servidor y provoca los errores 400, 404 y 409 reales de la semana 8.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .flecha.vuelta.activa.error { stroke: var(--error); }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .zona { fill: none; stroke: var(--borde); stroke-width: 1.5; stroke-dasharray: 6 5; }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 11px; font-family: var(--fuente); }
+
+    .lab input[type="text"] {
+      font: inherit; min-height: 40px; padding: .3rem .6rem; width: 100%;
+      border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); color: var(--texto);
+    }
+    .lab select { width: 100%; max-width: 100%; }
+    .lab .opciones label { max-width: 100%; }
+    .lab .fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+    @media (max-width: 420px) { .lab .fila-campos { grid-template-columns: 1fr; } }
+    .url { font-family: var(--mono); font-size: .82rem; background: var(--superficie-2); border-radius: 8px; padding: .5rem .7rem; overflow-wrap: anywhere; margin: .3rem 0 .8rem; }
+    .url .p { color: var(--acento); font-weight: 600; }
+
+    /* Maqueta de la pantalla de la SPA */
+    .maqueta { border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; background: var(--superficie); font-size: .86rem; }
+    .maqueta .m-barra { background: #0b5cbf; color: #fff; padding: .45rem .75rem; font-weight: 600; }
+    .maqueta .m-cuerpo { padding: .75rem; min-height: 120px; }
+    .maqueta .m-titulo { font-weight: 700; font-size: 1.05rem; margin: 0 0 .5rem; }
+    .maqueta .m-alerta { background: var(--error-suave); color: var(--error); border-radius: 6px; padding: .5rem .7rem; margin: 0 0 .6rem; }
+    .maqueta .m-stock { background: var(--aviso-suave); color: var(--aviso); border-radius: 6px; padding: .45rem .7rem; margin: 0 0 .6rem; }
+    .maqueta .m-campo { border: 1px solid var(--borde); border-radius: 6px; padding: .35rem .6rem; margin: .4rem 0 .1rem; color: var(--texto-suave); }
+    .maqueta .m-campo.invalido { border-color: var(--error); color: var(--error); }
+    .maqueta .m-ayuda { font-size: .78rem; color: var(--error); margin: 0 0 .3rem; }
+    .maqueta .m-gris { opacity: .55; }
+    .maqueta .tabla-scroll { overflow-x: auto; }
+    .maqueta table { width: 100%; border-collapse: collapse; }
+    .maqueta th, .maqueta td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+    .maqueta th { font-size: .78rem; color: var(--texto-suave); }
+    .maqueta .num { text-align: right; }
+    .maqueta .bajo { color: var(--error); font-weight: 600; }
+    .maqueta .m-pag { text-align: right; font-size: .8rem; color: var(--texto-suave); margin: .4rem 0 0; }
+    .maqueta .m-snack { margin: .5rem .75rem .75rem; padding: .5rem .7rem; border-radius: 6px; background: #2b3138; color: #f1f4f8; }
+    .red { list-style: none; padding: 0; margin: .4rem 0 .9rem; font-family: var(--mono); font-size: .8rem; max-height: 220px; overflow-y: auto; }
+    .red li { padding: .25rem .5rem; border-left: 3px solid var(--borde); margin-bottom: .25rem; background: var(--superficie-2); border-radius: 0 6px 6px 0; overflow-wrap: anywhere; }
+    .red li.ok { border-left-color: var(--ok); }
+    .red li.mal { border-left-color: var(--error); }
+    .red li.nada { border-left-color: var(--borde); font-family: var(--fuente); color: var(--texto-suave); }
+    .contador { font-size: .85rem; color: var(--texto-suave); margin: .2rem 0 .6rem; }
+    pre.compacto { white-space: pre-wrap; word-break: break-word; }
+    main :not(pre) > code { overflow-wrap: anywhere; }
+    .lab .opciones code { white-space: normal; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 2 · Semana 8 · <span data-dato="fecha"></span></span>
+      <h1>CRUD de tablas dependientes</h1>
+      <p>Sigue la búsqueda "ja" desde la tecla hasta la <strong>página</strong> que devuelve Oracle: <code>debounceTime</code>, <code>switchMap</code>, <code>HttpParams</code> y <code>PaginaResponse</code>. Después maneja una tabla de productos paginada en el servidor, provoca los <code>400</code>, <code>404</code> y <code>409</code> reales de la semana y compara el backend antes y después de los dos arreglos.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-08</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. Una búsqueda, pieza por pieza</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. El círculo es lo que viaja: azul petición, verde respuesta correcta, rojo error.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama de la lista de productos y el backend (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 980 240" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">De la tecla a la página de productos</title>
+          <desc id="svg-desc">De izquierda a derecha: el usuario, el FormControl de búsqueda con debounce, ProductoList con el signal filtro, el Subject consultas con switchMap, ProductoService con HttpParams, los interceptores, el backend en el puerto 8080 y Oracle. Las cinco primeras piezas después del usuario viven en la SPA. La petición viaja por arriba y la respuesta vuelve por abajo.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <rect class="zona" x="125" y="62" width="604" height="106" rx="12"></rect>
+          <text class="rotulo" x="133" y="182">SPA Angular · http://localhost:4200</text>
+          <rect class="zona" x="730" y="62" width="120" height="106" rx="12"></rect>
+          <rect class="zona" x="851" y="62" width="125" height="106" rx="12"></rect>
+          <text class="rotulo" x="858" y="182">Oracle (Docker)</text>
+          <text class="rotulo" x="737" y="182">sales-backend :8080</text>
+          <g data-flechas></g>
+          <g data-nodos></g>
+          <g class="paquete" data-paquete>
+            <circle r="16" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>URL</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2a. Laboratorio: tabla ===================== -->
+    <section id="laboratorio" aria-labelledby="t-lab">
+      <h2 id="t-lab">2. Laboratorio A: la tabla paginada en el servidor</h2>
+      <p class="bajada">Escribe en la búsqueda (de verdad espera 300 ms), filtra, ordena y pagina. Debajo ves la URL exacta que arma <code>ProductoService.buscar</code> y cada <code>GET</code> que saldría. Los 8 productos son los de la base de datos inicial; los resultados coinciden con los de la rama <code>semana-08</code>.</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-tabla onsubmit="return false">
+          <div class="campo">
+            <label for="t-busqueda">Buscar por nombre</label>
+            <input type="text" id="t-busqueda" name="busqueda" autocomplete="off" placeholder="prueba con: ja">
+            <p class="contador" data-contador aria-live="polite">Teclas: 0 · peticiones de búsqueda: 0</p>
+          </div>
+          <div class="campo">
+            <label for="t-categoria">Categoría (<code>mat-select</code>, la tabla padre)</label>
+            <select id="t-categoria" name="categoria">
+              <option value="">Todas</option>
+              <option value="1">Bebidas</option>
+              <option value="2">Abarrotes</option>
+              <option value="3">Limpieza</option>
+              <option value="4">Lácteos</option>
+            </select>
+          </div>
+          <div class="fila-campos">
+            <div class="campo">
+              <label for="t-orden">Ordenar por (<code>mat-sort-header</code>)</label>
+              <select id="t-orden" name="orden">
+                <option value="id" selected>ID</option>
+                <option value="nombre">Nombre</option>
+                <option value="categoria.nombre">Categoría</option>
+                <option value="precio">Precio</option>
+                <option value="stock">Stock</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="t-dir">Dirección</label>
+              <select id="t-dir" name="direccion">
+                <option value="asc" selected>asc</option>
+                <option value="desc">desc</option>
+              </select>
+            </div>
+          </div>
+          <div class="fila-campos">
+            <div class="campo">
+              <label for="t-size">Filas por página</label>
+              <select id="t-size" name="tamano">
+                <option>5</option>
+                <option selected>10</option>
+                <option>20</option>
+                <option>50</option>
+              </select>
+            </div>
+            <div class="campo">
+              <span id="t-pag-et" style="font-weight:600;font-size:.92rem">Página</span>
+              <div class="opciones" role="group" aria-labelledby="t-pag-et">
+                <button class="boton chico" type="button" data-pag="-1" aria-label="Página anterior">‹ Anterior</button>
+                <button class="boton chico" type="button" data-pag="1" aria-label="Página siguiente">Siguiente ›</button>
+              </div>
+            </div>
+          </div>
+          <fieldset class="campo">
+            <legend>Datos</legend>
+            <div class="opciones">
+              <label><input type="checkbox" name="yogurt"> Crear "Yogurt de fresa 1 L" (id 9, Lácteos, S/ 7.50, stock 5)</label>
+            </div>
+          </fieldset>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>URL que arma <code>buscar(filtro)</code></h3>
+          <p class="url" data-url></p>
+          <h3>Pantalla</h3>
+          <div class="maqueta" data-tabla-pantalla></div>
+          <h3 style="margin-top:1rem">Pestaña Network (las más recientes arriba)</h3>
+          <ul class="red" data-tabla-red></ul>
+          <p class="bajada" data-tabla-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2b. Laboratorio: errores ===================== -->
+    <section id="laboratorio-errores" aria-labelledby="t-lab2">
+      <h2 id="t-lab2">2. Laboratorio B: rompe el formulario y el backend</h2>
+      <p class="bajada">Elige qué haces y con qué versión del backend. Los mensajes, códigos y líneas de log son los reales de la verificación de la rama (en la corrida real los ids eran 22 y 41; aquí se muestran 9 y 5, los que tendrás con la base de datos limpia).</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-lab onsubmit="return false">
+          <fieldset class="campo">
+            <legend>Backend <code>sales-backend</code></legend>
+            <div class="opciones">
+              <label><input type="radio" name="backend" value="07"> Como en <code>semana-07</code> (sin arreglos)</label>
+              <label><input type="radio" name="backend" value="08" checked> <code>semana-08</code> (con <code>flush()</code> y <code>accept-float-as-int: false</code>)</label>
+            </div>
+          </fieldset>
+          <div class="campo">
+            <label for="lab-accion">Qué haces</label>
+            <select id="lab-accion" name="accion">
+              <option value="eliminarAgua" selected>Lista → Eliminar "Agua mineral 625 ml" (tiene ventas)</option>
+              <option value="eliminarYogurt">Lista → Eliminar "Yogurt de fresa 1 L" (id 9, sin ventas)</option>
+              <option value="formVacio">Nuevo producto → Guardar sin datos</option>
+              <option value="formDecimal">Nuevo producto → precio -2, stock 2.5</option>
+              <option value="formOk">Nuevo producto → Yogurt, 7.5, stock 5, Lácteos</option>
+              <option value="curlDecimal">curl POST con "stock": 2.5 (sin formulario)</option>
+              <option value="curl400">curl POST con todo vacío o negativo</option>
+              <option value="categoriaBorrada">Nuevo producto → elegir "Congelados", que otro usuario acaba de borrar</option>
+              <option value="editar99">Abrir /catalogo/productos/99/editar</option>
+            </select>
+          </div>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>Pantalla</h3>
+          <div class="maqueta" data-lab-pantalla></div>
+          <h3 style="margin-top:1rem">Pestaña Network / respuesta</h3>
+          <ul class="red" data-lab-red></ul>
+          <h3>Log del backend</h3>
+          <pre class="compacto" data-lab-log></pre>
+          <p class="bajada" style="margin-top:.75rem" data-lab-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">3. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 8;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    // ---------- Diagrama ----------
+    var nodos = [
+      { titulo: 'Usuario', sub: 'teclas y clics' },
+      { titulo: 'busqueda', sub: 'debounce 300' },
+      { titulo: 'Lista', sub: 'filtro signal' },
+      { titulo: 'consultas', sub: 'switchMap' },
+      { titulo: 'Servicio', sub: 'HttpParams' },
+      { titulo: 'Interceptores', sub: 'X-Trace-ID' },
+      { titulo: 'Backend', sub: 'Pageable' },
+      { titulo: 'Oracle', sub: 'PRODUCTOS' }
+    ];
+    var ANCHO = 108, ALTO = 64, Y = 83, X0 = 10, PASO = 121;
+    function cx(i) { return X0 + i * PASO + ANCHO / 2; }
+
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = [];
+    var ida = [], vuelta = [];
+
+    nodos.forEach(function (n, i) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo');
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', X0 + i * PASO); r.setAttribute('y', Y);
+      r.setAttribute('width', ANCHO); r.setAttribute('height', ALTO); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', cx(i)); t.setAttribute('y', Y + 28); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', cx(i)); s.setAttribute('y', Y + 47); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo.push(g);
+    });
+
+    function flecha(i, esIda) {
+      var p = document.createElementNS(NS, 'path');
+      var x1 = X0 + i * PASO + ANCHO, x2 = X0 + (i + 1) * PASO;
+      var y = esIda ? Y + 18 : Y + ALTO - 18;
+      p.setAttribute('d', esIda ? 'M' + (x1 + 1) + ',' + y + ' L' + (x2 - 3) + ',' + y : 'M' + (x2 - 1) + ',' + y + ' L' + (x1 + 3) + ',' + y);
+      p.setAttribute('class', 'flecha ' + (esIda ? 'ida' : 'vuelta'));
+      p.setAttribute('marker-end', 'url(#punta)');
+      gFlechas.appendChild(p);
+      return p;
+    }
+    for (var i = 0; i < nodos.length - 1; i++) {
+      ida.push(flecha(i, true));
+      vuelta.push(flecha(i, false));
+    }
+    [['petición →', 40], ['← respuesta', 222]].forEach(function (e) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', 490); t.setAttribute('y', e[1]); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('class', 'rotulo');
+      t.textContent = e[0];
+      gFlechas.appendChild(t);
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var colores = { peticion: 'var(--acento)', error: 'var(--error)', ok: 'var(--ok)' };
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre><code>' + esc(texto) + '</code></pre>';
+    }
+
+    var pasos = [
+      { titulo: 'Entras a /catalogo/productos: tres peticiones', nodo: 2, ida: true, carga: 'peticion', etiqueta: 'GET',
+        html: '<p><code>ngOnInit()</code> pide la <strong>tabla padre</strong> (para el <code>mat-select</code>), el indicador de stock bajo y la primera página. Observa que la lista <strong>no</strong> pide "todos los productos": pide la página 0 de 10.</p>' +
+          codigo('pestaña Network', 'GET /api/v1/categorias\nGET /api/v1/productos/stock-bajo\nGET /api/v1/productos?page=0&size=10&sort=id,asc') +
+          '<p>Resultado: 8 filas y el paginador "1 – 8 de 8".</p>' },
+      { titulo: 'Todo el estado de la consulta vive en un signal', nodo: 2, ida: true, carga: 'peticion', etiqueta: 'SIG',
+        html: '<p>Página, tamaño, orden, texto y categoría van <strong>juntos</strong>. Cada control solo cambia su parte con <code>aplicar(...)</code>; así el <code>GET</code> siempre lleva todos los criterios.</p>' +
+          codigo('producto-list.ts', "protected readonly filtro = signal<ProductoFiltro>({\n  q: '', categoriaId: null, page: 0, size: 10, sort: 'id,asc',\n});\n\nprivate aplicar(cambios: Partial<ProductoFiltro>): void {\n  this.filtro.update((actual) => ({ ...actual, ...cambios }));\n  this.cargar();   // this.consultas.next(this.filtro())\n}") },
+      { titulo: 'Ordenas y paginas: cada clic es un GET', nodo: 2, ida: true, carga: 'peticion', etiqueta: 'GET',
+        html: '<p>Dos clics en <strong>Precio</strong>, luego "Filas por página = 5" y "página siguiente". <code>mat-sort</code> y <code>mat-paginator</code> solo emiten eventos; la lista los traduce a <code>sort</code> y <code>page</code>.</p>' +
+          codigo('producto-list.ts', "protected ordenar(orden: Sort): void {\n  const sort = orden.direction ? `${orden.active},${orden.direction}` : 'id,asc';\n  this.aplicar({ sort, page: 0 });\n}\nprotected cambiarPagina(evento: PageEvent): void {\n  this.aplicar({ page: evento.pageIndex, size: evento.pageSize });\n}") +
+          codigo('pestaña Network', 'GET /api/v1/productos?page=0&size=10&sort=precio,asc\nGET /api/v1/productos?page=0&size=10&sort=precio,desc\nGET /api/v1/productos?page=0&size=5&sort=precio,desc\nGET /api/v1/productos?page=1&size=5&sort=precio,desc     → "6 – 8 de 8"') },
+      { titulo: 'Escribes "j" y "ja": el debounce espera', nodo: 1, ida: true, carga: 'peticion', etiqueta: 'ja',
+        html: '<p>Las teclas salen con 80 ms de diferencia. <code>debounceTime(300)</code> reinicia su reloj con cada tecla y solo emite cuando pasan <strong>300 ms de silencio</strong>: "j" nunca llega a la lista.</p>' +
+          codigo('producto-list.ts', 'this.busqueda.valueChanges.pipe(\n  debounceTime(DEBOUNCE_BUSQUEDA_MS),   // 300\n  map((texto) => texto.trim()),\n  distinctUntilChanged(),\n  takeUntilDestroyed(),\n).subscribe((q) => this.aplicar({ q, page: 0 }));') },
+      { titulo: 'distinctUntilChanged y page: 0', nodo: 2, ida: true, carga: 'peticion', etiqueta: 'ja',
+        html: '<p>Si el texto recortado es igual al anterior ("ja" → "ja ") no pasa nada. Si cambió, se aplica con <strong><code>page: 0</code></strong>: estabas en la página 2, pero con el filtro puede que solo exista una.</p>' +
+          codigo('filtro() después de aplicar', "{ q: 'ja', categoriaId: null, page: 0, size: 5, sort: 'precio,desc' }") },
+      { titulo: 'switchMap: solo vale la última consulta', nodo: 3, ida: true, carga: 'peticion', etiqueta: 'SW',
+        html: '<p><code>consultas</code> es un <code>Subject</code>: cada <code>next()</code> es una consulta. Si llega una nueva mientras la anterior sigue en vuelo, <code>switchMap</code> <strong>cancela</strong> la anterior; una respuesta vieja y lenta nunca pisa a la nueva. El <code>catchError</code> va <strong>dentro</strong>: un error se vuelve <code>of(null)</code> y el flujo sigue vivo.</p>' +
+          codigo('producto-list.ts', "this.consultas.pipe(\n  tap(() => { this.cargando.set(true); this.error.set(null); }),\n  switchMap((f) => this.productoService.buscar(f).pipe(\n    catchError((err: HttpErrorResponse) => {\n      this.error.set(mensajeDeError(err, 'No se pudo cargar la lista de productos.'));\n      return of(null);\n    }),\n  )),\n  takeUntilDestroyed(),\n).subscribe(...)") },
+      { titulo: 'ProductoService arma los query params', nodo: 4, ida: true, carga: 'peticion', etiqueta: 'URL',
+        html: '<p><code>HttpParams</code> es inmutable (por eso <code>params = params.set(...)</code>). <code>page</code> y <code>size</code> van siempre; <code>q</code> solo si no está vacío; <code>categoriaId</code> solo si no es <code>null</code>.</p>' +
+          codigo('producto-service.ts', "let params = new HttpParams().set('page', filtro.page).set('size', filtro.size);\nconst q = filtro.q?.trim();\nif (q) { params = params.set('q', q); }\nif (filtro.categoriaId != null) { params = params.set('categoriaId', filtro.categoriaId); }\nif (filtro.sort) { params = params.set('sort', filtro.sort); }\nreturn this.http.get<Pagina<Producto>>(this.api.url(this.recurso), { params });") +
+          codigo('resultado', 'GET /api/v1/productos?page=0&size=5&q=ja&sort=precio,desc') },
+      { titulo: 'Los interceptores de la semana 7 siguen trabajando', nodo: 5, ida: true, carga: 'peticion', etiqueta: 'ID',
+        html: '<p>Sin tocar nada, la petición lleva su <code>X-Trace-ID</code> y el <code>errorInterceptor</code> queda escuchando la respuesta. Lo que construiste la semana pasada se reutiliza en cada pantalla nueva.</p>' },
+      { titulo: 'Spring arma el Pageable y Oracle pagina', nodo: 7, ida: true, carga: 'peticion', etiqueta: 'SQL',
+        html: '<p><code>ProductoController</code> recibe <code>q</code>, <code>categoriaId</code> y un <code>Pageable</code> (<code>page</code>, <code>size</code>, <code>sort</code>). Con texto y sin categoría usa <code>findByNombreContainingIgnoreCase</code>: <strong>dos</strong> consultas, la página (con <code>ORDER BY</code> y <code>OFFSET/FETCH</code>) y un <code>COUNT</code> para el total.</p>' +
+          codigo('ProductoServiceImpl.buscar (semana 5)', 'pagina = conTexto\n    ? productoRepository.findByNombreContainingIgnoreCase(q.trim(), pageable)\n    : productoRepository.findAll(pageable);\nreturn PaginaResponse.de(pagina.map(productoMapper::toResponse));') },
+      { titulo: 'Vuelve una página, no un arreglo', nodo: 6, ida: false, carga: 'ok', etiqueta: '200',
+        html: '<p>El JSON es <code>PaginaResponse&lt;ProductoResponse&gt;</code>; en la SPA su espejo es <code>Pagina&lt;Producto&gt;</code>. Cada producto trae su categoría <strong>anidada</strong> (<code>CategoriaResumen</code>).</p>' +
+          codigo('respuesta 200', '{"content":[{"id":6,"nombre":"Jugo de naranja 1 L","precio":5.40,"stock":45,\n             "categoria":{"id":1,"nombre":"Bebidas"}}],\n "page":0,"size":5,"totalElements":1,"totalPages":1,"first":true,"last":true}') },
+      { titulo: 'La lista guarda content y totalElements', nodo: 2, ida: false, carga: 'ok', etiqueta: 'UI',
+        html: '<p>La tabla recibe solo <code>content</code>; el paginador recibe <code>[length]="totalElementos()"</code>. Esa es la diferencia con la paginación en el cliente: el navegador nunca tuvo los 8 productos, y aun así sabe que hay 1 resultado.</p>' +
+          codigo('pantalla', 'ID  Nombre               Categoría  Precio    Stock\n6   Jugo de naranja 1 L  Bebidas    S/ 5.40   45\n                       Filas por página 5   1 – 1 de 1') },
+      { titulo: 'Y si el backend no responde', nodo: 2, ida: false, carga: 'error', etiqueta: '0',
+        html: '<p>Con el backend apagado, <code>buscar</code> falla con status 0. El <code>catchError</code> interno pone la alerta y devuelve <code>of(null)</code>; el <code>subscribe</code> ve <code>null</code> y no toca la tabla. Cuando el backend vuelva, el siguiente clic <strong>sí</strong> carga, porque el <code>Subject</code> sigue vivo. Si el <code>catchError</code> estuviera fuera del <code>switchMap</code>, la lista quedaría muerta hasta recargar la página. 🎯</p>' +
+          codigo('alerta', 'No se pudo conectar con el servidor. Verifica que el backend esté arriba y que permita este origen (CORS).') }
+    ];
+
+    function mostrar(i, paso) {
+      refNodo.forEach(function (g, k) {
+        g.classList.toggle('activo', k === paso.nodo && paso.carga !== 'error');
+        g.classList.toggle('error', k === paso.nodo && paso.carga === 'error');
+      });
+      ida.concat(vuelta).forEach(function (f) { f.classList.remove('activa', 'error'); });
+      var visitados = {};
+      for (var j = 0; j <= i; j++) {
+        var p = pasos[j];
+        visitados[p.nodo] = true;
+        if (j === 0) continue;
+        var prev = pasos[j - 1].nodo, k;
+        if (p.ida && p.nodo > prev) {
+          for (k = prev; k < p.nodo; k++) ida[k].classList.add('activa');
+        }
+        if (!p.ida && p.nodo < prev) {
+          for (k = p.nodo; k < prev; k++) {
+            vuelta[k].classList.add('activa');
+            if (p.carga === 'error') vuelta[k].classList.add('error');
+          }
+        }
+      }
+      refNodo.forEach(function (g, k) { g.classList.toggle('visitado', !!visitados[k] && k !== paso.nodo); });
+      var y = paso.ida ? 38 : 204;
+      paquete.setAttribute('transform', 'translate(' + cx(paso.nodo) + ',' + y + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ---------- Laboratorio A: tabla paginada en el servidor ----------
+    var CATEGORIAS = { 1: 'Bebidas', 2: 'Abarrotes', 3: 'Limpieza', 4: 'Lácteos' };
+    var BASE = [
+      { id: 1, nombre: 'Agua mineral 625 ml', cat: 1, precio: 1.50, stock: 120 },
+      { id: 2, nombre: 'Gaseosa 1.5 L', cat: 1, precio: 6.90, stock: 60 },
+      { id: 3, nombre: 'Arroz extra 5 kg', cat: 2, precio: 22.50, stock: 40 },
+      { id: 4, nombre: 'Aceite vegetal 1 L', cat: 2, precio: 9.80, stock: 35 },
+      { id: 5, nombre: 'Detergente 2 kg', cat: 3, precio: 18.90, stock: 25 },
+      { id: 6, nombre: 'Jugo de naranja 1 L', cat: 1, precio: 5.40, stock: 45 },
+      { id: 7, nombre: 'Azúcar rubia 1 kg', cat: 2, precio: 4.20, stock: 80 },
+      { id: 8, nombre: 'Lejía 1 L', cat: 3, precio: 3.50, stock: 50 }
+    ];
+    var YOGURT = { id: 9, nombre: 'Yogurt de fresa 1 L', cat: 4, precio: 7.50, stock: 5 };
+    var UMBRAL = 10; // sales.inventario.umbral-stock-bajo (solo lo "sabe" el backend simulado)
+    // Orden observado en la corrida real para sort=categoria.nombre,asc (empates: Oracle no garantiza el orden).
+    var EMPATE_CATEGORIA = [3, 7, 4, 1, 2, 6, 5, 8, 9];
+
+    var ft = document.querySelector('[data-tabla]');
+    var tSalida = {
+      url: document.querySelector('[data-url]'),
+      pantalla: document.querySelector('[data-tabla-pantalla]'),
+      red: document.querySelector('[data-tabla-red]'),
+      leccion: document.querySelector('[data-tabla-leccion]'),
+      contador: document.querySelector('[data-contador]')
+    };
+    var filtro = { q: '', categoriaId: null, page: 0, size: 10, sort: 'id,asc' };
+    var ultimaPagina = null;
+    var teclas = 0, peticionesBusqueda = 0, temporizador = null, ultimoQ = '';
+    var historial = [];
+
+    function formatoPrecio(n) { return 'S/ ' + n.toFixed(2); }
+
+    // Lo que hace ProductoService.buscar: page y size siempre; q, categoriaId y sort solo si tienen valor.
+    function armarUrl(f) {
+      var partes = [['page', f.page], ['size', f.size]];
+      var q = (f.q || '').trim();
+      if (q) partes.push(['q', q]);
+      if (f.categoriaId != null) partes.push(['categoriaId', f.categoriaId]);
+      if (f.sort) partes.push(['sort', f.sort]);
+      return '/api/v1/productos?' + partes.map(function (p) { return p[0] + '=' + encodeURIComponent(p[1]).replace(/%2C/g, ','); }).join('&');
+    }
+
+    function datos() { return ft.yogurt.checked ? BASE.concat([YOGURT]) : BASE.slice(); }
+
+    // El "backend": filtra, ordena y corta la página como lo haría Oracle.
+    function backendBuscar(f) {
+      var q = (f.q || '').trim().toLowerCase();
+      var filas = datos().filter(function (p) {
+        return (!q || p.nombre.toLowerCase().indexOf(q) >= 0) && (f.categoriaId == null || p.cat === f.categoriaId);
+      });
+      var campo = f.sort.split(',')[0], dir = f.sort.split(',')[1] === 'desc' ? -1 : 1;
+      filas.sort(function (a, b) {
+        var va, vb;
+        if (campo === 'categoria.nombre') {
+          va = CATEGORIAS[a.cat]; vb = CATEGORIAS[b.cat];
+          if (va === vb) return EMPATE_CATEGORIA.indexOf(a.id) - EMPATE_CATEGORIA.indexOf(b.id);
+          return va.localeCompare(vb, 'es') * dir;
+        }
+        va = a[campo]; vb = b[campo];
+        if (typeof va === 'string') return va.localeCompare(vb, 'es') * dir || a.id - b.id;
+        return (va - vb) * dir || a.id - b.id;
+      });
+      var total = filas.length;
+      var paginas = Math.ceil(total / f.size);
+      return { content: filas.slice(f.page * f.size, f.page * f.size + f.size), page: f.page, size: f.size,
+        totalElements: total, totalPages: paginas, first: f.page === 0, last: f.page >= paginas - 1 };
+    }
+
+    function rango(p) {
+      if (p.totalElements === 0) return '0 de 0';
+      var inicio = p.page * p.size;
+      return (inicio + 1) + ' – ' + Math.min(inicio + p.size, p.totalElements) + ' de ' + p.totalElements;
+    }
+
+    function registrar(texto, clase) {
+      historial.unshift({ texto: texto, clase: clase || 'ok' });
+      historial = historial.slice(0, 12);
+      tSalida.red.innerHTML = '';
+      historial.forEach(function (r) { tSalida.red.appendChild(Curso.el('li', { class: r.clase, texto: r.texto })); });
+    }
+
+    function consultar(motivo) {
+      var url = armarUrl(filtro);
+      ultimaPagina = backendBuscar(filtro);
+      registrar('GET ' + url + ' · 200');
+      pintarTabla(motivo);
+    }
+
+    function pintarTabla(motivo) {
+      var p = ultimaPagina;
+      var url = armarUrl(filtro);
+      var ruta = url.split('?');
+      tSalida.url.innerHTML = esc(ruta[0]) + '?' + ruta[1].split('&').map(function (par) {
+        var kv = par.split('=');
+        return '<span class="p">' + esc(kv[0]) + '</span>=' + esc(kv[1]);
+      }).join('&amp;');
+      var bajos = datos().filter(function (x) { return x.stock < UMBRAL; });
+      var idsBajos = bajos.map(function (x) { return x.id; });
+      var h = '<div class="m-barra" aria-hidden="true">☰ Sistema de Ventas</div><div class="m-cuerpo">';
+      h += '<p class="m-titulo">Productos</p>';
+      if (bajos.length) {
+        h += '<p class="m-stock">⚠ ' + bajos.length + ' producto(s) con stock bajo: ' +
+          bajos.map(function (x) { return '<strong>' + esc(x.nombre) + ' (' + x.stock + ')</strong>'; }).join(', ') + '</p>';
+      }
+      h += '<div class="tabla-scroll"><table><thead><tr><th scope="col">ID</th><th scope="col">Nombre</th><th scope="col">Categoría</th><th scope="col" class="num">Precio</th><th scope="col" class="num">Stock</th></tr></thead><tbody>';
+      if (!p.content.length) h += '<tr><td colspan="5">No hay productos que coincidan con la búsqueda.</td></tr>';
+      p.content.forEach(function (x) {
+        var bajo = idsBajos.indexOf(x.id) >= 0;
+        h += '<tr><td>' + x.id + '</td><td>' + esc(x.nombre) + '</td><td>' + CATEGORIAS[x.cat] + '</td><td class="num">' + formatoPrecio(x.precio) +
+          '</td><td class="num' + (bajo ? ' bajo' : '') + '">' + (bajo ? '⚠ ' : '') + x.stock + '</td></tr>';
+      });
+      h += '</tbody></table></div><p class="m-pag">Filas por página ' + p.size + ' · ' + rango(p) + '</p></div>';
+      tSalida.pantalla.innerHTML = h;
+      ft.querySelector('[data-pag="-1"]').disabled = p.first;
+      ft.querySelector('[data-pag="1"]').disabled = p.last;
+      tSalida.leccion.textContent = '💡 ' + (motivo || '');
+    }
+
+    function aplicar(cambios, motivo) {
+      Object.keys(cambios).forEach(function (k) { filtro[k] = cambios[k]; });
+      consultar(motivo);
+    }
+
+    ft.busqueda.addEventListener('input', function () {
+      teclas++;
+      tSalida.contador.textContent = 'Teclas: ' + teclas + ' · peticiones de búsqueda: ' + peticionesBusqueda + ' · esperando 300 ms…';
+      clearTimeout(temporizador);
+      temporizador = setTimeout(function () {
+        var q = ft.busqueda.value.trim();
+        if (q === ultimoQ) {
+          tSalida.contador.textContent = 'Teclas: ' + teclas + ' · peticiones de búsqueda: ' + peticionesBusqueda + ' · distinctUntilChanged: el texto no cambió, no hay GET';
+          teclas = 0;
+          return;
+        }
+        ultimoQ = q;
+        peticionesBusqueda++;
+        tSalida.contador.textContent = 'Teclas: ' + teclas + ' · peticiones de búsqueda: ' + peticionesBusqueda;
+        aplicar({ q: q, page: 0 }, 'debounceTime(300) juntó ' + teclas + ' tecla(s) en una sola petición. ' +
+          (q ? 'q="' + q + '" se recorta con trim y vuelve a page=0.' : 'Sin texto, el parámetro q ni siquiera se envía.'));
+        teclas = 0;
+      }, 300);
+    });
+    ft.categoria.addEventListener('change', function () {
+      var v = ft.categoria.value;
+      aplicar({ categoriaId: v ? Number(v) : null, page: 0 }, v
+        ? 'El mat-select guarda el id (' + v + ') aunque muestre "' + CATEGORIAS[v] + '". El orden se conserva y la página vuelve a 0.'
+        : '"Todas" es null: ProductoService no envía categoriaId.');
+    });
+    function cambioOrden() {
+      var campo = ft.orden.value;
+      aplicar({ sort: campo + ',' + ft.elements.direccion.value, page: 0 }, campo === 'categoria.nombre'
+        ? 'mat-sort-header="categoria.nombre": el id del encabezado es lo que viaja en sort. Con empates (tres Abarrotes) Oracle no garantiza el orden; en la corrida real salió 3, 7, 4.'
+        : 'Ordenar vuelve a page=0. El que ordena es Oracle (ORDER BY), no el navegador.');
+    }
+    ft.orden.addEventListener('change', cambioOrden);
+    ft.elements.direccion.addEventListener('change', cambioOrden);
+    ft.elements.tamano.addEventListener('change', function () {
+      aplicar({ size: Number(ft.elements.tamano.value), page: 0 }, 'mat-paginator emite (page) con el nuevo pageSize; la lista lo envía como size.');
+    });
+    Array.prototype.forEach.call(ft.querySelectorAll('[data-pag]'), function (b) {
+      b.addEventListener('click', function () {
+        aplicar({ page: filtro.page + Number(b.getAttribute('data-pag')) }, 'pageIndex de mat-paginator empieza en 0, igual que page de Spring Data: se envía tal cual.');
+      });
+    });
+    ft.yogurt.addEventListener('change', function () {
+      if (ft.yogurt.checked) {
+        registrar('POST /api/v1/productos · 201 {"id":9,"nombre":"Yogurt de fresa 1 L",...}');
+      } else {
+        registrar('DELETE /api/v1/productos/9 · 204');
+      }
+      registrar('GET /api/v1/productos/stock-bajo · 200');
+      var ultima = Math.max(0, Math.ceil(backendBuscar({ q: filtro.q, categoriaId: filtro.categoriaId, page: 0, size: filtro.size, sort: filtro.sort }).totalElements / filtro.size) - 1);
+      var motivo = ft.yogurt.checked
+        ? 'GET /stock-bajo devolvió al Yogurt (5 < 10): idsStockBajo es un computed sobre esa lista, por eso el aviso y el número en rojo. La SPA nunca escribe el 10.'
+        : 'Tras borrar, cargar() y cargarStockBajo(): el aviso desaparece.';
+      if (filtro.page > ultima) {
+        motivo += ' La página ' + (filtro.page + 1) + ' quedó vacía: la lista retrocede a la última que existe.';
+        registrar('GET ' + armarUrl(filtro) + ' · 200 (content vacío)');
+        filtro.page = ultima;
+      }
+      consultar(motivo);
+    });
+
+    consultar('Al entrar: GET /categorias, GET /stock-bajo y esta primera página. Escribe "ja" en la búsqueda y mira el contador.');
+    registrar('GET /api/v1/productos/stock-bajo · 200 []');
+    registrar('GET /api/v1/categorias · 200');
+
+    // ---------- Laboratorio B: errores reales ----------
+    var fb = document.querySelector('[data-lab]');
+    var bSalida = {
+      pantalla: document.querySelector('[data-lab-pantalla]'),
+      red: document.querySelector('[data-lab-red]'),
+      log: document.querySelector('[data-lab-log]'),
+      leccion: document.querySelector('[data-lab-leccion]')
+    };
+
+    function pantalla(o) {
+      var h = '<div class="m-barra" aria-hidden="true">☰ Sistema de Ventas</div><div class="m-cuerpo">';
+      h += '<p class="m-titulo">' + esc(o.titulo) + '</p>';
+      if (o.alerta) h += '<p class="m-alerta" role="presentation">' + esc(o.alerta) + '</p>';
+      if (o.stock) h += '<p class="m-stock">' + esc(o.stock) + '</p>';
+      if (o.html) h += o.html;
+      h += '</div>';
+      if (o.snack) h += '<div class="m-snack">' + esc(o.snack) + '</div>';
+      return h;
+    }
+    function campo(etiqueta, valor, ayuda, opciones) {
+      opciones = opciones || {};
+      return '<div class="m-campo' + (ayuda ? ' invalido' : '') + (opciones.gris ? ' m-gris' : '') + '">' + esc(etiqueta) + ': ' + esc(valor || ' ') + '</div>' +
+        (ayuda ? '<p class="m-ayuda">' + esc(ayuda) + '</p>' : (opciones.hint ? '<p class="m-ayuda" style="color:var(--texto-suave);text-align:right">' + esc(opciones.hint) + '</p>' : ''));
+    }
+    function formulario(c, gris) {
+      var o = { gris: gris };
+      return campo('Nombre*', c.nombre, c.eNombre, { gris: gris, hint: (c.nombre || '').length + '/120' }) +
+        campo('Categoría*', c.categoria, c.eCategoria, o) +
+        campo('Precio* S/', c.precio, c.ePrecio, o) +
+        campo('Stock*', c.stock, c.eStock, o) +
+        '<p style="text-align:right;margin:.4rem 0 0"><span class="' + (gris ? 'm-gris' : '') + '">Cancelar · <strong>Guardar</strong></span></p>';
+    }
+    function tablaCorta(conYogurt) {
+      var filas = BASE.slice(0, 3);
+      if (conYogurt) filas = filas.concat([YOGURT]);
+      return '<div class="tabla-scroll"><table><thead><tr><th scope="col">ID</th><th scope="col">Nombre</th><th scope="col">Categoría</th><th scope="col" class="num">Stock</th></tr></thead><tbody>' +
+        filas.map(function (x) { return '<tr><td>' + x.id + '</td><td>' + esc(x.nombre) + '</td><td>' + CATEGORIAS[x.cat] + '</td><td class="num">' + x.stock + '</td></tr>'; }).join('') +
+        '<tr><td colspan="4" style="color:var(--texto-suave)">…</td></tr></tbody></table></div>';
+    }
+
+    var ESCENARIOS = {
+      eliminarAgua: function (v) {
+        var msg = v === '07' ? 'La operación entra en conflicto con los datos existentes'
+          : "No se puede eliminar el producto 'Agua mineral 625 ml' porque tiene ventas registradas";
+        return {
+          vista: pantalla({ titulo: 'Productos', alerta: msg, html: tablaCorta(false) }),
+          red: [{ clase: 'mal', texto: 'DELETE /api/v1/productos/1 · 409' }, { clase: 'nada', texto: 'Ningún GET después: la lista no se recarga' }],
+          log: v === '07'
+            ? "INFO  ProductoServiceImpl - Producto eliminado id=1          ← ¡falso!\nWARN  org.hibernate.orm.jdbc.error - ORA-02292: restricción de integridad (SALES_APP.FK_DETALLE_VENTAS_PRODUCTO) violada - registro secundario encontrado\nWARN  GlobalExceptionHandler - Restricción de base de datos violada: ORA-02292: ..."
+            : "WARN  org.hibernate.orm.jdbc.error - ORA-02292: restricción de integridad (SALES_APP.FK_DETALLE_VENTAS_PRODUCTO) violada - registro secundario encontrado\nWARN  ... Resolved [pe.edu.upeu.sales.exception.ConflictException: No se puede eliminar el producto 'Agua mineral 625 ml' porque tiene ventas registradas]",
+          leccion: v === '07'
+            ? 'delete() solo encola el DELETE: el SQL sale al commit, cuando el método ya escribió "Producto eliminado". Oracle lo rechaza (ORA-02292) y el handler global responde un 409 genérico. El frontend muestra lo que recibe: no adivina.'
+            : 'flush() envía el DELETE dentro del try: la DataIntegrityViolationException se atrapa ahí y se lanza una ConflictException con el nombre del producto. No se consulta al módulo ventas (sería un ciclo): la FK de Oracle es la fuente de verdad.'
+        };
+      },
+      eliminarYogurt: function () {
+        return {
+          vista: pantalla({ titulo: 'Productos', html: tablaCorta(false), snack: 'Producto "Yogurt de fresa 1 L" eliminado.   OK' }),
+          red: [{ clase: 'ok', texto: 'DELETE /api/v1/productos/9 · 204' }, { clase: 'ok', texto: 'GET /api/v1/productos?page=0&size=10&sort=id,asc · 200' }, { clase: 'ok', texto: 'GET /api/v1/productos/stock-bajo · 200' }],
+          log: 'INFO  ProductoServiceImpl - Producto eliminado id=9',
+          leccion: 'Sin ventas, Oracle acepta el DELETE y el backend responde 204 en ambas versiones. La lista recarga la página y el indicador de stock bajo: el aviso del Yogurt desaparece. Si era el único de la última página, la lista retrocede a la anterior.'
+        };
+      },
+      formVacio: function () {
+        return {
+          vista: pantalla({ titulo: 'Nuevo producto', html: formulario({ eNombre: 'Este campo es obligatorio.', eCategoria: 'Selecciona una categoría.', ePrecio: 'Este campo es obligatorio.', eStock: 'Este campo es obligatorio.' }) }),
+          red: [{ clase: 'nada', texto: 'Ninguna petición HTTP' }],
+          log: '(nada: la petición nunca salió)',
+          leccion: 'form.invalid → markAllAsTouched() y return. Los mensajes salen de mensajeValidacion(campo); la categoría tiene su propio texto. Da igual la versión del backend.'
+        };
+      },
+      formDecimal: function () {
+        return {
+          vista: pantalla({ titulo: 'Nuevo producto', html: formulario({ nombre: 'Yogurt de fresa 1 L', eCategoria: 'Selecciona una categoría.', precio: '-2', ePrecio: 'No puede ser negativo.', stock: '2,5', eStock: 'Debe ser un número entero.' }) }),
+          red: [{ clase: 'nada', texto: 'Ninguna petición HTTP' }],
+          log: '(nada: la petición nunca salió)',
+          leccion: 'Validators.min(0) atrapa el -2 y el validador propio entero (Number.isInteger) atrapa el 2.5. step="1" del input no valida nada. Chrome en español muestra "2,5", pero el valor es el número 2.5.'
+        };
+      },
+      formOk: function () {
+        return {
+          vista: pantalla({ titulo: 'Productos', stock: '⚠ 1 producto(s) con stock bajo: Yogurt de fresa 1 L (5)', html: tablaCorta(true) + '<p class="m-pag">1 – 9 de 9</p>', snack: 'Producto "Yogurt de fresa 1 L" guardado.   OK' }),
+          red: [{ clase: 'ok', texto: 'POST /api/v1/productos · 201 {"nombre":"Yogurt de fresa 1 L","precio":7.5,"stock":5,"categoriaId":4}' },
+            { clase: 'ok', texto: 'GET /api/v1/categorias · 200' }, { clase: 'ok', texto: 'GET /api/v1/productos/stock-bajo · 200' }, { clase: 'ok', texto: 'GET /api/v1/productos?page=0&size=10&sort=id,asc · 200' }],
+          log: 'INFO  ProductoServiceImpl - Producto creado id=9 nombre=Yogurt de fresa 1 L categoriaId=4',
+          leccion: 'El mat-select mostraba "Lácteos" y el formulario envió categoriaId: 4. router.navigate vuelve a la lista, que se crea de nuevo (por eso size vuelve a 10) y pide la página y el stock bajo.'
+        };
+      },
+      curlDecimal: function (v) {
+        return v === '07' ? {
+          vista: pantalla({ titulo: '$ curl -X POST .../api/v1/productos', html: '<pre class="compacto">{"nombre":"X","precio":1,"stock":2.5,"categoriaId":1}</pre>' }),
+          red: [{ clase: 'mal', texto: 'HTTP 201 {"id":21,"nombre":"X","precio":1,"stock":2,"categoria":{"id":1,"nombre":"Bebidas"}}' }],
+          log: 'INFO  ProductoServiceImpl - Producto creado id=21 nombre=X categoriaId=1',
+          leccion: '¡201 con stock 2! Jackson trunca un decimal cuando el destino es Integer (ACCEPT_FLOAT_AS_INT) y @PositiveOrZero ya ve un 2. El backend guardó un dato que nadie envió. El validador del formulario no protege de curl.'
+        } : {
+          vista: pantalla({ titulo: '$ curl -X POST .../api/v1/productos', html: '<pre class="compacto">{"nombre":"X","precio":1,"stock":2.5,"categoriaId":1}</pre>' }),
+          red: [{ clase: 'mal', texto: 'HTTP 400 {"status":400,"error":"Bad Request","message":"El cuerpo de la petición no es un JSON válido","path":"/api/v1/productos"}' }],
+          log: 'WARN  ... Resolved [org.springframework.http.converter.HttpMessageNotReadableException: JSON parse error: Cannot coerce Floating-point value (2.5) to `java.lang.Integer` value (but could if coercion was enabled using `CoercionConfig`)]',
+          leccion: 'spring.jackson.deserialization.accept-float-as-int: false convierte el truncado silencioso en un 400. La prueba crear_conStockDecimal_devuelve400SinTruncar falla sin esa línea: "Status expected:<400> but was:<201>".'
+        };
+      },
+      curl400: function () {
+        return {
+          vista: pantalla({ titulo: '$ curl -X POST .../api/v1/productos', html: '<pre class="compacto">{"nombre":"","precio":-1,"stock":null,"categoriaId":null}</pre>' }),
+          red: [{ clase: 'mal', texto: 'HTTP 400 {"message":"Error de validación en los datos enviados","errores":{"categoriaId":"La categoría es obligatoria","nombre":"El nombre es obligatorio","stock":"El stock es obligatorio","precio":"El precio no puede ser negativo"}}' }],
+          log: '(Bean Validation responde antes de llegar al servicio)',
+          leccion: 'Las claves de errores (nombre, precio, stock, categoriaId) son exactamente los formControlName. Por eso mostrarErrorDelServidor hace form.get(campo)?.setErrors({ servidor: mensaje }) sin tabla de traducción.'
+        };
+      },
+      categoriaBorrada: function () {
+        return {
+          vista: pantalla({ titulo: 'Nuevo producto', alerta: 'Categoría no encontrada: 5', html: formulario({ nombre: 'Producto congelado de prueba', eCategoria: 'Selecciona una categoría.', precio: '10', stock: '3' }) }),
+          red: [{ clase: 'mal', texto: 'POST /api/v1/productos · 404 {"message":"Categoría no encontrada: 5"}' }, { clase: 'ok', texto: 'GET /api/v1/categorias · 200 (ya sin Congelados)' }],
+          log: 'WARN  ... Resolved [pe.edu.upeu.sales.exception.ResourceNotFoundException: Categoría no encontrada: 5]',
+          leccion: 'La tabla padre cambió mientras llenabas el formulario. El 404 limpia categoriaId, lo marca como tocado y recarga las opciones: el usuario ve el motivo y elige otra.'
+        };
+      },
+      editar99: function () {
+        return {
+          vista: pantalla({ titulo: 'Editar producto', alerta: 'Producto no encontrado: 99', html: formulario({}, true) }),
+          red: [{ clase: 'ok', texto: 'GET /api/v1/categorias · 200' }, { clase: 'mal', texto: 'GET /api/v1/productos/99 · 404' }],
+          log: 'WARN  ... Resolved [pe.edu.upeu.sales.exception.ResourceNotFoundException: Producto no encontrado: 99]',
+          leccion: 'El :id llega como input(). El GET responde 404, se muestra el mensaje del backend y form.disable() apaga todo, incluido Guardar. La consola escribe "Failed to load resource: ... 404": es el navegador, no Angular.'
+        };
+      }
+    };
+
+    function simular() {
+      var r = ESCENARIOS[fb.accion.value](fb.backend.value);
+      bSalida.pantalla.innerHTML = r.vista;
+      bSalida.red.innerHTML = '';
+      r.red.forEach(function (x) { bSalida.red.appendChild(Curso.el('li', { class: x.clase, texto: x.texto })); });
+      bSalida.log.textContent = r.log;
+      bSalida.leccion.textContent = '💡 ' + r.leccion;
+    }
+    fb.addEventListener('change', simular);
+    simular();
+
+    // ---------- Quiz ----------
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'La tabla muestra 5 filas y el paginador dice "6 – 8 de 8". ¿De dónde sale el 8?',
+          opciones: ['De <code>productos().length</code>', 'De <code>totalElements</code>, que calcula el backend con un <code>COUNT</code>', 'De <code>pageSizeOptions</code>', 'Lo cuenta <code>mat-paginator</code> recorriendo la tabla'], correcta: 1,
+          explicacion: 'En la paginación del servidor la tabla solo tiene la página actual. El total lo sabe Oracle y llega en <code>Pagina&lt;T&gt;.totalElements</code>, enlazado a <code>[length]="totalElementos()"</code>.' },
+        { texto: 'Escribes "ja" con 80 ms entre teclas. ¿Cuántos <code>GET /api/v1/productos</code> salen?',
+          opciones: ['Dos: uno por tecla', 'Uno, gracias a <code>debounceTime(300)</code>', 'Ninguno hasta pulsar Enter', 'Tres: "j", "ja" y la confirmación'], correcta: 1,
+          explicacion: '<code>debounceTime</code> espera 300 ms de silencio y emite solo el último valor: <code>?page=0&amp;size=5&amp;q=ja&amp;sort=precio,desc</code>.' },
+        { texto: '¿Por qué el <code>catchError</code> va <strong>dentro</strong> del <code>switchMap</code> y no después?',
+          opciones: ['Por estilo; da igual', 'Porque afuera el primer error terminaría el flujo de <code>consultas</code> y la lista no volvería a cargar', 'Porque <code>switchMap</code> no deja pasar errores', 'Para que el <code>errorInterceptor</code> no lo vea'], correcta: 1,
+          explicacion: 'Un error que llega al flujo principal lo completa. Dentro del <code>switchMap</code> se convierte en <code>of(null)</code> y el <code>Subject</code> sigue aceptando consultas.' },
+        { texto: 'En el formulario eliges "Lácteos". ¿Qué viaja en el <code>POST</code>?',
+          opciones: ['<code>"categoria": {"id": 4, "nombre": "Lácteos"}</code>', '<code>"categoria": "Lácteos"</code>', '<code>"categoriaId": 4</code>', 'Nada: el backend adivina la categoría'], correcta: 2,
+          explicacion: '<code>ProductoRequest</code> solo pide la FK. El <code>mat-option</code> tiene <code>[value]="categoria.id"</code>: muestra el nombre y guarda el id.' },
+        { texto: 'Con el backend de la semana 7, eliminar un producto con ventas escribía <code>Producto eliminado id=1</code> en el log y luego fallaba. ¿Por qué?',
+          opciones: ['Porque el frontend envió dos <code>DELETE</code>', 'Porque <code>delete()</code> de JPA encola el SQL y este sale recién al commit, después del log', 'Porque Oracle borró y luego restauró la fila', 'Porque faltaba <code>@Transactional</code>'], correcta: 1,
+          explicacion: 'El <code>DELETE</code> real salía al commit y ahí Oracle lanzaba <code>ORA-02292</code>. Con <code>flush()</code> el SQL sale dentro del <code>try</code> y se traduce a un 409 claro.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>

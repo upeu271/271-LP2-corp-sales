@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 3 · Objetos relacionados: Categoría–Producto · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Semana 3 · Objetos relacionados: Categoría–Producto</h1>
+<!-- gen:encabezado -->
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th align="center">Semana</th>
+<th>Fecha</th>
+<th>Rama de inicio</th>
+<th>Rama de llegada</th>
+<th>Tiempo total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Backend REST empresarial</td>
+<td align="center">3 de 16</td>
+<td>29-03-2027</td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-02"><code>semana-02</code></a></td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-03"><code>semana-03</code></a></td>
+<td>4 h (2 h teoría + 2 h práctica) + 1.5 h autónomas</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:encabezado -->
+<!-- gen:meditacion -->
+<h2>🙏 Meditación (3–5 min) · Muchos miembros, un solo cuerpo</h2>
+<blockquote>
+<p><strong>1 Corintios 12:12 (RVR1960).</strong> «Porque así como el cuerpo es uno, y tiene muchos miembros, pero todos los miembros del cuerpo, siendo muchos, son un solo cuerpo, así también Cristo.»</p>
+</blockquote>
+<p>Pablo describe a la iglesia como un cuerpo: cada miembro es distinto, ninguno es independiente y todos se necesitan. Un ojo no puede decirle a la mano &quot;no te necesito&quot;. La unidad no borra las diferencias; las pone a trabajar juntas.</p>
+<p>Esta semana relacionas entidades: un producto pertenece a una categoría, y esa relación tiene reglas. Una referencia a una categoría que no existe rompe la integridad del conjunto, y una relación mal diseñada puede generar un ciclo infinito al serializar. Las relaciones sanas, en el código y en la vida, tienen límites claros: cada parte sabe qué le corresponde y no invade a la otra.</p>
+<p>Lo mismo vale para tu equipo de proyecto. Cada integrante aporta algo distinto, y el producto final solo funciona si las partes se integran con respeto. Nadie es &quot;el que sabe&quot; y los demás &quot;los que miran&quot;: todos son miembros del mismo cuerpo.</p>
+<p><strong>Para dialogar:</strong> ¿Qué hace que una relación (de amistad, de equipo, de trabajo) sea sana y no &quot;circular&quot; o dependiente en exceso?</p>
+<p><strong>Para esta semana:</strong> Identifica un aporte de un compañero de equipo que no se ve en el código y agradécelo en voz alta.</p>
+<p><sub>Esta meditación forma parte de las <a href="/271-LP2-corp-sales/curso/meditaciones.html">16 meditaciones del curso</a>.</sub></p>
+<!-- /gen:meditacion -->
+<h2>🎯 Meta de hoy</h2>
+<p>Al terminar, cada <code>Producto</code> va a <strong>pertenecer a una <code>Categoria</code></strong> mediante una relación <code>@ManyToOne</code> sobre la columna <code>ID_CATEGORIA</code>, que existe desde la semana 1 pero hasta hoy nadie usaba. La respuesta de un producto va a llevar su categoría <strong>anidada</strong> (<code>&quot;categoria&quot;:{&quot;id&quot;:1,&quot;nombre&quot;:&quot;Bebidas&quot;}</code>), vas a poder filtrar productos por categoría y <code>/api/v1/categorias</code> pasa a ser un <strong>CRUD completo</strong>.</p>
+<p>También vas a cuidar la <strong>integridad</strong>: crear un producto con una categoría inexistente responde <code>404</code>, eliminar una categoría que todavía tiene productos o repetir un nombre responde <strong><code>409 Conflict</code></strong> con un mensaje que el usuario entiende, y el listado de productos sale en <strong>un solo <code>SELECT</code> con <code>JOIN</code></strong> en lugar de caer en el problema <strong>N+1</strong>.</p>
+<p>Partes de la rama <code>semana-02</code> y llegas a la rama <code>semana-03</code>.</p>
+<h2>🔥 Reto de arranque</h2>
+<p>La base tiene 3 categorías (Bebidas, Abarrotes, Limpieza) y 5 productos. <strong>Bebidas tiene productos.</strong> Un compañero ejecuta esto directamente en Oracle:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">SQL&gt; DELETE FROM CATEGORIAS WHERE ID = 1;
+ORA-02292: integrity constraint (SALES_APP.FK_PRODUCTOS_CATEGORIA) violated - child record found
+</code></pre></div></div>
+<p>Piensa en parejas durante 3 minutos:</p>
+<ol>
+<li>¿Qué intentó proteger Oracle? ¿Qué habría pasado con los productos de Bebidas si el <code>DELETE</code> hubiera funcionado?</li>
+<li>Si <code>DELETE /api/v1/categorias/1</code> llega a la API, ¿qué código HTTP debería responder? ¿<code>400</code>, <code>404</code>, <code>409</code> o <code>500</code>? ¿Y qué <strong>mensaje</strong> le sirve al usuario?</li>
+<li>Listas 8 productos que pertenecen a 3 categorías y quieres mostrar el nombre de la categoría de cada uno. ¿Cuántas consultas a Oracle crees que hacen falta? ¿Cuántas crees que hará Hibernate si no le dices nada?</li>
+</ol>
+<blockquote>
+<p>[!NOTE]
+La pregunta 2 la respondes con <code>curl</code> en el Bloque F. La pregunta 3 tiene una respuesta incómoda que vas a <strong>ver</strong> en la consola en el Bloque G: se llama <em>problema N+1</em>.</p>
+</blockquote>
+<h2>🗺️ Ruta de la sesión</h2>
+<!-- gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th align="center">Duración</th>
+<th align="center">Reloj</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reto de arranque</td>
+<td align="center">10 min</td>
+<td align="center">0:00 – 0:10</td>
+</tr>
+<tr>
+<td>Teoría en corto + explicación interactiva</td>
+<td align="center">70 min</td>
+<td align="center">0:10 – 1:20</td>
+</tr>
+<tr>
+<td>Práctica guiada paso a paso</td>
+<td align="center">105 min</td>
+<td align="center">1:20 – 3:05</td>
+</tr>
+<tr>
+<td>Retos por niveles</td>
+<td align="center">35 min</td>
+<td align="center">3:05 – 3:40</td>
+</tr>
+<tr>
+<td>Autoevaluación y cierre</td>
+<td align="center">20 min</td>
+<td align="center">3:40 – 4:00</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:ruta -->
+<h2>📚 Teoría en corto</h2>
+<p><strong>Una relación entre tablas es una relación entre objetos.</strong> En Oracle, <code>PRODUCTOS.ID_CATEGORIA</code> es una clave foránea (<code>FK_PRODUCTOS_CATEGORIA</code>) hacia <code>CATEGORIAS.ID</code>. En Java, en vez de guardar un <code>Long idCategoria</code>, el <code>Producto</code> guarda <strong>el objeto</strong> <code>Categoria</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@ManyToOne</span><span class="o">(</span><span class="n">fetch</span> <span class="o">=</span> <span class="nc">FetchType</span><span class="o">.</span><span class="na">LAZY</span><span class="o">,</span> <span class="n">optional</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span>
+<span class="nd">@JoinColumn</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"ID_CATEGORIA"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span>
+<span class="kd">private</span> <span class="nc">Categoria</span> <span class="n">categoria</span><span class="o">;</span>
+</code></pre></div></div>
+<ul>
+<li><code>@ManyToOne</code>: <strong>muchos</strong> productos, <strong>una</strong> categoría. El lado &quot;muchos&quot; es el que tiene la FK, así que ahí va la anotación.</li>
+<li><code>@JoinColumn(name = &quot;ID_CATEGORIA&quot;)</code>: la columna FK. Hibernate la llena con el id de la categoría que asignes.</li>
+<li><strong>Unidireccional</strong>: <code>Categoria</code> <strong>no</strong> tiene una lista de productos. Para preguntar &quot;¿qué productos tiene la categoría 2?&quot; usas el repositorio (<code>findByCategoriaId</code>). Es más simple y evita ciclos al serializar.</li>
+<li><code>optional = false</code>: todo producto tiene categoría. Por eso Hibernate puede usar <code>JOIN</code> (inner) y no <code>LEFT JOIN</code>. El script <code>02_producto_categoria.sql</code> hace que la base diga lo mismo (<code>ID_CATEGORIA NOT NULL</code>).</li>
+</ul>
+<p><strong>LAZY: la categoría se carga cuando alguien la toca.</strong> Con <code>fetch = LAZY</code>, al leer un producto Hibernate pone en <code>categoria</code> un <strong>proxy</strong>: un objeto &quot;vacío&quot; que solo conoce el id. La primera vez que alguien llama <code>producto.getCategoria().getNombre()</code>, el proxy hace un <code>SELECT</code> a <code>CATEGORIAS</code>. Eso tiene dos consecuencias:</p>
+<ol>
+<li>Si el proxy se toca <strong>fuera de la transacción</strong> (con <code>open-in-view: false</code>, en el controlador ya no hay sesión), falla con <code>LazyInitializationException</code>. Por eso el mapeo a DTO se hace <strong>dentro</strong> del servicio <code>@Transactional</code>.</li>
+<li>Si recorres una lista de N productos y tocas la categoría de cada uno, puedes terminar con <strong>1 consulta para la lista + 1 por cada categoría</strong>: el <strong>problema N+1</strong>.</li>
+</ol>
+<p><strong>N+1 y <code>@EntityGraph</code>.</strong> La solución es pedirle al repositorio que traiga la relación <strong>en la misma consulta</strong>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Override</span>
+<span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"categoria"</span><span class="o">)</span>
+<span class="nc">List</span><span class="o">&lt;</span><span class="nc">Producto</span><span class="o">&gt;</span> <span class="nf">findAll</span><span class="o">(</span><span class="nc">Sort</span> <span class="n">sort</span><span class="o">);</span>
+</code></pre></div></div>
+<p>Hibernate genera entonces un único <code>SELECT ... FROM productos JOIN categorias ...</code>. El <code>@EntityGraph</code> va <strong>en el método del repositorio</strong> que usas para listar; si lo pones en otro método, el N+1 vuelve.</p>
+<p><strong>La entidad no sale; sale un DTO anidado.</strong> <code>ProductoResponse</code> no lleva la entidad <code>Categoria</code> (con su proxy de Hibernate) sino un <code>CategoriaResumen(id, nombre)</code>: lo mínimo que el cliente necesita para mostrar el producto. MapStruct lo arma reutilizando <code>CategoriaMapper</code> (<code>uses = CategoriaMapper.class</code>).</p>
+<p><strong>Al entrar, el cliente manda un id; al salir, recibe un objeto.</strong> <code>ProductoRequest</code> trae <code>categoriaId</code> (<code>@NotNull</code>). El servicio busca esa categoría y, si no existe, lanza <code>ResourceNotFoundException</code> → <code>404</code>. Nunca confíes en que el id que envía el cliente existe.</p>
+<p><strong><code>404</code> y <code>409</code> no son lo mismo.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Situación</th>
+<th align="center">Código</th>
+<th>Quién lo decide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Falta <code>categoriaId</code> o el nombre está vacío</td>
+<td align="center"><code>400 Bad Request</code></td>
+<td>Bean Validation (<code>@Valid</code>), antes del servicio</td>
+</tr>
+<tr>
+<td>La categoría (o el producto) del id indicado no existe</td>
+<td align="center"><code>404 Not Found</code></td>
+<td>Servicio → <code>ResourceNotFoundException</code></td>
+</tr>
+<tr>
+<td>La petición es válida, pero choca con el <strong>estado actual</strong> de los datos: eliminar una categoría con productos o repetir un nombre</td>
+<td align="center"><code>409 Conflict</code></td>
+<td>Servicio → <code>ConflictException</code> (nueva)</td>
+</tr>
+<tr>
+<td>Una restricción de Oracle (FK, UNIQUE) rechaza algo que el servicio no previó</td>
+<td align="center"><code>409 Conflict</code> genérico</td>
+<td><code>GlobalExceptionHandler</code> atrapa <code>DataIntegrityViolationException</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Preguntar antes, y además tener una red.</strong> La FK ya impediría borrar Bebidas, pero el cliente recibiría un <code>ORA-02292</code> traducido a un <code>500</code>. Por eso el servicio <strong>pregunta primero</strong> (<code>countByCategoriaId</code>) y lanza un <code>ConflictException</code> con un mensaje útil: <em>&quot;No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)&quot;</em>. Si aun así Oracle rechaza algo (por ejemplo, dos peticiones simultáneas), el manejador convierte la <code>DataIntegrityViolationException</code> en un <code>409</code> genérico <strong>sin</strong> filtrar el <code>ORA-xxxxx</code> al cliente.</p>
+<p><strong>Métodos derivados.</strong> Spring Data arma el SQL a partir del <strong>nombre</strong> del método. Estos son los SQL reales que generaron en <code>show-sql</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Método</th>
+<th>SQL generado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>existsByNombreIgnoreCase(nombre)</code></td>
+<td><code>select c1_0.id from categorias c1_0 where upper(c1_0.nombre)=upper(?) fetch first ? rows only</code></td>
+</tr>
+<tr>
+<td><code>existsByNombreIgnoreCaseAndIdNot(nombre, id)</code></td>
+<td><code>... where upper(c1_0.nombre)=upper(?) and c1_0.id&lt;&gt;? fetch first ? rows only</code></td>
+</tr>
+<tr>
+<td><code>countByCategoriaId(id)</code></td>
+<td><code>select count(p1_0.id) from productos p1_0 where p1_0.id_categoria=?</code></td>
+</tr>
+</tbody>
+</table>
+<p>Así quedan las tablas:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">erDiagram
+    CATEGORIAS ||--o{ PRODUCTOS : "agrupa (FK_PRODUCTOS_CATEGORIA)"
+    CATEGORIAS {
+        NUMBER ID PK "IDENTITY"
+        VARCHAR2 NOMBRE UK "80, UK_CATEGORIAS_NOMBRE"
+        VARCHAR2 DESCRIPCION "200"
+    }
+    PRODUCTOS {
+        NUMBER ID PK "IDENTITY"
+        VARCHAR2 NOMBRE "120"
+        NUMBER PRECIO "10,2 CHECK mayor o igual a 0"
+        NUMBER STOCK "CHECK mayor o igual a 0"
+        NUMBER ID_CATEGORIA FK "NOT NULL desde 02"
+    }
+</code></pre></div></div>
+<p>Y así queda el código que construyes hoy (los métodos de la semana 2 que no cambian se omiten):</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    class Categoria {
+        &lt;&lt;Entity&gt;&gt;
+        -Long id
+        -String nombre
+        -String descripcion
+    }
+    class Producto {
+        &lt;&lt;Entity&gt;&gt;
+        -Long id
+        -String nombre
+        -BigDecimal precio
+        -Integer stock
+        -Categoria categoria
+    }
+    class CategoriaRequest {
+        &lt;&lt;record&gt;&gt;
+        +String nombre
+        +String descripcion
+    }
+    class CategoriaResponse {
+        &lt;&lt;record&gt;&gt;
+        +Long id
+        +String nombre
+        +String descripcion
+    }
+    class CategoriaResumen {
+        &lt;&lt;record&gt;&gt;
+        +Long id
+        +String nombre
+    }
+    class ProductoRequest {
+        &lt;&lt;record&gt;&gt;
+        +String nombre
+        +BigDecimal precio
+        +Integer stock
+        +Long categoriaId
+    }
+    class ProductoResponse {
+        &lt;&lt;record&gt;&gt;
+        +Long id
+        +String nombre
+        +BigDecimal precio
+        +Integer stock
+        +CategoriaResumen categoria
+    }
+    class CategoriaMapper {
+        &lt;&lt;MapStruct&gt;&gt;
+        +toEntity(CategoriaRequest) Categoria
+        +toResponse(Categoria) CategoriaResponse
+        +toResumen(Categoria) CategoriaResumen
+        +actualizar(CategoriaRequest, Categoria) void
+    }
+    class ProductoMapper {
+        &lt;&lt;MapStruct&gt;&gt;
+        +toEntity(ProductoRequest) Producto
+        +toResponse(Producto) ProductoResponse
+    }
+    class CategoriaRepository {
+        &lt;&lt;interface&gt;&gt;
+        +existsByNombreIgnoreCase(String) boolean
+        +existsByNombreIgnoreCaseAndIdNot(String, Long) boolean
+    }
+    class ProductoRepository {
+        &lt;&lt;interface&gt;&gt;
+        +findAll(Sort) List~Producto~
+        +findByCategoriaId(Long, Sort) List~Producto~
+        +countByCategoriaId(Long) long
+    }
+    class CategoriaServiceImpl {
+        +listar() List~CategoriaResponse~
+        +obtener(Long) CategoriaResponse
+        +crear(CategoriaRequest) CategoriaResponse
+        +actualizar(Long, CategoriaRequest) CategoriaResponse
+        +eliminar(Long) void
+    }
+    class ProductoServiceImpl {
+        +listar() List~ProductoResponse~
+        +listarPorCategoria(Long) List~ProductoResponse~
+        +crear(ProductoRequest) ProductoResponse
+        +actualizar(Long, ProductoRequest) ProductoResponse
+    }
+    class CategoriaController {
+        &lt;&lt;RestController&gt;&gt;
+        +listarProductos(Long) ResponseEntity
+    }
+    class ProductoController {
+        &lt;&lt;RestController&gt;&gt;
+        +listar(Long categoriaId) ResponseEntity
+    }
+    class ConflictException {
+        &lt;&lt;RuntimeException&gt;&gt;
+    }
+    class ResourceNotFoundException {
+        &lt;&lt;RuntimeException&gt;&gt;
+    }
+    class GlobalExceptionHandler {
+        &lt;&lt;RestControllerAdvice&gt;&gt;
+        +handleConflict(ConflictException) 409
+        +handleDataIntegrity(DataIntegrityViolationException) 409
+    }
+
+    Producto "*" --&gt; "1" Categoria : ManyToOne LAZY, ID_CATEGORIA
+    ProductoResponse *-- "1" CategoriaResumen : categoria
+    ProductoMapper ..&gt; CategoriaMapper : uses
+    CategoriaController --&gt; CategoriaServiceImpl
+    CategoriaController --&gt; ProductoServiceImpl : subrecurso
+    ProductoController --&gt; ProductoServiceImpl
+    CategoriaServiceImpl --&gt; CategoriaRepository
+    CategoriaServiceImpl --&gt; ProductoRepository : countByCategoriaId
+    CategoriaServiceImpl --&gt; CategoriaMapper
+    ProductoServiceImpl --&gt; ProductoRepository
+    ProductoServiceImpl --&gt; CategoriaRepository : findById
+    ProductoServiceImpl --&gt; ProductoMapper
+    CategoriaServiceImpl ..&gt; ConflictException : lanza
+    CategoriaServiceImpl ..&gt; ResourceNotFoundException : lanza
+    ProductoServiceImpl ..&gt; ResourceNotFoundException : lanza
+    GlobalExceptionHandler ..&gt; ConflictException : convierte en 409
+</code></pre></div></div>
+<blockquote>
+<p>[!NOTE]
+En el diagrama los controladores apuntan a las implementaciones para no duplicar cajas; en el código dependen de las <strong>interfaces</strong> <code>CategoriaService</code> y <code>ProductoService</code>, igual que en la semana 2.</p>
+</blockquote>
+<p>Este es el flujo del <code>DELETE</code> de una categoría, con sus tres salidas posibles:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor C as Cliente
+    participant CT as CategoriaController
+    participant S as CategoriaServiceImpl
+    participant CR as CategoriaRepository
+    participant PR as ProductoRepository
+    participant DB as Oracle
+    participant H as GlobalExceptionHandler
+
+    C-&gt;&gt;CT: DELETE /api/v1/categorias/1
+    CT-&gt;&gt;S: eliminar(1)
+    Note over S: @Transactional
+    S-&gt;&gt;CR: findById(1)
+    CR-&gt;&gt;DB: SELECT ... FROM categorias WHERE id = ?
+    alt la categoría no existe
+        DB--&gt;&gt;CR: sin filas
+        S--&gt;&gt;H: ResourceNotFoundException("Categoría no encontrada: 1")
+        H--&gt;&gt;C: 404 Not Found
+    else existe (Bebidas)
+        DB--&gt;&gt;CR: Bebidas
+        S-&gt;&gt;PR: countByCategoriaId(1)
+        PR-&gt;&gt;DB: SELECT count(p1_0.id) FROM productos WHERE id_categoria = ?
+        DB--&gt;&gt;PR: 3
+        alt tiene productos (3 mayor que 0)
+            S--&gt;&gt;H: ConflictException("No se puede eliminar la categoría 'Bebidas'...")
+            H--&gt;&gt;C: 409 Conflict con message y path
+            Note over DB: nunca se envió el DELETE, así que no hay ORA-02292
+        else sin productos
+            S-&gt;&gt;CR: delete(categoria)
+            CR-&gt;&gt;DB: DELETE FROM categorias WHERE id = ?
+            CT--&gt;&gt;C: 204 No Content
+        end
+    end
+</code></pre></div></div>
+<p>Y el listado de productos con <code>@EntityGraph</code>: <strong>una sola consulta</strong>, y MapStruct ya no dispara más <code>SELECT</code> al leer la categoría.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor C as Cliente
+    participant CT as ProductoController
+    participant S as ProductoServiceImpl
+    participant R as ProductoRepository
+    participant DB as Oracle
+    participant M as ProductoMapper + CategoriaMapper
+
+    C-&gt;&gt;CT: GET /api/v1/productos
+    CT-&gt;&gt;S: listar() (categoriaId es null)
+    Note over S: @Transactional(readOnly = true)
+    S-&gt;&gt;R: findAll(Sort.by("id"))
+    Note over R: @EntityGraph(attributePaths = "categoria")
+    R-&gt;&gt;DB: SELECT p.*, c.* FROM productos p JOIN categorias c ON c.id = p.id_categoria ORDER BY p.id
+    DB--&gt;&gt;R: 8 filas (producto + categoría)
+    R--&gt;&gt;S: List de Producto con Categoria ya cargada
+    loop por cada producto
+        S-&gt;&gt;M: toResponse(producto)
+        M-&gt;&gt;M: toResumen(producto.getCategoria())
+        Note over M: sin SELECT extra: la categoría ya está en memoria
+    end
+    S--&gt;&gt;CT: List de ProductoResponse
+    CT--&gt;&gt;C: 200 OK con categoria anidada
+    Note over R,DB: Sin @EntityGraph serían 4 SELECT: 1 de productos + 1 por cada categoría distinta (N+1)
+</code></pre></div></div>
+<!-- gen:enlaces -->
+<blockquote>
+<p>[!TIP]
+<strong>Explicación interactiva de la semana 3:</strong> <a href="https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-03/">ábrela en GitHub Pages</a>
+o, si clonaste el repositorio, con doble clic en <a href="/271-LP2-corp-sales/interactivo/semana-03/index.html"><code>docs/interactivo/semana-03/index.html</code></a>.</p>
+</blockquote>
+<!-- /gen:enlaces -->
+<h2>🛠️ Práctica guiada</h2>
+<blockquote>
+<p>[!IMPORTANT]
+Parte de tu trabajo de la semana 2 (o de la rama <code>semana-02</code>). Antes de empezar: <code>docker ps</code> muestra <code>sales-oracle</code> como <strong><code>(healthy)</code></strong> y <code>./mvnw clean test</code> termina en <code>BUILD SUCCESS</code>. Hoy vas a <strong>recrear el volumen</strong> de Oracle, así que perderás los productos que hayas creado a mano.</p>
+</blockquote>
+<h3>Bloque A · La base dice lo mismo que la entidad</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A1.</strong> Crea <code>sales-backend/db/02_producto_categoria.sql</code>. El contenedor ejecuta los scripts de <code>db/</code> en orden alfabético, así que corre después de <code>01_catalogo.sql</code>:</p>
+<div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="sql"><span class="c1">-- Semana 3: todo producto pertenece a una categoría.</span>
+<span class="c1">-- La relación @ManyToOne(optional = false) de Producto se refuerza en la base de datos:</span>
+<span class="c1">-- ID_CATEGORIA pasa a ser obligatoria (la FK FK_PRODUCTOS_CATEGORIA ya existía desde 01_catalogo.sql).</span>
+<span class="k">ALTER</span> <span class="k">SESSION</span> <span class="k">SET</span> <span class="n">CONTAINER</span> <span class="o">=</span> <span class="n">FREEPDB1</span><span class="p">;</span>
+
+<span class="k">ALTER</span> <span class="k">TABLE</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">PRODUCTOS</span> <span class="k">MODIFY</span> <span class="p">(</span><span class="n">ID_CATEGORIA</span> <span class="k">NOT</span> <span class="k">NULL</span><span class="p">);</span>
+
+<span class="c1">-- Una categoría sin productos, para probar que sí se puede eliminar (DELETE -&gt; 204).</span>
+<span class="k">INSERT</span> <span class="k">INTO</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">CATEGORIAS</span> <span class="p">(</span><span class="n">NOMBRE</span><span class="p">,</span> <span class="n">DESCRIPCION</span><span class="p">)</span> <span class="k">VALUES</span> <span class="p">(</span><span class="s1">'Lácteos'</span><span class="p">,</span> <span class="s1">'Leche, yogurt y quesos'</span><span class="p">);</span>
+
+<span class="c1">-- Más productos de ejemplo, repartidos entre las categorías existentes.</span>
+<span class="k">INSERT</span> <span class="k">INTO</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">PRODUCTOS</span> <span class="p">(</span><span class="n">NOMBRE</span><span class="p">,</span> <span class="n">PRECIO</span><span class="p">,</span> <span class="n">STOCK</span><span class="p">,</span> <span class="n">ID_CATEGORIA</span><span class="p">)</span> <span class="k">VALUES</span> <span class="p">(</span><span class="s1">'Jugo de naranja 1 L'</span><span class="p">,</span> <span class="mi">5</span><span class="p">.</span><span class="mi">40</span><span class="p">,</span> <span class="mi">45</span><span class="p">,</span> <span class="mi">1</span><span class="p">);</span>
+<span class="k">INSERT</span> <span class="k">INTO</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">PRODUCTOS</span> <span class="p">(</span><span class="n">NOMBRE</span><span class="p">,</span> <span class="n">PRECIO</span><span class="p">,</span> <span class="n">STOCK</span><span class="p">,</span> <span class="n">ID_CATEGORIA</span><span class="p">)</span> <span class="k">VALUES</span> <span class="p">(</span><span class="s1">'Azúcar rubia 1 kg'</span><span class="p">,</span> <span class="mi">4</span><span class="p">.</span><span class="mi">20</span><span class="p">,</span> <span class="mi">80</span><span class="p">,</span> <span class="mi">2</span><span class="p">);</span>
+<span class="k">INSERT</span> <span class="k">INTO</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">PRODUCTOS</span> <span class="p">(</span><span class="n">NOMBRE</span><span class="p">,</span> <span class="n">PRECIO</span><span class="p">,</span> <span class="n">STOCK</span><span class="p">,</span> <span class="n">ID_CATEGORIA</span><span class="p">)</span> <span class="k">VALUES</span> <span class="p">(</span><span class="s1">'Lejía 1 L'</span><span class="p">,</span> <span class="mi">3</span><span class="p">.</span><span class="mi">50</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="mi">3</span><span class="p">);</span>
+
+<span class="k">COMMIT</span><span class="p">;</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A2.</strong> Los scripts <strong>solo corren al crear el volumen</strong>. Recréalo:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="nb">cd </span>sales-backend
+docker compose <span class="nt">-f</span> compose-dev.yml down <span class="nt">-v</span>
+docker compose <span class="nt">-f</span> compose-dev.yml up <span class="nt">-d</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control A.</strong> Cuando <code>docker inspect -f '{{.State.Health.Status}}' sales-oracle</code> diga <code>healthy</code>, <code>docker logs sales-oracle 2&gt;&amp;1 | grep 'running /container'</code> debe mostrar <strong>los dos</strong> scripts: <code>01_catalogo.sql</code> y <code>02_producto_categoria.sql</code>. La base queda con <strong>4 categorías</strong> (Lácteos sin productos) y <strong>8 productos</strong>.</p>
+</blockquote>
+<h3>Bloque B · La relación en la entidad y los repositorios</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B1.</strong> En <code>catalogo/producto/entity/Producto.java</code> agrega la relación (importa <code>Categoria</code> desde <code>catalogo.categoria.entity</code>):</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/**
+ * Muchos productos pertenecen a una categoría. LAZY: Hibernate no trae la categoría
+ * hasta que alguien la usa (por eso el repositorio pide un join con @EntityGraph al listar).
+ */</span>
+<span class="nd">@ManyToOne</span><span class="o">(</span><span class="n">fetch</span> <span class="o">=</span> <span class="nc">FetchType</span><span class="o">.</span><span class="na">LAZY</span><span class="o">,</span> <span class="n">optional</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span>
+<span class="nd">@JoinColumn</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"ID_CATEGORIA"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span>
+<span class="kd">private</span> <span class="nc">Categoria</span> <span class="n">categoria</span><span class="o">;</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!WARNING]
+<code>@ManyToOne</code> es <strong>EAGER por defecto</strong>. Escribe siempre <code>fetch = FetchType.LAZY</code> y decide en cada consulta qué necesitas cargar. Un EAGER olvidado trae datos que nadie pidió en todas las consultas.</p>
+</blockquote>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B2.</strong> Reemplaza <code>catalogo/producto/repository/ProductoRepository.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">interface</span> <span class="nc">ProductoRepository</span> <span class="kd">extends</span> <span class="nc">JpaRepository</span><span class="o">&lt;</span><span class="nc">Producto</span><span class="o">,</span> <span class="nc">Long</span><span class="o">&gt;</span> <span class="o">{</span>
+
+    <span class="cm">/**
+     * Se redefine findAll(Sort) solo para agregarle @EntityGraph: Hibernate trae productos y categorías
+     * en UN solo SELECT con JOIN, en vez de 1 consulta de productos + 1 por cada categoría (N+1).
+     */</span>
+    <span class="nd">@Override</span>
+    <span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"categoria"</span><span class="o">)</span>
+    <span class="nc">List</span><span class="o">&lt;</span><span class="nc">Producto</span><span class="o">&gt;</span> <span class="nf">findAll</span><span class="o">(</span><span class="nc">Sort</span> <span class="n">sort</span><span class="o">);</span>
+
+    <span class="cm">/** Método derivado: ... WHERE ID_CATEGORIA = ?. También con la categoría cargada en el mismo SELECT. */</span>
+    <span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"categoria"</span><span class="o">)</span>
+    <span class="nc">List</span><span class="o">&lt;</span><span class="nc">Producto</span><span class="o">&gt;</span> <span class="nf">findByCategoriaId</span><span class="o">(</span><span class="nc">Long</span> <span class="n">categoriaId</span><span class="o">,</span> <span class="nc">Sort</span> <span class="n">sort</span><span class="o">);</span>
+
+    <span class="cm">/** Método derivado: SELECT COUNT(...) WHERE ID_CATEGORIA = ?. Lo usa CategoriaService antes de eliminar. */</span>
+    <span class="kt">long</span> <span class="nf">countByCategoriaId</span><span class="o">(</span><span class="nc">Long</span> <span class="n">categoriaId</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p><code>findByCategoriaId</code> se lee como &quot;busca por <code>categoria</code> → <code>id</code>&quot;: Spring Data navega la relación y genera <code>WHERE p1_0.id_categoria=?</code> sin <code>JOIN</code> extra.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B3.</strong> En <code>catalogo/categoria/repository/CategoriaRepository.java</code> agrega los dos métodos derivados para detectar nombres repetidos:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">interface</span> <span class="nc">CategoriaRepository</span> <span class="kd">extends</span> <span class="nc">JpaRepository</span><span class="o">&lt;</span><span class="nc">Categoria</span><span class="o">,</span> <span class="nc">Long</span><span class="o">&gt;</span> <span class="o">{</span>
+
+    <span class="cm">/** Métodos derivados: Spring Data arma el SELECT a partir del nombre del método. */</span>
+    <span class="kt">boolean</span> <span class="nf">existsByNombreIgnoreCase</span><span class="o">(</span><span class="nc">String</span> <span class="n">nombre</span><span class="o">);</span>
+
+    <span class="kt">boolean</span> <span class="nf">existsByNombreIgnoreCaseAndIdNot</span><span class="o">(</span><span class="nc">String</span> <span class="n">nombre</span><span class="o">,</span> <span class="nc">Long</span> <span class="n">id</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+<code>existsByNombreIgnoreCase</code> es <strong>más estricta</strong> que la restricción <code>UK_CATEGORIAS_NOMBRE</code> de Oracle, que distingue mayúsculas: para Oracle, <code>bebidas</code> y <code>Bebidas</code> son distintos; para tu regla de negocio, no. <code>...AndIdNot</code> sirve al <strong>actualizar</strong>: la categoría 5 puede conservar su propio nombre, pero no tomar el de otra.</p>
+</blockquote>
+<h3>Bloque C · DTO y mappers</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C1.</strong> Crea <code>catalogo/categoria/dto/CategoriaResumen.java</code>, la vista mínima que se anida en otros recursos:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/**
+ * Vista mínima de una categoría para anidarla dentro de otros recursos (p. ej. ProductoResponse).
+ * Solo id y nombre: el cliente no necesita la descripción completa en cada producto.
+ */</span>
+<span class="kd">public</span> <span class="kd">record</span> <span class="nf">CategoriaResumen</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">String</span> <span class="n">nombre</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C2.</strong> Crea <code>catalogo/categoria/dto/CategoriaRequest.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/** Datos que el cliente envía para registrar o actualizar una categoría. */</span>
+<span class="kd">public</span> <span class="kd">record</span> <span class="nf">CategoriaRequest</span><span class="o">(</span>
+        <span class="nd">@NotBlank</span><span class="o">(</span><span class="n">message</span> <span class="o">=</span> <span class="s">"El nombre es obligatorio"</span><span class="o">)</span>
+        <span class="nd">@Size</span><span class="o">(</span><span class="n">max</span> <span class="o">=</span> <span class="mi">80</span><span class="o">,</span> <span class="n">message</span> <span class="o">=</span> <span class="s">"El nombre no debe superar los 80 caracteres"</span><span class="o">)</span>
+        <span class="nc">String</span> <span class="n">nombre</span><span class="o">,</span>
+
+        <span class="nd">@Size</span><span class="o">(</span><span class="n">max</span> <span class="o">=</span> <span class="mi">200</span><span class="o">,</span> <span class="n">message</span> <span class="o">=</span> <span class="s">"La descripción no debe superar los 200 caracteres"</span><span class="o">)</span>
+        <span class="nc">String</span> <span class="n">descripcion</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C3.</strong> En <code>ProductoRequest</code> agrega un último componente, y en <code>ProductoResponse</code> la categoría anidada:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java">        <span class="nd">@NotNull</span><span class="o">(</span><span class="n">message</span> <span class="o">=</span> <span class="s">"El stock es obligatorio"</span><span class="o">)</span>
+        <span class="nd">@PositiveOrZero</span><span class="o">(</span><span class="n">message</span> <span class="o">=</span> <span class="s">"El stock no puede ser negativo"</span><span class="o">)</span>
+        <span class="nc">Integer</span> <span class="n">stock</span><span class="o">,</span>
+
+        <span class="nd">@NotNull</span><span class="o">(</span><span class="n">message</span> <span class="o">=</span> <span class="s">"La categoría es obligatoria"</span><span class="o">)</span>
+        <span class="nc">Long</span> <span class="n">categoriaId</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">record</span> <span class="nf">ProductoResponse</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">String</span> <span class="n">nombre</span><span class="o">,</span> <span class="nc">BigDecimal</span> <span class="n">precio</span><span class="o">,</span> <span class="nc">Integer</span> <span class="n">stock</span><span class="o">,</span>
+                               <span class="nc">CategoriaResumen</span> <span class="n">categoria</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C4.</strong> Crea <code>catalogo/categoria/mapper/CategoriaMapper.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Mapper</span><span class="o">(</span><span class="n">componentModel</span> <span class="o">=</span> <span class="s">"spring"</span><span class="o">)</span>
+<span class="kd">public</span> <span class="kd">interface</span> <span class="nc">CategoriaMapper</span> <span class="o">{</span>
+
+    <span class="nd">@Mapping</span><span class="o">(</span><span class="n">target</span> <span class="o">=</span> <span class="s">"id"</span><span class="o">,</span> <span class="n">ignore</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="nc">Categoria</span> <span class="nf">toEntity</span><span class="o">(</span><span class="nc">CategoriaRequest</span> <span class="n">request</span><span class="o">);</span>
+
+    <span class="nc">CategoriaResponse</span> <span class="nf">toResponse</span><span class="o">(</span><span class="nc">Categoria</span> <span class="n">categoria</span><span class="o">);</span>
+
+    <span class="cm">/** La usa ProductoMapper (uses = CategoriaMapper.class) para anidar la categoría en el producto. */</span>
+    <span class="nc">CategoriaResumen</span> <span class="nf">toResumen</span><span class="o">(</span><span class="nc">Categoria</span> <span class="n">categoria</span><span class="o">);</span>
+
+    <span class="nd">@Mapping</span><span class="o">(</span><span class="n">target</span> <span class="o">=</span> <span class="s">"id"</span><span class="o">,</span> <span class="n">ignore</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="kt">void</span> <span class="nf">actualizar</span><span class="o">(</span><span class="nc">CategoriaRequest</span> <span class="n">request</span><span class="o">,</span> <span class="nd">@MappingTarget</span> <span class="nc">Categoria</span> <span class="n">categoria</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C5.</strong> Actualiza <code>ProductoMapper</code>: que <strong>use</strong> <code>CategoriaMapper</code> y que <strong>ignore</strong> <code>categoria</code> al convertir el request, porque el request solo trae un id:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Mapper</span><span class="o">(</span><span class="n">componentModel</span> <span class="o">=</span> <span class="s">"spring"</span><span class="o">,</span> <span class="n">uses</span> <span class="o">=</span> <span class="nc">CategoriaMapper</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+<span class="kd">public</span> <span class="kd">interface</span> <span class="nc">ProductoMapper</span> <span class="o">{</span>
+
+    <span class="cm">/** La categoría no sale del request (solo trae categoriaId): el service la busca y la asigna. */</span>
+    <span class="nd">@Mapping</span><span class="o">(</span><span class="n">target</span> <span class="o">=</span> <span class="s">"id"</span><span class="o">,</span> <span class="n">ignore</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="nd">@Mapping</span><span class="o">(</span><span class="n">target</span> <span class="o">=</span> <span class="s">"categoria"</span><span class="o">,</span> <span class="n">ignore</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="nc">Producto</span> <span class="nf">toEntity</span><span class="o">(</span><span class="nc">ProductoRequest</span> <span class="n">request</span><span class="o">);</span>
+
+    <span class="nc">ProductoResponse</span> <span class="nf">toResponse</span><span class="o">(</span><span class="nc">Producto</span> <span class="n">producto</span><span class="o">);</span>   <span class="c1">// categoria -&gt; CategoriaMapper.toResumen(...)</span>
+
+    <span class="cm">/** Copia los datos del request sobre una entidad ya cargada (se usa al actualizar). */</span>
+    <span class="nd">@Mapping</span><span class="o">(</span><span class="n">target</span> <span class="o">=</span> <span class="s">"id"</span><span class="o">,</span> <span class="n">ignore</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="nd">@Mapping</span><span class="o">(</span><span class="n">target</span> <span class="o">=</span> <span class="s">"categoria"</span><span class="o">,</span> <span class="n">ignore</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="kt">void</span> <span class="nf">actualizar</span><span class="o">(</span><span class="nc">ProductoRequest</span> <span class="n">request</span><span class="o">,</span> <span class="nd">@MappingTarget</span> <span class="nc">Producto</span> <span class="n">producto</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control C.</strong> <code>./mvnw -q compile</code> sin advertencias de MapStruct. Abre <code>target/generated-sources/annotations/.../ProductoMapperImpl.java</code>: ahora inyecta <code>CategoriaMapper</code> y, dentro de <code>toResponse</code>, llama <code>categoriaMapper.toResumen( producto.getCategoria() )</code>. Esa llamada es la que toca el proxy LAZY.</p>
+</blockquote>
+<h3>Bloque D · Una excepción para los conflictos</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D1.</strong> Crea <code>exception/ConflictException.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/**
+ * Se lanza cuando la operación es válida en forma pero choca con el estado actual de los datos
+ * (p. ej. eliminar una categoría que todavía tiene productos). El handler global la convierte en 409.
+ */</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">ConflictException</span> <span class="kd">extends</span> <span class="nc">RuntimeException</span> <span class="o">{</span>
+    <span class="kd">public</span> <span class="nf">ConflictException</span><span class="o">(</span><span class="nc">String</span> <span class="n">mensaje</span><span class="o">)</span> <span class="o">{</span>
+        <span class="kd">super</span><span class="o">(</span><span class="n">mensaje</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D2.</strong> En <code>GlobalExceptionHandler</code> (anótalo con <code>@Slf4j</code>) agrega dos manejadores. Reutilizan el método <code>construir(...)</code> de la semana 2, así que el JSON tiene el mismo formato que el <code>404</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@ExceptionHandler</span><span class="o">(</span><span class="nc">ConflictException</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">Map</span><span class="o">&lt;</span><span class="nc">String</span><span class="o">,</span> <span class="nc">Object</span><span class="o">&gt;&gt;</span> <span class="nf">handleConflict</span><span class="o">(</span><span class="nc">ConflictException</span> <span class="n">ex</span><span class="o">,</span>
+                                                          <span class="nc">HttpServletRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="nf">construir</span><span class="o">(</span><span class="nc">HttpStatus</span><span class="o">.</span><span class="na">CONFLICT</span><span class="o">,</span> <span class="n">ex</span><span class="o">.</span><span class="na">getMessage</span><span class="o">(),</span> <span class="n">request</span><span class="o">);</span>
+<span class="o">}</span>
+
+<span class="cm">/**
+ * Red de seguridad: si una restricción de Oracle (UNIQUE, FK, CHECK) rechaza la operación
+ * sin que el service lo haya previsto, se responde 409 sin exponer el ORA-xxxxx al cliente.
+ */</span>
+<span class="nd">@ExceptionHandler</span><span class="o">(</span><span class="nc">DataIntegrityViolationException</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">Map</span><span class="o">&lt;</span><span class="nc">String</span><span class="o">,</span> <span class="nc">Object</span><span class="o">&gt;&gt;</span> <span class="nf">handleDataIntegrity</span><span class="o">(</span><span class="nc">DataIntegrityViolationException</span> <span class="n">ex</span><span class="o">,</span>
+                                                               <span class="nc">HttpServletRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+    <span class="n">log</span><span class="o">.</span><span class="na">warn</span><span class="o">(</span><span class="s">"Restricción de base de datos violada: {}"</span><span class="o">,</span> <span class="n">ex</span><span class="o">.</span><span class="na">getMostSpecificCause</span><span class="o">().</span><span class="na">getMessage</span><span class="o">());</span>
+    <span class="k">return</span> <span class="nf">construir</span><span class="o">(</span><span class="nc">HttpStatus</span><span class="o">.</span><span class="na">CONFLICT</span><span class="o">,</span>
+            <span class="s">"La operación entra en conflicto con los datos existentes"</span><span class="o">,</span> <span class="n">request</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+El detalle técnico (<code>ORA-02292 ... child record found</code>) queda en <strong>tu</strong> log con <code>log.warn</code>, que además lleva el <code>traceId</code> de la semana 2. Al cliente solo le llega un mensaje genérico.</p>
+</blockquote>
+<h3>Bloque E · Las reglas viven en los servicios</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E1.</strong> En <code>ProductoServiceImpl</code> inyecta <code>CategoriaRepository</code>, ordena los listados por id y asigna la categoría al crear y al actualizar:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">private</span> <span class="kd">static</span> <span class="kd">final</span> <span class="nc">Sort</span> <span class="no">POR_ID</span> <span class="o">=</span> <span class="nc">Sort</span><span class="o">.</span><span class="na">by</span><span class="o">(</span><span class="s">"id"</span><span class="o">);</span>
+
+<span class="kd">private</span> <span class="kd">final</span> <span class="nc">ProductoRepository</span> <span class="n">productoRepository</span><span class="o">;</span>
+<span class="kd">private</span> <span class="kd">final</span> <span class="nc">CategoriaRepository</span> <span class="n">categoriaRepository</span><span class="o">;</span>
+<span class="kd">private</span> <span class="kd">final</span> <span class="nc">ProductoMapper</span> <span class="n">productoMapper</span><span class="o">;</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">ProductoResponse</span><span class="o">&gt;</span> <span class="nf">listar</span><span class="o">()</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="n">productoRepository</span><span class="o">.</span><span class="na">findAll</span><span class="o">(</span><span class="no">POR_ID</span><span class="o">).</span><span class="na">stream</span><span class="o">().</span><span class="na">map</span><span class="o">(</span><span class="nl">productoMapper:</span><span class="o">:</span><span class="n">toResponse</span><span class="o">).</span><span class="na">toList</span><span class="o">();</span>
+<span class="o">}</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">ProductoResponse</span><span class="o">&gt;</span> <span class="nf">listarPorCategoria</span><span class="o">(</span><span class="nc">Long</span> <span class="n">categoriaId</span><span class="o">)</span> <span class="o">{</span>
+    <span class="n">buscarCategoriaOFallar</span><span class="o">(</span><span class="n">categoriaId</span><span class="o">);</span>   <span class="c1">// 404 si la categoría no existe (y no una lista vacía engañosa)</span>
+    <span class="k">return</span> <span class="n">productoRepository</span><span class="o">.</span><span class="na">findByCategoriaId</span><span class="o">(</span><span class="n">categoriaId</span><span class="o">,</span> <span class="no">POR_ID</span><span class="o">).</span><span class="na">stream</span><span class="o">().</span><span class="na">map</span><span class="o">(</span><span class="nl">productoMapper:</span><span class="o">:</span><span class="n">toResponse</span><span class="o">).</span><span class="na">toList</span><span class="o">();</span>
+<span class="o">}</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@Transactional</span>
+<span class="kd">public</span> <span class="nc">ProductoResponse</span> <span class="nf">crear</span><span class="o">(</span><span class="nc">ProductoRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+    <span class="nc">Producto</span> <span class="n">producto</span> <span class="o">=</span> <span class="n">productoMapper</span><span class="o">.</span><span class="na">toEntity</span><span class="o">(</span><span class="n">request</span><span class="o">);</span>
+    <span class="n">producto</span><span class="o">.</span><span class="na">setCategoria</span><span class="o">(</span><span class="n">buscarCategoriaOFallar</span><span class="o">(</span><span class="n">request</span><span class="o">.</span><span class="na">categoriaId</span><span class="o">()));</span>
+    <span class="n">producto</span> <span class="o">=</span> <span class="n">productoRepository</span><span class="o">.</span><span class="na">save</span><span class="o">(</span><span class="n">producto</span><span class="o">);</span>
+    <span class="n">log</span><span class="o">.</span><span class="na">info</span><span class="o">(</span><span class="s">"Producto creado id={} nombre={} categoriaId={}"</span><span class="o">,</span>
+            <span class="n">producto</span><span class="o">.</span><span class="na">getId</span><span class="o">(),</span> <span class="n">producto</span><span class="o">.</span><span class="na">getNombre</span><span class="o">(),</span> <span class="n">request</span><span class="o">.</span><span class="na">categoriaId</span><span class="o">());</span>
+    <span class="k">return</span> <span class="n">productoMapper</span><span class="o">.</span><span class="na">toResponse</span><span class="o">(</span><span class="n">producto</span><span class="o">);</span>
+<span class="o">}</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@Transactional</span>
+<span class="kd">public</span> <span class="nc">ProductoResponse</span> <span class="nf">actualizar</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">ProductoRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+    <span class="nc">Producto</span> <span class="n">producto</span> <span class="o">=</span> <span class="n">buscarOFallar</span><span class="o">(</span><span class="n">id</span><span class="o">);</span>
+    <span class="nc">Categoria</span> <span class="n">categoria</span> <span class="o">=</span> <span class="n">buscarCategoriaOFallar</span><span class="o">(</span><span class="n">request</span><span class="o">.</span><span class="na">categoriaId</span><span class="o">());</span>
+    <span class="n">productoMapper</span><span class="o">.</span><span class="na">actualizar</span><span class="o">(</span><span class="n">request</span><span class="o">,</span> <span class="n">producto</span><span class="o">);</span>
+    <span class="n">producto</span><span class="o">.</span><span class="na">setCategoria</span><span class="o">(</span><span class="n">categoria</span><span class="o">);</span>
+    <span class="k">return</span> <span class="n">productoMapper</span><span class="o">.</span><span class="na">toResponse</span><span class="o">(</span><span class="n">productoRepository</span><span class="o">.</span><span class="na">save</span><span class="o">(</span><span class="n">producto</span><span class="o">));</span>
+<span class="o">}</span>
+
+<span class="kd">private</span> <span class="nc">Categoria</span> <span class="nf">buscarCategoriaOFallar</span><span class="o">(</span><span class="nc">Long</span> <span class="n">categoriaId</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="n">categoriaRepository</span><span class="o">.</span><span class="na">findById</span><span class="o">(</span><span class="n">categoriaId</span><span class="o">)</span>
+            <span class="o">.</span><span class="na">orElseThrow</span><span class="o">(()</span> <span class="o">-&gt;</span> <span class="k">new</span> <span class="nc">ResourceNotFoundException</span><span class="o">(</span><span class="s">"Categoría no encontrada: "</span> <span class="o">+</span> <span class="n">categoriaId</span><span class="o">));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Agrega <code>List&lt;ProductoResponse&gt; listarPorCategoria(Long categoriaId);</code> a la interfaz <code>ProductoService</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E2.</strong> Completa <code>CategoriaService</code> con <code>obtener</code>, <code>crear</code>, <code>actualizar</code> y <code>eliminar</code>, y reescribe <code>CategoriaServiceImpl</code> (el <code>toResponse</code> manual de la semana 1 desaparece: ahora lo hace <code>CategoriaMapper</code>):</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Slf4j</span>
+<span class="nd">@Service</span>
+<span class="nd">@RequiredArgsConstructor</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">CategoriaServiceImpl</span> <span class="kd">implements</span> <span class="nc">CategoriaService</span> <span class="o">{</span>
+    <span class="kd">private</span> <span class="kd">final</span> <span class="nc">CategoriaRepository</span> <span class="n">categoriaRepository</span><span class="o">;</span>
+    <span class="kd">private</span> <span class="kd">final</span> <span class="nc">ProductoRepository</span> <span class="n">productoRepository</span><span class="o">;</span>
+    <span class="kd">private</span> <span class="kd">final</span> <span class="nc">CategoriaMapper</span> <span class="n">categoriaMapper</span><span class="o">;</span>
+
+    <span class="nd">@Override</span>
+    <span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">CategoriaResponse</span><span class="o">&gt;</span> <span class="nf">listar</span><span class="o">()</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="n">categoriaRepository</span><span class="o">.</span><span class="na">findAll</span><span class="o">(</span><span class="nc">Sort</span><span class="o">.</span><span class="na">by</span><span class="o">(</span><span class="s">"id"</span><span class="o">)).</span><span class="na">stream</span><span class="o">().</span><span class="na">map</span><span class="o">(</span><span class="nl">categoriaMapper:</span><span class="o">:</span><span class="n">toResponse</span><span class="o">).</span><span class="na">toList</span><span class="o">();</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Override</span>
+    <span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">CategoriaResponse</span> <span class="nf">obtener</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="n">categoriaMapper</span><span class="o">.</span><span class="na">toResponse</span><span class="o">(</span><span class="n">buscarOFallar</span><span class="o">(</span><span class="n">id</span><span class="o">));</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Override</span>
+    <span class="nd">@Transactional</span>
+    <span class="kd">public</span> <span class="nc">CategoriaResponse</span> <span class="nf">crear</span><span class="o">(</span><span class="nc">CategoriaRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">if</span> <span class="o">(</span><span class="n">categoriaRepository</span><span class="o">.</span><span class="na">existsByNombreIgnoreCase</span><span class="o">(</span><span class="n">request</span><span class="o">.</span><span class="na">nombre</span><span class="o">()))</span> <span class="o">{</span>
+            <span class="k">throw</span> <span class="k">new</span> <span class="nf">ConflictException</span><span class="o">(</span><span class="s">"Ya existe una categoría con el nombre '"</span> <span class="o">+</span> <span class="n">request</span><span class="o">.</span><span class="na">nombre</span><span class="o">()</span> <span class="o">+</span> <span class="s">"'"</span><span class="o">);</span>
+        <span class="o">}</span>
+        <span class="nc">Categoria</span> <span class="n">categoria</span> <span class="o">=</span> <span class="n">categoriaRepository</span><span class="o">.</span><span class="na">save</span><span class="o">(</span><span class="n">categoriaMapper</span><span class="o">.</span><span class="na">toEntity</span><span class="o">(</span><span class="n">request</span><span class="o">));</span>
+        <span class="n">log</span><span class="o">.</span><span class="na">info</span><span class="o">(</span><span class="s">"Categoría creada id={} nombre={}"</span><span class="o">,</span> <span class="n">categoria</span><span class="o">.</span><span class="na">getId</span><span class="o">(),</span> <span class="n">categoria</span><span class="o">.</span><span class="na">getNombre</span><span class="o">());</span>
+        <span class="k">return</span> <span class="n">categoriaMapper</span><span class="o">.</span><span class="na">toResponse</span><span class="o">(</span><span class="n">categoria</span><span class="o">);</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Override</span>
+    <span class="nd">@Transactional</span>
+    <span class="kd">public</span> <span class="nc">CategoriaResponse</span> <span class="nf">actualizar</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">CategoriaRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+        <span class="nc">Categoria</span> <span class="n">categoria</span> <span class="o">=</span> <span class="n">buscarOFallar</span><span class="o">(</span><span class="n">id</span><span class="o">);</span>
+        <span class="k">if</span> <span class="o">(</span><span class="n">categoriaRepository</span><span class="o">.</span><span class="na">existsByNombreIgnoreCaseAndIdNot</span><span class="o">(</span><span class="n">request</span><span class="o">.</span><span class="na">nombre</span><span class="o">(),</span> <span class="n">id</span><span class="o">))</span> <span class="o">{</span>
+            <span class="k">throw</span> <span class="k">new</span> <span class="nf">ConflictException</span><span class="o">(</span><span class="s">"Ya existe una categoría con el nombre '"</span> <span class="o">+</span> <span class="n">request</span><span class="o">.</span><span class="na">nombre</span><span class="o">()</span> <span class="o">+</span> <span class="s">"'"</span><span class="o">);</span>
+        <span class="o">}</span>
+        <span class="n">categoriaMapper</span><span class="o">.</span><span class="na">actualizar</span><span class="o">(</span><span class="n">request</span><span class="o">,</span> <span class="n">categoria</span><span class="o">);</span>
+        <span class="k">return</span> <span class="n">categoriaMapper</span><span class="o">.</span><span class="na">toResponse</span><span class="o">(</span><span class="n">categoriaRepository</span><span class="o">.</span><span class="na">save</span><span class="o">(</span><span class="n">categoria</span><span class="o">));</span>
+    <span class="o">}</span>
+
+    <span class="cm">/**
+     * Regla de negocio explícita: no se elimina una categoría que todavía agrupa productos.
+     * La FK FK_PRODUCTOS_CATEGORIA también lo impediría, pero preguntar antes permite
+     * responder 409 con un mensaje que el usuario entiende (en vez de un ORA-02292).
+     */</span>
+    <span class="nd">@Override</span>
+    <span class="nd">@Transactional</span>
+    <span class="kd">public</span> <span class="kt">void</span> <span class="nf">eliminar</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span>
+        <span class="nc">Categoria</span> <span class="n">categoria</span> <span class="o">=</span> <span class="n">buscarOFallar</span><span class="o">(</span><span class="n">id</span><span class="o">);</span>
+        <span class="kt">long</span> <span class="n">productos</span> <span class="o">=</span> <span class="n">productoRepository</span><span class="o">.</span><span class="na">countByCategoriaId</span><span class="o">(</span><span class="n">id</span><span class="o">);</span>
+        <span class="k">if</span> <span class="o">(</span><span class="n">productos</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="o">)</span> <span class="o">{</span>
+            <span class="k">throw</span> <span class="k">new</span> <span class="nf">ConflictException</span><span class="o">(</span><span class="s">"No se puede eliminar la categoría '"</span> <span class="o">+</span> <span class="n">categoria</span><span class="o">.</span><span class="na">getNombre</span><span class="o">()</span>
+                    <span class="o">+</span> <span class="s">"' porque tiene "</span> <span class="o">+</span> <span class="n">productos</span> <span class="o">+</span> <span class="s">" producto(s) asociado(s)"</span><span class="o">);</span>
+        <span class="o">}</span>
+        <span class="n">categoriaRepository</span><span class="o">.</span><span class="na">delete</span><span class="o">(</span><span class="n">categoria</span><span class="o">);</span>
+        <span class="n">log</span><span class="o">.</span><span class="na">info</span><span class="o">(</span><span class="s">"Categoría eliminada id={}"</span><span class="o">,</span> <span class="n">id</span><span class="o">);</span>
+    <span class="o">}</span>
+
+    <span class="kd">private</span> <span class="nc">Categoria</span> <span class="nf">buscarOFallar</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="n">categoriaRepository</span><span class="o">.</span><span class="na">findById</span><span class="o">(</span><span class="n">id</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">orElseThrow</span><span class="o">(()</span> <span class="o">-&gt;</span> <span class="k">new</span> <span class="nc">ResourceNotFoundException</span><span class="o">(</span><span class="s">"Categoría no encontrada: "</span> <span class="o">+</span> <span class="n">id</span><span class="o">));</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!IMPORTANT]
+Fíjate en <strong>dónde</strong> ocurre <code>productoMapper.toResponse(...)</code>: dentro de un método <code>@Transactional</code> del servicio. Con <code>open-in-view: false</code> (lo pusiste en la semana 1), la sesión de Hibernate se cierra al salir del servicio. Si mapearas en el controlador, el proxy LAZY ya no podría cargarse.</p>
+</blockquote>
+<h3>Bloque F · Controladores y pruebas con <code>curl</code></h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F1.</strong> En <code>ProductoController</code>, el <code>GET</code> de la colección acepta un filtro opcional:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Lista los productos registrados, opcionalmente filtrados por categoría"</span><span class="o">)</span>
+<span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"200"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Lista de productos"</span><span class="o">)</span>
+<span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"404"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Se filtró por una categoría que no existe"</span><span class="o">)</span>
+<span class="nd">@GetMapping</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">List</span><span class="o">&lt;</span><span class="nc">ProductoResponse</span><span class="o">&gt;&gt;</span> <span class="nf">listar</span><span class="o">(</span>
+        <span class="nd">@Parameter</span><span class="o">(</span><span class="n">description</span> <span class="o">=</span> <span class="s">"Id de la categoría para filtrar (opcional)"</span><span class="o">)</span>
+        <span class="nd">@RequestParam</span><span class="o">(</span><span class="n">required</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span> <span class="nc">Long</span> <span class="n">categoriaId</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">if</span> <span class="o">(</span><span class="n">categoriaId</span> <span class="o">!=</span> <span class="kc">null</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">productoService</span><span class="o">.</span><span class="na">listarPorCategoria</span><span class="o">(</span><span class="n">categoriaId</span><span class="o">));</span>
+    <span class="o">}</span>
+    <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">productoService</span><span class="o">.</span><span class="na">listar</span><span class="o">());</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Agrega también <code>@ApiResponse(responseCode = &quot;404&quot;, description = &quot;La categoría indicada no existe&quot;)</code> a <code>crear</code>, y en <code>actualizar</code> cambia la descripción del <code>404</code> a <code>&quot;No existe el producto o la categoría indicada&quot;</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F2.</strong> Completa <code>CategoriaController</code>. Ahora inyecta <strong>dos</strong> servicios: el suyo y <code>ProductoService</code>, para el subrecurso <code>/{id}/productos</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Tag</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"Categorías"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"CRUD de categorías y sus productos"</span><span class="o">)</span>
+<span class="nd">@RestController</span>
+<span class="nd">@RequestMapping</span><span class="o">(</span><span class="s">"/api/v1/categorias"</span><span class="o">)</span>
+<span class="nd">@RequiredArgsConstructor</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">CategoriaController</span> <span class="o">{</span>
+    <span class="kd">private</span> <span class="kd">final</span> <span class="nc">CategoriaService</span> <span class="n">categoriaService</span><span class="o">;</span>
+    <span class="kd">private</span> <span class="kd">final</span> <span class="nc">ProductoService</span> <span class="n">productoService</span><span class="o">;</span>
+
+    <span class="c1">// listar() de la semana 1 se queda igual</span>
+
+    <span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Consulta una categoría por id"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"200"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Categoría encontrada"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"404"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"No existe una categoría con ese id"</span><span class="o">)</span>
+    <span class="nd">@GetMapping</span><span class="o">(</span><span class="s">"/{id}"</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">CategoriaResponse</span><span class="o">&gt;</span> <span class="nf">obtener</span><span class="o">(</span><span class="nd">@PathVariable</span> <span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">categoriaService</span><span class="o">.</span><span class="na">obtener</span><span class="o">(</span><span class="n">id</span><span class="o">));</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Lista los productos de una categoría (subrecurso)"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"200"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Productos de la categoría (puede estar vacía)"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"404"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"No existe una categoría con ese id"</span><span class="o">)</span>
+    <span class="nd">@GetMapping</span><span class="o">(</span><span class="s">"/{id}/productos"</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">List</span><span class="o">&lt;</span><span class="nc">ProductoResponse</span><span class="o">&gt;&gt;</span> <span class="nf">listarProductos</span><span class="o">(</span><span class="nd">@PathVariable</span> <span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">productoService</span><span class="o">.</span><span class="na">listarPorCategoria</span><span class="o">(</span><span class="n">id</span><span class="o">));</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Registra una categoría nueva"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"201"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Categoría creada"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"400"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Datos inválidos"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"409"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Ya existe una categoría con ese nombre"</span><span class="o">)</span>
+    <span class="nd">@PostMapping</span>
+    <span class="nd">@ResponseStatus</span><span class="o">(</span><span class="nc">HttpStatus</span><span class="o">.</span><span class="na">CREATED</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">CategoriaResponse</span> <span class="nf">crear</span><span class="o">(</span><span class="nd">@Valid</span> <span class="nd">@RequestBody</span> <span class="nc">CategoriaRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="n">categoriaService</span><span class="o">.</span><span class="na">crear</span><span class="o">(</span><span class="n">request</span><span class="o">);</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Actualiza una categoría existente"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"200"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Categoría actualizada"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"400"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Datos inválidos"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"404"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"No existe una categoría con ese id"</span><span class="o">)</span>
+    <span class="nd">@PutMapping</span><span class="o">(</span><span class="s">"/{id}"</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">CategoriaResponse</span><span class="o">&gt;</span> <span class="nf">actualizar</span><span class="o">(</span><span class="nd">@PathVariable</span> <span class="nc">Long</span> <span class="n">id</span><span class="o">,</span>
+                                                        <span class="nd">@Valid</span> <span class="nd">@RequestBody</span> <span class="nc">CategoriaRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">categoriaService</span><span class="o">.</span><span class="na">actualizar</span><span class="o">(</span><span class="n">id</span><span class="o">,</span> <span class="n">request</span><span class="o">));</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Elimina una categoría sin productos"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"204"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"Categoría eliminada"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"404"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"No existe una categoría con ese id"</span><span class="o">)</span>
+    <span class="nd">@ApiResponse</span><span class="o">(</span><span class="n">responseCode</span> <span class="o">=</span> <span class="s">"409"</span><span class="o">,</span> <span class="n">description</span> <span class="o">=</span> <span class="s">"La categoría tiene productos asociados"</span><span class="o">)</span>
+    <span class="nd">@DeleteMapping</span><span class="o">(</span><span class="s">"/{id}"</span><span class="o">)</span>
+    <span class="nd">@ResponseStatus</span><span class="o">(</span><span class="nc">HttpStatus</span><span class="o">.</span><span class="na">NO_CONTENT</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="kt">void</span> <span class="nf">eliminar</span><span class="o">(</span><span class="nd">@PathVariable</span> <span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span>
+        <span class="n">categoriaService</span><span class="o">.</span><span class="na">eliminar</span><span class="o">(</span><span class="n">id</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F3.</strong> Arranca la app (<code>./mvnw spring-boot:run</code>) y prueba <strong>en este orden</strong> sobre la base recién creada. Para no repetir, define un alias:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="nb">alias </span><span class="nv">c</span><span class="o">=</span><span class="s2">"curl -s -w '</span><span class="se">\n</span><span class="s2">HTTP %{http_code}</span><span class="se">\n</span><span class="s2">'"</span>
+</code></pre></div></div>
+<p><strong>Productos con su categoría:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">c http://localhost:8080/api/v1/productos
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">[{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120,"categoria":{"id":1,"nombre":"Bebidas"}},{"id":2,"nombre":"Gaseosa 1.5 L","precio":6.9,"stock":60,"categoria":{"id":1,"nombre":"Bebidas"}},{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25,"categoria":{"id":3,"nombre":"Limpieza"}},{"id":6,"nombre":"Jugo de naranja 1 L","precio":5.4,"stock":45,"categoria":{"id":1,"nombre":"Bebidas"}},{"id":7,"nombre":"Azúcar rubia 1 kg","precio":4.2,"stock":80,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":8,"nombre":"Lejía 1 L","precio":3.5,"stock":50,"categoria":{"id":3,"nombre":"Limpieza"}}]
+HTTP 200
+</code></pre></div></div>
+<p><strong>Filtrar: &quot;vacío&quot; no es lo mismo que &quot;no existe&quot;:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">c <span class="s1">'http://localhost:8080/api/v1/productos?categoriaId=1'</span>    <span class="c"># 3 productos de Bebidas (ids 1, 2 y 6)</span>
+c <span class="s1">'http://localhost:8080/api/v1/productos?categoriaId=4'</span>    <span class="c"># Lácteos existe pero no tiene productos</span>
+c <span class="s1">'http://localhost:8080/api/v1/productos?categoriaId=99'</span>   <span class="c"># la categoría no existe</span>
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">[]
+HTTP 200
+{"timestamp":"2026-12-07T21:35:37.813699Z","status":404,"error":"Not Found","message":"Categoría no encontrada: 99","path":"/api/v1/productos"}
+HTTP 404
+</code></pre></div></div>
+<p>El subrecurso <code>c http://localhost:8080/api/v1/categorias/2/productos</code> devuelve los 3 productos de Abarrotes (ids 3, 4 y 7), y <code>.../categorias/99/productos</code> responde el mismo <code>404</code>.</p>
+<p><strong>Crear un producto: <code>201</code>, <code>404</code> o <code>400</code> según el <code>categoriaId</code>:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">c <span class="nt">-X</span> POST http://localhost:8080/api/v1/productos <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30,"categoriaId":4}'</span>
+c <span class="nt">-X</span> POST http://localhost:8080/api/v1/productos <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30,"categoriaId":99}'</span>
+c <span class="nt">-X</span> POST http://localhost:8080/api/v1/productos <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30}'</span>
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">{"id":9,"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30,"categoria":{"id":4,"nombre":"Lácteos"}}
+HTTP 201
+{"timestamp":"2026-12-07T21:35:37.897881Z","status":404,"error":"Not Found","message":"Categoría no encontrada: 99","path":"/api/v1/productos"}
+HTTP 404
+{"timestamp":"2026-12-07T21:35:37.907724Z","status":400,"error":"Bad Request","message":"Error de validación en los datos enviados","path":"/api/v1/productos","errores":{"categoriaId":"La categoría es obligatoria"}}
+HTTP 400
+</code></pre></div></div>
+<p>Si <strong>falta</strong> <code>categoriaId</code>, corta Bean Validation (<code>400</code>) y el servicio ni se entera. Si <strong>viene</strong> pero no existe, el que responde es el servicio (<code>404</code>).</p>
+<p><strong>El CRUD de categorías y sus <code>409</code>:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">c <span class="nt">-X</span> POST http://localhost:8080/api/v1/categorias <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"nombre":"Panadería","descripcion":"Pan, galletas y queques"}'</span>
+c <span class="nt">-X</span> POST http://localhost:8080/api/v1/categorias <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="nt">-d</span> <span class="s1">'{"nombre":"bebidas"}'</span>
+c <span class="nt">-X</span> PUT  http://localhost:8080/api/v1/categorias/5 <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"nombre":"Panadería","descripcion":"Pan del día, galletas y queques"}'</span>
+c <span class="nt">-X</span> PUT  http://localhost:8080/api/v1/categorias/5 <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"nombre":"Limpieza","descripcion":"x"}'</span>
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">{"id":5,"nombre":"Panadería","descripcion":"Pan, galletas y queques"}
+HTTP 201
+{"timestamp":"2026-12-07T21:35:37.682441Z","status":409,"error":"Conflict","message":"Ya existe una categoría con el nombre 'bebidas'","path":"/api/v1/categorias"}
+HTTP 409
+{"id":5,"nombre":"Panadería","descripcion":"Pan del día, galletas y queques"}
+HTTP 200
+{"timestamp":"2026-12-07T21:35:37.729754Z","status":409,"error":"Conflict","message":"Ya existe una categoría con el nombre 'Limpieza'","path":"/api/v1/categorias/5"}
+HTTP 409
+</code></pre></div></div>
+<p><code>&quot;bebidas&quot;</code> en minúsculas también choca (<em>ignore case</em>). El <code>PUT</code> de la categoría 5 con <strong>su mismo</strong> nombre funciona gracias a <code>...AndIdNot</code>.</p>
+<p><strong>Eliminar una categoría con productos (la pregunta 2 del reto):</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">c <span class="nt">-X</span> DELETE http://localhost:8080/api/v1/categorias/1
+c <span class="nt">-X</span> DELETE http://localhost:8080/api/v1/categorias/4    <span class="c"># Lácteos ya tiene el Yogurt (id 9)</span>
+c <span class="nt">-X</span> DELETE http://localhost:8080/api/v1/productos/9
+c <span class="nt">-X</span> DELETE http://localhost:8080/api/v1/categorias/4    <span class="c"># ahora sí</span>
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">{"timestamp":"2026-12-07T21:35:37.995161Z","status":409,"error":"Conflict","message":"No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)","path":"/api/v1/categorias/1"}
+HTTP 409
+{"timestamp":"2026-12-07T21:35:38.011254Z","status":409,"error":"Conflict","message":"No se puede eliminar la categoría 'Lácteos' porque tiene 1 producto(s) asociado(s)","path":"/api/v1/categorias/4"}
+HTTP 409
+
+HTTP 204
+
+HTTP 204
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control F.</strong> Obtuviste exactamente esos códigos (los <code>timestamp</code> serán otros). En <code>logs/sales.log</code> aparecen, cada una con su traceId, líneas como:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">INFO  p.e.u.s.c.p.s.ProductoServiceImpl - Producto creado id=9 nombre=Yogurt fresa 1 L categoriaId=4
+WARN  o.s.w.s.m.m.a.ExceptionHandlerExceptionResolver - Resolved [pe.edu.upeu.sales.exception.ConflictException: No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)]
+INFO  p.e.u.s.c.c.s.CategoriaServiceImpl - Categoría eliminada id=4
+</code></pre></div></div>
+</blockquote>
+<h3>Bloque G · Ver el problema N+1 con tus propios ojos</h3>
+<p>Con <code>show-sql: true</code> y <code>format_sql: true</code> (perfil <code>dev</code>), cada consulta aparece en la consola de <code>spring-boot:run</code> precedida de <code>Hibernate:</code>.</p>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G1.</strong> Recrea el volumen para volver a los 8 productos (<code>down -v</code> y <code>up -d</code>). Luego, <strong>comenta temporalmente</strong> el <code>@EntityGraph</code> de <code>findAll(Sort)</code> en <code>ProductoRepository</code>, reinicia y ejecuta <code>curl -s http://localhost:8080/api/v1/productos &gt; /dev/null</code>. Cuenta los <code>SELECT</code>. Salen <strong>4</strong>: uno de productos y uno por cada categoría distinta.</p>
+<div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="sql"><span class="n">Hibernate</span><span class="p">:</span>
+    <span class="k">select</span>
+        <span class="n">p1_0</span><span class="p">.</span><span class="n">id</span><span class="p">,</span>
+        <span class="n">p1_0</span><span class="p">.</span><span class="n">id_categoria</span><span class="p">,</span>
+        <span class="n">p1_0</span><span class="p">.</span><span class="n">nombre</span><span class="p">,</span>
+        <span class="n">p1_0</span><span class="p">.</span><span class="n">precio</span><span class="p">,</span>
+        <span class="n">p1_0</span><span class="p">.</span><span class="n">stock</span>
+    <span class="k">from</span>
+        <span class="n">productos</span> <span class="n">p1_0</span>
+<span class="n">Hibernate</span><span class="p">:</span>
+    <span class="k">select</span>
+        <span class="n">c1_0</span><span class="p">.</span><span class="n">id</span><span class="p">,</span>
+        <span class="n">c1_0</span><span class="p">.</span><span class="n">descripcion</span><span class="p">,</span>
+        <span class="n">c1_0</span><span class="p">.</span><span class="n">nombre</span>
+    <span class="k">from</span>
+        <span class="n">categorias</span> <span class="n">c1_0</span>
+    <span class="k">where</span>
+        <span class="n">c1_0</span><span class="p">.</span><span class="n">id</span><span class="o">=?</span>
+<span class="n">Hibernate</span><span class="p">:</span>
+    <span class="k">select</span> <span class="p">...</span> <span class="k">from</span> <span class="n">categorias</span> <span class="n">c1_0</span> <span class="k">where</span> <span class="n">c1_0</span><span class="p">.</span><span class="n">id</span><span class="o">=?</span>     <span class="c1">-- (idéntico, 2.ª categoría)</span>
+<span class="n">Hibernate</span><span class="p">:</span>
+    <span class="k">select</span> <span class="p">...</span> <span class="k">from</span> <span class="n">categorias</span> <span class="n">c1_0</span> <span class="k">where</span> <span class="n">c1_0</span><span class="p">.</span><span class="n">id</span><span class="o">=?</span>     <span class="c1">-- (idéntico, 3.ª categoría)</span>
+</code></pre></div></div>
+<p>¿Por qué 3 y no 8 consultas de categorías? Dentro de la misma transacción, el <strong>contexto de persistencia</strong> (caché de primer nivel) reutiliza la categoría que ya cargó. Pero con 100 productos de 30 categorías serían <strong>31</strong> consultas, y con cada categoría nueva que alguien registre, el listado se vuelve más lento. Las consultas se disparan desde <code>ProductoMapperImpl</code>, cuando <code>toResumen</code> lee <code>getNombre()</code> del proxy.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G2.</strong> Descomenta el <code>@EntityGraph</code>, reinicia y repite. Ahora sale <strong>un solo</strong> <code>SELECT</code>:</p>
+<div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="sql"><span class="n">Hibernate</span><span class="p">:</span>
+    <span class="k">select</span>
+        <span class="n">p1_0</span><span class="p">.</span><span class="n">id</span><span class="p">,</span>
+        <span class="n">p1_0</span><span class="p">.</span><span class="n">id_categoria</span><span class="p">,</span>
+        <span class="n">c1_0</span><span class="p">.</span><span class="n">id</span><span class="p">,</span>
+        <span class="n">c1_0</span><span class="p">.</span><span class="n">descripcion</span><span class="p">,</span>
+        <span class="n">c1_0</span><span class="p">.</span><span class="n">nombre</span><span class="p">,</span>
+        <span class="n">p1_0</span><span class="p">.</span><span class="n">nombre</span><span class="p">,</span>
+        <span class="n">p1_0</span><span class="p">.</span><span class="n">precio</span><span class="p">,</span>
+        <span class="n">p1_0</span><span class="p">.</span><span class="n">stock</span>
+    <span class="k">from</span>
+        <span class="n">productos</span> <span class="n">p1_0</span>
+    <span class="k">join</span>
+        <span class="n">categorias</span> <span class="n">c1_0</span>
+            <span class="k">on</span> <span class="n">c1_0</span><span class="p">.</span><span class="n">id</span><span class="o">=</span><span class="n">p1_0</span><span class="p">.</span><span class="n">id_categoria</span>
+    <span class="k">order</span> <span class="k">by</span>
+        <span class="n">p1_0</span><span class="p">.</span><span class="n">id</span>
+</code></pre></div></div>
+<p>Fíjate en que es <code>join</code> (inner) y no <code>left join</code>: lo permite <code>optional = false</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G3.</strong> Compara con los otros dos caminos:</p>
+<ul>
+<li><code>GET /api/v1/productos?categoriaId=1</code> → <strong>2</strong> <code>SELECT</code>: uno para validar que la categoría existe y otro con el mismo <code>join ... where p1_0.id_categoria=? order by p1_0.id</code>.</li>
+<li><code>GET /api/v1/productos/1</code> → <strong>2</strong> <code>SELECT</code> (producto y luego su categoría). Es &quot;1+1&quot;, no N+1: <code>findById</code> no tiene <code>@EntityGraph</code> y se dejó así a propósito para que compares. Mejorarlo es el reto 🥈.</li>
+</ul>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control G.</strong> Puedes explicarle a un compañero, con la consola delante, por qué el listado bajó de 4 consultas a 1 y qué pasaría con 1000 productos de 200 categorías <strong>sin</strong> <code>@EntityGraph</code> (201 consultas).</p>
+</blockquote>
+<h3>Bloque H · Pruebas de la capa web</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H1.</strong> En <code>CategoriaControllerTest</code> agrega un <strong>segundo</strong> <code>@MockitoBean</code>, porque el controlador ahora depende de <code>ProductoService</code> (subrecurso):</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@WebMvcTest</span><span class="o">(</span><span class="nc">CategoriaController</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+<span class="kd">class</span> <span class="nc">CategoriaControllerTest</span> <span class="o">{</span>
+
+    <span class="nd">@Autowired</span>
+    <span class="kd">private</span> <span class="nc">MockMvc</span> <span class="n">mockMvc</span><span class="o">;</span>
+
+    <span class="nd">@Autowired</span>
+    <span class="kd">private</span> <span class="nc">ObjectMapper</span> <span class="n">objectMapper</span><span class="o">;</span>
+
+    <span class="nd">@MockitoBean</span>
+    <span class="kd">private</span> <span class="nc">CategoriaService</span> <span class="n">categoriaService</span><span class="o">;</span>
+
+    <span class="nd">@MockitoBean</span>
+    <span class="kd">private</span> <span class="nc">ProductoService</span> <span class="n">productoService</span><span class="o">;</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H2.</strong> Escribe la prueba del <code>409</code>. El servicio es un mock, así que le ordenas lanzar la excepción y verificas que el manejador la convierte bien:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Test</span>
+<span class="kt">void</span> <span class="nf">eliminar_conProductosAsociados_devuelve409</span><span class="o">()</span> <span class="kd">throws</span> <span class="nc">Exception</span> <span class="o">{</span>
+    <span class="n">doThrow</span><span class="o">(</span><span class="k">new</span> <span class="nc">ConflictException</span><span class="o">(</span>
+            <span class="s">"No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)"</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">when</span><span class="o">(</span><span class="n">categoriaService</span><span class="o">).</span><span class="na">eliminar</span><span class="o">(</span><span class="mi">1L</span><span class="o">);</span>
+
+    <span class="n">mockMvc</span><span class="o">.</span><span class="na">perform</span><span class="o">(</span><span class="n">delete</span><span class="o">(</span><span class="s">"/api/v1/categorias/1"</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">status</span><span class="o">().</span><span class="na">isConflict</span><span class="o">())</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">jsonPath</span><span class="o">(</span><span class="s">"$.message"</span><span class="o">)</span>
+                    <span class="o">.</span><span class="na">value</span><span class="o">(</span><span class="s">"No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)"</span><span class="o">));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Con <code>void</code> no se puede usar <code>when(...).thenThrow(...)</code>: se usa <code>doThrow(...).when(mock).metodo(...)</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H3.</strong> En <code>ProductoControllerTest</code>, todos los <code>ProductoRequest</code> llevan ahora un cuarto argumento, <code>categoriaId</code> (por ejemplo <code>new ProductoRequest(&quot;Yogurt fresa 1 L&quot;, new BigDecimal(&quot;7.20&quot;), 30, 4L)</code>), y los <code>ProductoResponse</code> un quinto: <code>new CategoriaResumen(1L, &quot;Bebidas&quot;)</code>. Verifica el JSON anidado con <code>jsonPath(&quot;$[0].categoria.nombre&quot;).value(&quot;Bebidas&quot;)</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H4.</strong> Corre todo con Oracle encendido:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">./mvnw clean verify
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control H.</strong> <code>BUILD SUCCESS</code> con <strong>27 pruebas, 0 fallos</strong>: <code>CategoriaControllerTest</code> (10), <code>ProductoControllerTest</code> (13), <code>HelloControllerTest</code> (1), <code>ModularityTests</code> (2) y <code>SalesBackendApplicationTests</code> (1). Esta última levanta el contexto completo: con <code>ddl-auto: validate</code> confirma que el <code>@ManyToOne</code> coincide con la columna <code>ID_CATEGORIA</code> real.</p>
+</blockquote>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>H5.</strong> Abre <a href="http://localhost:8080/swagger-ui.html">http://localhost:8080/swagger-ui.html</a>. En <strong>Categorías</strong> hay 6 operaciones (incluido <code>GET /api/v1/categorias/{id}/productos</code>) y el esquema <code>ProductoResponse</code> tiene <code>categoria</code> como referencia a <code>CategoriaResumen</code>.</li>
+</ul>
+<h2>🆘 ¿Te atascaste?</h2>
+<details>
+<summary><b>El listado de productos dispara un <code>SELECT</code> a <code>categorias</code> por cada categoría (N+1)</b></summary>
+<p>Es lo que viste en el Bloque G1, y pasó de verdad al construir la rama: con la relación LAZY, cada <code>producto.getCategoria().getNombre()</code> que hace MapStruct dispara una consulta. Revisa que el método <strong>que realmente usas</strong> tenga <code>@EntityGraph(attributePaths = &quot;categoria&quot;)</code>. El servicio llama <code>findAll(POR_ID)</code>, es decir, <code>findAll(Sort)</code>. Si redefiniste <code>findAll()</code> sin parámetros, el <code>@EntityGraph</code> está en un método que nadie llama y el N+1 sigue ahí. Lo mismo para <code>findByCategoriaId(..., Sort)</code>.</p>
+</details>
+<details>
+<summary><b>El listado sale desordenado: ids 6, 7, 8, 1, 2…</b></summary>
+<p>También pasó de verdad: después de insertar productos con el script <code>02</code>, Oracle devolvió las filas en otro orden. Un <code>SELECT</code> <strong>sin</strong> <code>ORDER BY</code> no garantiza ningún orden. Usa <code>findAll(Sort.by(&quot;id&quot;))</code> y verás <code>order by p1_0.id</code> en el SQL.</p>
+</details>
+<details>
+<summary><b><code>LazyInitializationException: could not initialize proxy [Categoria#1] - no Session</code></b></summary>
+<p>Tocaste el proxy LAZY cuando la sesión de Hibernate ya estaba cerrada. Con <code>open-in-view: false</code>, la sesión vive solo mientras dura el método <code>@Transactional</code> del servicio. Pasa si mapeas a DTO en el controlador, o si quitaste <code>@Transactional(readOnly = true)</code> del método de listar. Solución: mapea <strong>dentro</strong> del servicio transaccional (como en el Bloque E) y usa <code>@EntityGraph</code> cuando sepas que vas a necesitar la relación.</p>
+</details>
+<details>
+<summary><b>Devolví la entidad <code>Producto</code> en el controlador y Jackson falla con <code>hibernateLazyInitializer</code></b></summary>
+<p>Jackson intenta serializar el <strong>proxy</strong> de Hibernate que está en <code>categoria</code>, con sus campos internos, y no sabe cómo. Es exactamente la razón por la que, desde la semana 1, la entidad nunca sale por la API: devuelve <code>ProductoResponse</code> con <code>CategoriaResumen</code>. (Con relaciones bidireccionales es peor: <code>Categoria → productos → categoria → ...</code> produce un ciclo infinito.)</p>
+</details>
+<details>
+<summary><b><code>CategoriaControllerTest</code> no arranca: <i>No qualifying bean of type 'ProductoService'</i></b></summary>
+<p><code>@WebMvcTest(CategoriaController.class)</code> solo crea el controlador; <strong>todas</strong> sus dependencias deben ser mocks. Ahora <code>CategoriaController</code> también usa <code>ProductoService</code> para el subrecurso, así que agrega <code>@MockitoBean private ProductoService productoService;</code> (paso H1).</p>
+</details>
+<details>
+<summary><b>MapStruct avisa: <i>Unmapped target property: "categoria"</i></b></summary>
+<p>En <code>toEntity</code> y en <code>actualizar</code>, el destino (<code>Producto</code>) tiene <code>categoria</code> pero el origen (<code>ProductoRequest</code>) solo trae <code>categoriaId</code>, así que MapStruct no sabe con qué llenarla. Es correcto: la categoría la busca y la asigna el servicio. Decláralo con <code>@Mapping(target = &quot;categoria&quot;, ignore = true)</code> (paso C5).</p>
+</details>
+<details>
+<summary><b>Productos con <code>ID_CATEGORIA</code> nulo desaparecen del listado</b></summary>
+<p><code>ddl-auto: validate</code> revisa que la columna exista, pero <strong>no</strong> que sea <code>NOT NULL</code>. Si tu base tiene filas viejas sin categoría, el <code>join</code> (inner) que genera <code>optional = false</code> las deja fuera del listado sin avisar. Por eso el script <code>02</code> vuelve la columna <code>NOT NULL</code>: la base y la entidad dicen lo mismo. Si el script no se aplicó, revisa <code>docker logs sales-oracle 2&gt;&amp;1 | grep 'running /container'</code> y recrea el volumen (<code>down -v</code> y <code>up -d</code>).</p>
+</details>
+<details>
+<summary><b>El <code>DELETE</code> de una categoría con productos responde <code>500</code> con un <code>ORA-02292</code></b></summary>
+<p>El servicio no está preguntando antes de borrar (falta <code>countByCategoriaId</code>) <strong>y</strong> el manejador no tiene el handler de <code>DataIntegrityViolationException</code>. Con el paso E2, el cliente recibe el <code>409</code> con el mensaje claro. Con el paso D2, aunque algo se escape, recibe un <code>409</code> genérico y el <code>ORA</code> queda solo en tu log.</p>
+</details>
+<details>
+<summary><b><code>Port 8080 was already in use</code></b></summary>
+<p>Otro proceso usa el puerto (<code>lsof -nP -iTCP:8080 -sTCP:LISTEN</code> en macOS/Linux, <code>netstat -ano | findstr :8080</code> en Windows). Si no puedes cerrarlo, arranca con <code>./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081</code> y cambia <code>8080</code> por <code>8081</code> en todos los <code>curl</code> de esta guía. Las respuestas son idénticas.</p>
+</details>
+<h2>🏆 Retos por niveles</h2>
+<h3>🥉 Básico · La prueba del subrecurso que no existe</h3>
+<p><code>CategoriaControllerTest</code> prueba el subrecurso <code>/{id}/productos</code> solo en el camino feliz. Escribe una prueba que verifique que <code>GET /api/v1/categorias/99/productos</code> responde <code>404</code> con el mensaje <code>&quot;Categoría no encontrada: 99&quot;</code>.</p>
+<details>
+<summary>Pista</summary>
+<p>El método que debe fallar es del <strong>otro</strong> mock: <code>productoService.listarPorCategoria(99L)</code>.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Test</span>
+<span class="kt">void</span> <span class="nf">listarProductos_conCategoriaInexistente_devuelve404</span><span class="o">()</span> <span class="kd">throws</span> <span class="nc">Exception</span> <span class="o">{</span>
+    <span class="n">when</span><span class="o">(</span><span class="n">productoService</span><span class="o">.</span><span class="na">listarPorCategoria</span><span class="o">(</span><span class="mi">99L</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">thenThrow</span><span class="o">(</span><span class="k">new</span> <span class="nc">ResourceNotFoundException</span><span class="o">(</span><span class="s">"Categoría no encontrada: 99"</span><span class="o">));</span>
+
+    <span class="n">mockMvc</span><span class="o">.</span><span class="na">perform</span><span class="o">(</span><span class="n">get</span><span class="o">(</span><span class="s">"/api/v1/categorias/99/productos"</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">status</span><span class="o">().</span><span class="na">isNotFound</span><span class="o">())</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">jsonPath</span><span class="o">(</span><span class="s">"$.message"</span><span class="o">).</span><span class="na">value</span><span class="o">(</span><span class="s">"Categoría no encontrada: 99"</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">jsonPath</span><span class="o">(</span><span class="s">"$.path"</span><span class="o">).</span><span class="na">value</span><span class="o">(</span><span class="s">"/api/v1/categorias/99/productos"</span><span class="o">));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Ahora son 28 pruebas.</p>
+</details>
+<h3>🥈 Intermedio · De &quot;1+1&quot; a una sola consulta</h3>
+<p><code>GET /api/v1/productos/1</code> hace 2 <code>SELECT</code> (Bloque G3). Haz que haga <strong>uno solo</strong>, sin tocar el servicio.</p>
+<details>
+<summary>Pista</summary>
+<p><code>findById</code> también es un método de <code>JpaRepository</code> que puedes redefinir en tu interfaz, igual que hiciste con <code>findAll(Sort)</code>.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p>En <code>ProductoRepository</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Override</span>
+<span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"categoria"</span><span class="o">)</span>
+<span class="nc">Optional</span><span class="o">&lt;</span><span class="nc">Producto</span><span class="o">&gt;</span> <span class="nf">findById</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">);</span>
+</code></pre></div></div>
+<p>En la consola debe aparecer un solo <code>select ... from productos p1_0 join categorias c1_0 on c1_0.id=p1_0.id_categoria where p1_0.id=?</code>. Ojo: <code>actualizar</code> y <code>eliminar</code> también usan <code>findById</code>, así que ellos también traerán la categoría en el mismo <code>SELECT</code>. Aquí es barato (una fila), pero piensa siempre <strong>qué</strong> métodos afecta un <code>@EntityGraph</code>.</p>
+</details>
+<h3>🥇 Avanzado · Resumen de categorías sin N+1</h3>
+<p>Crea <code>GET /api/v1/categorias/resumen</code>, que devuelva cada categoría con su cantidad de productos, ordenada por id, <strong>con una sola consulta</strong>, incluidas las categorías con <code>0</code> productos:</p>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">[{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"Bebidas"</span><span class="p">,</span><span class="nl">"cantidadProductos"</span><span class="p">:</span><span class="mi">3</span><span class="p">},</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">,{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">4</span><span class="p">,</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"Lácteos"</span><span class="p">,</span><span class="nl">"cantidadProductos"</span><span class="p">:</span><span class="mi">0</span><span class="p">}]</span><span class="w">
+</span></code></pre></div></div>
+<details>
+<summary>Pista</summary>
+<p><code>Categoria</code> no tiene lista de productos (la relación es unidireccional), pero en JPQL puedes hacer <code>left join</code> entre dos entidades con una condición <code>on</code>. Una <em>constructor expression</em> (<code>select new ...</code>) crea el DTO directamente desde la consulta. No uses <code>countByCategoriaId</code> en un bucle: eso sería otra vez N+1.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p>DTO en <code>catalogo/categoria/dto/CategoriaConProductos.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">record</span> <span class="nf">CategoriaConProductos</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">String</span> <span class="n">nombre</span><span class="o">,</span> <span class="nc">Long</span> <span class="n">cantidadProductos</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>En <code>CategoriaRepository</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Query</span><span class="o">(</span><span class="sh">"""
+        select new pe.edu.upeu.sales.catalogo.categoria.dto.CategoriaConProductos(c.id, c.nombre, count(p.id))
+        from Categoria c
+        left join Producto p on p.categoria = c
+        group by c.id, c.nombre
+        order by c.id
+        """</span><span class="o">)</span>
+<span class="nc">List</span><span class="o">&lt;</span><span class="nc">CategoriaConProductos</span><span class="o">&gt;</span> <span class="nf">resumen</span><span class="o">();</span>
+</code></pre></div></div>
+<p>En el servicio, un método <code>@Transactional(readOnly = true)</code> que devuelve <code>categoriaRepository.resumen()</code>, y en el controlador:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Lista las categorías con su cantidad de productos"</span><span class="o">)</span>
+<span class="nd">@GetMapping</span><span class="o">(</span><span class="s">"/resumen"</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">List</span><span class="o">&lt;</span><span class="nc">CategoriaConProductos</span><span class="o">&gt;&gt;</span> <span class="nf">resumen</span><span class="o">()</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">categoriaService</span><span class="o">.</span><span class="na">resumen</span><span class="o">());</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Con la base recién creada: Bebidas 3, Abarrotes 3, Limpieza 2, Lácteos 0. Con <code>left join</code> aparece Lácteos; con <code>join</code> desaparecería. <code>count(p.id)</code> cuenta <code>0</code> cuando no hay productos (en cambio, <code>count(*)</code> contaría la fila de la categoría y daría <code>1</code>).</p>
+<blockquote>
+<p>[!NOTE]
+<code>/resumen</code> no choca con <code>/{id}</code>: Spring prefiere la ruta literal. Sin embargo, <code>/{id}</code> espera un <code>Long</code>, así que si escribes mal <code>/resumn</code> recibirás el <code>400</code> de <code>MethodArgumentTypeMismatchException</code> de la semana 2.</p>
+</blockquote>
+</details>
+<h2>✅ Autoevaluación</h2>
+<details>
+<summary><b>1. ¿Por qué <code>@ManyToOne</code> va en <code>Producto</code> y no en <code>Categoria</code>?</b></summary>
+<p>Porque la FK (<code>ID_CATEGORIA</code>) está en la tabla <code>PRODUCTOS</code>: cada producto apunta a <strong>una</strong> categoría. El lado que tiene la FK es el dueño de la relación. Si quisieras navegar al revés, agregarías un <code>@OneToMany(mappedBy = &quot;categoria&quot;)</code> en <code>Categoria</code>, pero aquí no hace falta: <code>findByCategoriaId</code> resuelve esa consulta sin crear ciclos.</p>
+</details>
+<details>
+<summary><b>2. ¿Qué es el problema N+1 y cómo lo resolviste?</b></summary>
+<p>Es 1 consulta para traer N filas, más 1 consulta por cada fila (o, como viste, por cada categoría distinta) para cargar una relación LAZY cuando alguien la toca. Se resuelve trayendo la relación en la misma consulta con <code>@EntityGraph(attributePaths = &quot;categoria&quot;)</code> en el método del repositorio que usas para listar. El listado pasó de 4 <code>SELECT</code> a 1 con <code>JOIN</code>.</p>
+</details>
+<details>
+<summary><b>3. <code>?categoriaId=4</code> responde <code>[]</code> y <code>?categoriaId=99</code> responde <code>404</code>. ¿Por qué no devolver <code>[]</code> en los dos casos?</b></summary>
+<p>Porque significan cosas distintas: &quot;Lácteos existe y no tiene productos&quot; frente a &quot;esa categoría no existe&quot;. Una lista vacía para un id inexistente engañaría al cliente (por ejemplo, a un frontend con un id mal escrito). Por eso <code>listarPorCategoria</code> llama primero a <code>buscarCategoriaOFallar</code>.</p>
+</details>
+<details>
+<summary><b>4. La FK de Oracle ya impide borrar una categoría con productos. ¿Para qué el <code>countByCategoriaId</code> y la <code>ConflictException</code>?</b></summary>
+<p>Para que la regla de negocio sea <strong>visible</strong> en el código y el cliente reciba un <code>409</code> con un mensaje útil (&quot;tiene 3 producto(s) asociado(s)&quot;) en vez de un <code>ORA-02292</code> convertido en <code>500</code>. La FK sigue siendo la última defensa, y el handler de <code>DataIntegrityViolationException</code> evita que, si algo se escapa (dos peticiones simultáneas), el <code>ORA</code> llegue al cliente.</p>
+</details>
+<details>
+<summary><b>5. ¿Por qué <code>ProductoResponse</code> lleva <code>CategoriaResumen</code> y no <code>CategoriaResponse</code> ni la entidad?</b></summary>
+<p>La entidad no sale nunca: es un proxy de Hibernate que Jackson no sabe serializar y que expone la tabla. <code>CategoriaResponse</code> traería la descripción repetida en cada producto, y el cliente no la necesita para pintar una lista. <code>CategoriaResumen(id, nombre)</code> es lo mínimo: el id para enlazar y el nombre para mostrar.</p>
+</details>
+<h2>🏠 Actividad autónoma (1.5 h)</h2>
+<p><strong>Documenta la relación y las reglas de integridad del catálogo.</strong></p>
+<p>Entrega en tu repositorio, en <code>sales-backend/EVIDENCIAS-semana-03.md</code>:</p>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>Modelo:</strong> el diagrama entidad-relación de <code>CATEGORIAS</code> y <code>PRODUCTOS</code> (puedes copiar y adaptar el <code>erDiagram</code> de esta guía) y una explicación, en tus palabras, de <code>fetch = LAZY</code> y <code>optional = false</code>.</li>
+<li><input type="checkbox" disabled="" /> <strong>Tabla de endpoints de categorías:</strong> <code>Método | Ruta | Cuerpo | Éxito | Errores posibles</code> para los 6 endpoints, con un ejemplo real de <code>201</code>, <code>204</code>, <code>400</code>, <code>404</code> y los <strong>dos</strong> <code>409</code> (nombre duplicado y categoría con productos).</li>
+<li><input type="checkbox" disabled="" /> <strong>N+1:</strong> el SQL de la consola <strong>antes</strong> y <strong>después</strong> del <code>@EntityGraph</code> (Bloque G) y el número de <code>SELECT</code> de cada caso.</li>
+<li><input type="checkbox" disabled="" /> <strong>Script de pruebas manuales:</strong> <code>sales-backend/http/categorias.http</code> (o una colección de Postman) con todas las peticiones del Bloque F, en el orden de la guía.</li>
+<li><input type="checkbox" disabled="" /> <strong>Pruebas:</strong> la salida final de <code>./mvnw clean verify</code> (<code>Tests run: 27, Failures: 0</code>) y, si hiciste el reto básico, 28.</li>
+</ul>
+<h2>🏁 Cierre</h2>
+<p><strong>Ya sé hacer…</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Mapear una clave foránea como relación <code>@ManyToOne</code> LAZY y explicar qué es el proxy.</li>
+<li><input type="checkbox" disabled="" /> Reconocer el problema N+1 en el SQL de la consola y resolverlo con <code>@EntityGraph</code>.</li>
+<li><input type="checkbox" disabled="" /> Anidar un DTO resumido (<code>CategoriaResumen</code>) en otra respuesta con MapStruct (<code>uses</code>).</li>
+<li><input type="checkbox" disabled="" /> Validar que el id de una relación existe y responder <code>404</code> si no.</li>
+<li><input type="checkbox" disabled="" /> Distinguir <code>400</code>, <code>404</code> y <code>409</code>, y responder <code>409</code> con <code>ConflictException</code> cuando una operación choca con los datos.</li>
+<li><input type="checkbox" disabled="" /> Escribir métodos derivados de Spring Data (<code>existsBy...</code>, <code>countBy...</code>, <code>findBy...</code>) y leer el SQL que generan.</li>
+</ul>
+<p><strong>Guarda tu avance:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git add sales-backend
+git commit <span class="nt">-m</span> <span class="s2">"Semana 3: relación producto-categoría, CRUD de categorías y conflictos 409"</span>
+git push
+</code></pre></div></div>
+<p>Compara tu trabajo con la solución: <code>git fetch origin &amp;&amp; git diff origin/semana-03 -- sales-backend/src</code>.</p>
+<p><strong>La próxima semana:</strong> operación <strong>cabecera–detalle</strong>, <code>Venta</code> y <code>DetalleVenta</code>. Ahí la relación va en los dos sentidos (una venta <strong>tiene</strong> muchos detalles), y vas a guardar la cabecera y sus detalles en <strong>una sola transacción</strong>: o se guarda todo, o nada.</p>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-03-objetos-relacionados.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

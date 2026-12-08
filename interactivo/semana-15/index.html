@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 15 · Evaluación U3: demostración del Proyecto Integrador · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Repasa la optimización, la producción y la calidad del Sistema de Ventas (caché con Redis, perfil prod, Docker, nginx, pruebas de integración, E2E, prueba de humo y CI), comprueba si estás listo para la evaluación de la Unidad 3 con un autochequeo que se guarda en tu navegador y pon a prueba lo aprendido con un quiz de repaso.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .flecha.activa { stroke: var(--acento); }
+    .diagrama .flecha.error.activa { stroke: var(--error); }
+    .diagrama .flecha.cruce { stroke-dasharray: 6 4; }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .nodo.nuevo rect { stroke-dasharray: 6 4; }
+    .diagrama .nodo.nuevo { opacity: .35; transition: opacity .3s; }
+    .diagrama .nodo.nuevo.activo { opacity: 1; }
+    .diagrama .carril { fill: none; stroke: var(--borde); stroke-width: 1.5; stroke-dasharray: 8 5; transition: stroke .3s; }
+    .diagrama .carril.activo { stroke: var(--acento); }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 12px; font-family: var(--fuente); font-weight: 600; }
+
+    /* Autochequeo */
+    .chequeo fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+    .chequeo legend { font-weight: 700; margin-bottom: .4rem; padding: 0; }
+    .chequeo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+    .chequeo label {
+      display: flex; gap: .6rem; align-items: flex-start; cursor: pointer;
+      padding: .55rem .7rem; min-height: 44px; border: 1px solid var(--borde); border-radius: 8px;
+      background: var(--superficie);
+    }
+    .chequeo label:has(input:checked) { border-color: var(--ok); background: var(--ok-suave); }
+    .chequeo input { margin-top: .3rem; width: 1.05rem; height: 1.05rem; flex: none; accent-color: var(--ok); }
+    .chequeo .donde { display: block; font-size: .82rem; color: var(--texto-suave); }
+    .resumen-chequeo { position: sticky; top: .5rem; }
+    .resumen-chequeo .cifra { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .resumen-chequeo .barra-progreso { height: 10px; border-radius: 5px; margin: .6rem 0 1rem; }
+    .resumen-chequeo ul { margin: .25rem 0 1rem; padding-left: 1.1rem; font-size: .92rem; }
+    .acciones-chequeo { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .tabla-simple { width: 100%; border-collapse: collapse; font-size: .9rem; margin: .5rem 0 1rem; }
+    .tabla-simple th, .tabla-simple td { padding: .4rem .5rem; border-bottom: 1px solid var(--borde); text-align: left; vertical-align: top; }
+    .tabla-simple th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: var(--texto-suave); }
+    .tabla-simple td:last-child { font-family: var(--mono); font-weight: 700; }
+    .tabla-simple code { overflow-wrap: anywhere; }
+    .alternativas button, .paso-panel p, .chequeo label { min-width: 0; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 3 · Semana 15 · Evaluación · <span data-dato="fecha"></span></span>
+      <h1>Evaluación U3: demostración del Proyecto Integrador</h1>
+      <p>Hoy demuestras que tu Sistema de Ventas está listo para producción. Repasa lo que construiste en las semanas 13 y 14 (caché, perfil <code>prod</code>, Docker, nginx, pruebas de integración, E2E, prueba de humo y CI), marca en el autochequeo lo que ya tienes listo y comprueba con el quiz si dominas lo que te preguntarán en la sustentación.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir el enunciado de la evaluación</a>
+        <a class="boton" data-enlace="rama" href="#">Ver la rama de partida <code>semana-15</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. Repaso: optimización, producción y calidad</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. Cada paso ilumina las piezas que intervienen. Las flechas rojas son el camino de un error; las punteadas, las pruebas que recorren el sistema desde afuera.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama de la pila de producción y sus pruebas (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 900 360" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Pila de producción del Sistema de Ventas y sus redes de seguridad</title>
+          <desc id="svg-desc">A la izquierda, el navegador. En el carril de la pila de producción: nginx en el puerto 8088, que sirve la SPA y reenvía /api; los controladores con la seguridad JWT; el proxy de caché de Spring; los services con transacciones; y Oracle. Arriba, Actuator, Redis y un nodo punteado con las cachés nuevas de la evaluación, producto y stock-bajo. En el carril de calidad: las pruebas unitarias, las de integración, JaCoCo, las E2E con Playwright, la prueba de humo y el CI de GitHub Actions. Las E2E entran por el navegador y la prueba de humo por nginx.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <g data-carriles></g>
+          <g data-flechas></g>
+          <g data-nodos></g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Autochequeo ===================== -->
+    <section id="autochequeo" aria-labelledby="t-chequeo">
+      <h2 id="t-chequeo">2. Autochequeo de preparación</h2>
+      <p class="bajada">Es el mismo checklist previo de la guía. Marca solo lo que <strong>ya comprobaste</strong> en tu máquina. Tus marcas se guardan en este navegador y puedes volver cuando quieras.</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta chequeo" data-chequeo onsubmit="return false" aria-describedby="t-chequeo"></form>
+
+        <div class="tarjeta resumen-chequeo" aria-live="polite">
+          <h3>Tu preparación</h3>
+          <div class="cifra" data-chequeo-cifra>0 / 0</div>
+          <div class="barra-progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Porcentaje del autochequeo completado" data-chequeo-barra><span></span></div>
+          <div data-chequeo-estado></div>
+          <div data-chequeo-pendientes></div>
+          <div class="acciones-chequeo">
+            <button class="boton" type="button" data-chequeo-reiniciar>Desmarcar todo</button>
+            <a class="boton" data-enlace="guia" href="#">Ver el checklist en la guía</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">3. Quiz de repaso</h2>
+      <p class="bajada">Diez preguntas sobre las semanas 13 y 14, con las salidas reales de la pila de producción y de las pruebas. La retroalimentación es inmediata y tu mejor puntaje se guarda en este navegador.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 15;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    // ---------- Diagrama ----------
+    var A = 126, H = 52, AC = 112;
+    var nodos = [
+      { id: 'nav', x: 12, y: 150, titulo: 'Navegador', sub: 'SPA · DevTools' },
+      { id: 'actuator', x: 318, y: 48, titulo: 'Actuator', sub: 'health · info' },
+      { id: 'redis', x: 476, y: 48, titulo: 'Redis', sub: 'sales::* · TTL' },
+      { id: 'nuevo', x: 634, y: 48, titulo: 'producto', sub: 'hoy: + stock-bajo', clase: 'nuevo' },
+      { id: 'nginx', x: 160, y: 150, titulo: 'nginx :8088', sub: 'SPA · proxy /api' },
+      { id: 'ctrl', x: 318, y: 150, titulo: 'Controllers', sub: 'JWT · roles' },
+      { id: 'cache', x: 476, y: 150, titulo: 'Proxy de caché', sub: 'Cacheable · Evict' },
+      { id: 'svc', x: 634, y: 150, titulo: 'Services', sub: '@Transactional' },
+      { id: 'bd', x: 790, y: 150, ancho: 100, titulo: 'Oracle', sub: 'SALES_APP' },
+      { id: 'test', x: 160, y: 280, ancho: AC, titulo: '*Test', sub: 'Surefire · 104' },
+      { id: 'it', x: 282, y: 280, ancho: AC, titulo: '*IT', sub: 'Failsafe · 20' },
+      { id: 'jacoco', x: 404, y: 280, ancho: AC, titulo: 'JaCoCo', sub: '80 % · 55 %' },
+      { id: 'e2e', x: 526, y: 280, ancho: AC, titulo: 'E2E', sub: 'Playwright · axe' },
+      { id: 'smoke', x: 648, y: 280, ancho: AC, titulo: 'smoke.sh', sub: '14 controles' },
+      { id: 'ci', x: 770, y: 280, ancho: AC, titulo: 'CI', sub: 'GitHub Actions' }
+    ];
+    var flechas = {
+      f1: 'M140,176 L156,176',      // navegador -> nginx
+      f2: 'M288,176 L314,176',      // nginx -> controllers
+      f3: 'M446,176 L472,176',      // controllers -> proxy de caché
+      f4: 'M604,176 L630,176',      // proxy -> services
+      f5: 'M762,176 L786,176',      // services -> Oracle
+      f6: 'M529,148 L529,104',      // proxy -> Redis (GET / SET / DEL)
+      f7: 'M549,102 L549,146',      // Redis -> proxy (acierto o error)
+      f8: 'M381,148 L381,104',      // controllers -> actuator
+      f9: 'M630,74 L606,74',        // cachés nuevas -> Redis
+      f10: 'M156,196 L140,196',     // nginx -> navegador (503 JSON)
+      f11: 'M582,278 L582,246 L75,246 L75,206',   // E2E -> navegador
+      f12: 'M704,278 L704,240 L223,240 L223,206', // smoke -> nginx
+      f13: 'M826,334 L826,342 L216,342 L216,334'  // CI -> pruebas
+    };
+    var ERRORES = ['f7', 'f10'];
+    var CRUCES = ['f11', 'f12', 'f13'];
+
+    var gCarriles = document.querySelector('[data-carriles]');
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = {}, refFlecha = {}, refCarril = {};
+
+    function svg(etiqueta, atributos) {
+      var n = document.createElementNS(NS, etiqueta);
+      Object.keys(atributos).forEach(function (k) { n.setAttribute(k, atributos[k]); });
+      return n;
+    }
+
+    [['pila', 148, 22, 746, 214, 'Pila de producción · deploy/compose.yml', 16, 152],
+     ['calidad', 148, 252, 746, 100, 'Calidad · pruebas, humo y CI', 270, 156]].forEach(function (c) {
+      var r = svg('rect', { x: c[1], y: c[2], width: c[3], height: c[4], rx: 12, 'class': 'carril' });
+      var t = svg('text', { x: c[7], y: c[6], 'class': 'rotulo' });
+      t.textContent = c[5];
+      gCarriles.appendChild(r); gCarriles.appendChild(t);
+      refCarril[c[0]] = r;
+    });
+
+    nodos.forEach(function (n) {
+      var w = n.ancho || A, h = n.alto || H;
+      var g = svg('g', { 'class': 'nodo' + (n.clase ? ' ' + n.clase : '') });
+      g.appendChild(svg('rect', { x: n.x, y: n.y, width: w, height: h, rx: 10 }));
+      var t = svg('text', { x: n.x + w / 2, y: n.y + h / 2 - 3 });
+      t.textContent = n.titulo;
+      var s = svg('text', { x: n.x + w / 2, y: n.y + h / 2 + 15, 'class': 'sub' });
+      s.textContent = n.sub;
+      g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo[n.id] = g;
+    });
+
+    Object.keys(flechas).forEach(function (k) {
+      var p = svg('path', { d: flechas[k], 'class': 'flecha' + (CRUCES.indexOf(k) >= 0 ? ' cruce' : ''), 'marker-end': 'url(#punta)' });
+      gFlechas.appendChild(p);
+      refFlecha[k] = p;
+    });
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre><code>' + esc(texto) + '</code></pre>';
+    }
+
+    var pasos = [
+      { titulo: 'El mapa completo de la unidad', nodos: ['nav', 'nginx', 'ctrl', 'cache', 'svc', 'bd', 'redis', 'actuator', 'test', 'it', 'jacoco', 'e2e', 'smoke', 'ci'], carriles: ['pila', 'calidad'], flechas: ['f1', 'f2', 'f3', 'f4', 'f5'],
+        html: '<p>En la semana 13 llevaste el sistema a <strong>producción</strong>: caché con Redis, perfil <code>prod</code>, imágenes Docker multi-etapa, nginx delante y <code>deploy/compose.yml</code> con cuatro contenedores. En la semana 14 lo rodeaste de <strong>redes de seguridad</strong>: pruebas de integración, cobertura, E2E, prueba de humo y CI.</p>' +
+          '<p>Hoy agregas una caché nueva para el catálogo de productos que <strong>nunca</strong> muestra un stock viejo, la mides y la proteges en cada nivel. Este recorrido es el repaso de lo que vas a necesitar.</p>' },
+      { titulo: 'nginx: una sola puerta', nodos: ['nav', 'nginx', 'ctrl'], carriles: ['pila'], flechas: ['f1', 'f2'],
+        html: '<p>Solo el <strong>8088</strong> está publicado. nginx sirve la SPA compilada (con <em>fallback</em> a <code>index.html</code> para rutas como <code>/ventas/8</code>) y reenvía <code>/api/</code> al backend: SPA y API en el mismo origen, sin CORS y con <code>apiBaseUrl: \'\'</code>.</p>' +
+          codigo('sales-frontend/nginx.conf (extracto)', 'location /api/ {\n    set $backend ${BACKEND_URL};          # envsubst al arrancar: http://backend:8080\n    proxy_pass $backend;\n}\nlocation ~* "-[A-Za-z0-9_-]{8}\\.(js|css)$" {\n    add_header Cache-Control "public, max-age=31536000, immutable";\n    try_files $uri =404;\n}\nlocation / { try_files $uri $uri/ /index.html; }') +
+          codigo('salida real', '$ curl -s -o /dev/null -w \'%{size_download}\' http://localhost:8088/main-J5APWYWE.js                      -> 344128 bytes\n$ curl -s -o /dev/null -w \'%{size_download}\' -H \'Accept-Encoding: gzip\' http://localhost:8088/main-J5APWYWE.js  -> 106943 bytes') },
+      { titulo: 'Perfil prod: Actuator mínimo', nodos: ['ctrl', 'actuator', 'nginx'], carriles: ['pila'], flechas: ['f8'],
+        html: '<p>En <code>prod</code>, Swagger está apagado y Actuator solo expone <code>health</code> e <code>info</code>, sin detalles. Como nginx solo reenvía <code>/api/</code>, desde afuera <code>/actuator/health</code> devuelve el <code>index.html</code> de la SPA. Dentro de la red de Compose:</p>' +
+          codigo('docker compose exec backend wget ...', '/actuator/health/readiness  -> 200 {"status":"UP"}\n/actuator/info   (sin token)-> 401\n/actuator/info   (ADMIN)    -> 200 {"app":{"nombre":"Sistema de Ventas","ambiente":"produccion"},"build":{...}}\n/actuator/metrics (ADMIN)   -> 404   (no expuesto)\n/swagger-ui.html            -> 404   (springdoc deshabilitado)') +
+          '<p>Hoy expones <code>metrics</code> para leer los aciertos de la caché: sigue siendo solo para ADMIN y solo dentro de la red.</p>' },
+      { titulo: 'Caché: acierto y fallo', nodos: ['ctrl', 'cache', 'redis', 'svc', 'bd'], carriles: ['pila'], flechas: ['f3', 'f6', 'f7', 'f4', 'f5'],
+        html: '<p>El proxy de caché pregunta a Redis antes de entrar al service. Si hay <strong>acierto</strong>, responde sin tocar Oracle; si hay <strong>fallo</strong>, ejecuta el método (log <code>consulta real a la base</code>) y guarda el resultado con su TTL. Cada módulo declara sus cachés y guarda JSON del <strong>tipo exacto</strong>.</p>' +
+          codigo('salida real (semana 13)', '$ docker exec sales-redis redis-cli --scan --pattern "sales::*"\nsales::categoria::1\nsales::categorias::SimpleKey []\nsales::reporte-ventas::SimpleKey [2026-11-01, 2026-11-30]\n$ docker exec sales-redis redis-cli TTL "sales::categorias::SimpleKey []"\n1788') +
+          '<p>Hoy aparecerán <code>sales::producto::1</code> y <code>sales::stock-bajo::50</code>.</p>' },
+      { titulo: 'Invalidar después del commit', nodos: ['cache', 'svc', 'redis', 'bd'], carriles: ['pila'], flechas: ['f4', 'f5', 'f6'],
+        html: '<p><code>@CacheEvict</code> quita la entrada en cada escritura. Con <code>transactionAware()</code>, Redis la borra <strong>después del commit</strong>: si la transacción termina en <em>rollback</em>, no se toca nada (y nadie puede volver a guardar el valor viejo entre el evict y el commit).</p>' +
+          codigo('CategoriaServiceImpl.java', '@Caching(evict = {\n        @CacheEvict(value = CACHE_LISTA, allEntries = true),\n        @CacheEvict(value = CACHE_POR_ID, key = "#id")})\n@Transactional\npublic CategoriaResponse actualizar(Long id, CategoriaRequest request) { ... }') +
+          '<p>Ojo con la clave: sin <code>key = "#id"</code>, Spring usa <strong>todos</strong> los parámetros (<code>SimpleKey [3, ProductoRequest[...]]</code>) y no borra nada.</p>' },
+      { titulo: 'Redis caído: la API sigue', nodos: ['cache', 'redis', 'svc', 'bd'], carriles: ['pila'], flechas: ['f6', 'f7', 'f4', 'f5'], error: true, nodoError: 'redis',
+        html: '<p>Redis es solo una caché. <code>CacheConfig.errorHandler()</code> registra un <code>WARN</code> y deja que el método vaya a la base. Por eso Redis <strong>no</strong> está en el grupo <code>readiness</code> (que es <code>readinessState,db</code>).</p>' +
+          codigo('salida real (dev, Redis detenido)', '$ curl -s -o /dev/null -w "%{http_code} %{time_total}s\\n" ... /api/v1/categorias\n200 0.533350s\nWARN  pe.edu.upeu.sales.CacheConfig - Caché \'categorias\' no disponible al leer SimpleKey []: Redis command timed out. Se consulta la base.\n$ docker start sales-redis\ntras reiniciar redis: 200 0.008717s') +
+          '<p>Los 0.53 s son el <code>timeout: 500ms</code> de Lettuce que se paga en cada petición mientras Redis no responde.</p>' },
+      { titulo: 'Medir antes de opinar', nodos: ['cache', 'svc', 'bd', 'redis'], carriles: ['pila'], flechas: ['f4', 'f5', 'f6'],
+        html: '<p>Una petición sola casi no baja de tiempo (Oracle está en la misma máquina). Lo que cambia es cuántas veces vas a la base y cuánto aguantas con muchos clientes a la vez.</p>' +
+          '<table class="tabla-simple"><thead><tr><th scope="col">Medición real (semana 13)</th><th scope="col">Sin caché</th><th scope="col">Con Redis</th></tr></thead><tbody>' +
+          '<tr><td>SQL en 10 <code>GET /categorias</code></td><td>10</td><td>1</td></tr>' +
+          '<tr><td>SQL en 10 reportes</td><td>20</td><td>2</td></tr>' +
+          '<tr><td><code>ab -n 2000 -c 20</code>: req/s</td><td>2304.27</td><td>4249.32</td></tr>' +
+          '<tr><td>p99</td><td>34 ms</td><td>10 ms</td></tr>' +
+          '</tbody></table>' +
+          '<p>Y a veces "optimizar" empeora: <code>@defer</code> subió el <code>main</code> de 344.07 a 374.17 kB y se revirtió. Hoy mides tu caché igual, y escribes la conclusión aunque no sea la que esperabas.</p>' },
+      { titulo: 'Unitarias e integración', nodos: ['test', 'it', 'bd'], carriles: ['calidad'], flechas: ['f13'],
+        html: '<p><code>*Test</code> corre con Surefire en <code>./mvnw test</code>, sin Oracle ni Redis (perfil <code>test</code> con <code>spring.cache.type: simple</code>). <code>*IT</code> corre con Failsafe en <code>./mvnw verify</code>, contra Oracle, por HTTP real con <code>RestTestClient</code>, sin <code>@Transactional</code> (el servidor corre en otro hilo) y con limpieza en <code>@AfterEach</code>.</p>' +
+          codigo('./mvnw clean verify (semana 14)', '[INFO] --- surefire:3.5.6:test (default-test) ---\n[INFO] Tests run: 104, Failures: 0, Errors: 0, Skipped: 0\n[INFO] --- failsafe:3.5.6:integration-test (default) ---\n[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0\n[INFO] All coverage checks have been met.\n[INFO] BUILD SUCCESS') +
+          '<p>Una prueba de caché tiene que <strong>calentar</strong> la caché antes de escribir: leer → escribir → leer. Si no, pasa con o sin el evict.</p>' },
+      { titulo: 'Cobertura con JaCoCo', nodos: ['test', 'it', 'jacoco'], carriles: ['calidad'], flechas: ['f13'],
+        html: '<p>Un solo <code>jacoco.exec</code> junta unitarias e integración. El umbral (líneas ≥ 80 %, ramas ≥ 55 %) se revisa en <code>verify</code>: si baja, el build falla.</p>' +
+          '<table class="tabla-simple"><thead><tr><th scope="col">Cobertura real</th><th scope="col">Solo unitarias</th><th scope="col">Con las IT</th></tr></thead><tbody>' +
+          '<tr><td>Líneas</td><td>64.6 %</td><td>85.8 %</td></tr>' +
+          '<tr><td>Ramas</td><td>48.7 %</td><td>60.3 %</td></tr>' +
+          '</tbody></table>' +
+          codigo('./mvnw verify -Djacoco.lineas.minimo=0.90', '[WARNING] Rule violated for bundle sales-backend: lines covered ratio is 0.85, but expected minimum is 0.90\n[INFO] BUILD FAILURE') +
+          '<p>Bajar el umbral para que pase tu entrega se califica como error, no como solución.</p>' },
+      { titulo: 'E2E con Playwright y axe', nodos: ['e2e', 'nav', 'nginx'], carriles: ['calidad', 'pila'], flechas: ['f11', 'f1'],
+        html: '<p>Las E2E manejan el Chrome instalado (<code>channel: \'chrome\'</code>) contra la pila real: datos por la API, acciones por la pantalla, limpieza en <code>afterEach</code> y <code>workers: 1</code> porque comparten la base.</p>' +
+          codigo('E2E_BASE_URL=http://localhost:8088 npm run e2e', 'Running 14 tests using 1 worker\n  ✓  13 e2e/ventas.spec.ts:31:3 › Registrar ventas › un VENDEDOR registra una venta y el stock baja (2.6s)\n  ✓  14 e2e/ventas.spec.ts:51:3 › Registrar ventas › pedir más que el stock muestra el 409 del backend y no registra nada (2.1s)\n  14 passed (22.9s)') +
+          codigo('error real: selector ambiguo', "Error: strict mode violation: getByText('Valeria Vendedora') resolved to 2 elements") +
+          '<p>Hoy agregas <code>catalogo-cache.spec.ts</code>: precio y stock en el formulario del producto. Usa <code>getByLabel</code> y <code>getByRole</code>, nunca <code>waitForTimeout</code>.</p>' },
+      { titulo: 'Prueba de humo y 503 en JSON', nodos: ['smoke', 'nginx', 'ctrl', 'nav'], carriles: ['calidad', 'pila'], flechas: ['f12', 'f10'], error: true, nodoError: 'nginx',
+        html: '<p><code>deploy/smoke.sh</code> corre después de cada despliegue: contenedores, readiness, SPA, 401, login, lecturas y una venta con su anulación. Sale con 0 si todo pasa y con 1 si algo falla.</p>' +
+          codigo('./smoke.sh (semana 14)', '[6] Venta de prueba y anulación\n  OK    POST /api/v1/ventas -> 201 (venta N.º 13, stock antes: 116)\n  OK    PATCH /api/v1/ventas/13/anular -> 200 ANULADA\n  OK    stock del producto 1 repuesto (116)\nResultado: 14 OK, 0 con falla') +
+          codigo('backend detenido: nginx responde', '{"timestamp":"2026-12-08T00:27:56+00:00","status":503,"error":"Service Unavailable","message":"El servidor no está disponible en este momento. Intenta de nuevo en unos minutos.","path":"/api/v1/productos"}') +
+          '<p>Ese control de stock compara "antes de la venta" con "después de anular": con una caché sin evict, los dos números salen iguales y el smoke <strong>pasa</strong>. Hoy agregas el control que falta.</p>' },
+      { titulo: 'CI y lo que construyes hoy', nodos: ['ci', 'test', 'it', 'jacoco', 'nuevo', 'redis', 'cache', 'svc'], carriles: ['calidad', 'pila'], flechas: ['f13', 'f9', 'f6'],
+        html: '<p>El <em>workflow</em> <code>CI</code> corre en cada <em>pull request</em>: el job del backend levanta Oracle como <em>service container</em> y ejecuta <code>./mvnw -B -ntp verify</code>; el del frontend, Prettier, tipos de las E2E, Vitest y <code>ng build</code>. Las E2E y el smoke necesitan la pila completa: no corren ahí.</p>' +
+          codigo('lo nuevo de hoy, resumido', 'Cachés:  producto (id, TTL 10m) · stock-bajo (umbral, TTL 1m)   en ProductoCacheConfig\nEvict:   crear · actualizar · eliminar · descontarStock · reponerStock\n         + CategoriaServiceImpl.actualizar (el nombre viaja en ProductoResponse)\nProd:    metrics (solo ADMIN, solo red interna) · SALES_CACHE_TTL_*\nSmoke:   [6] el stock baja 1 tras la venta · [7] Redis + cache.gets   -> 17 OK\nPruebas: ProductoCacheTest · ProductoCacheIT · e2e/catalogo-cache.spec.ts\nPR:      CI en verde') +
+          '<p>Ahora completa el autochequeo de abajo. Si algo no está marcado, todavía tienes tiempo de arreglarlo. 🎯</p>' }
+    ];
+
+    function mostrar(i, paso) {
+      var activos = paso.nodos || [];
+      var nodoError = paso.nodoError || 'redis';
+      nodos.forEach(function (n) {
+        var g = refNodo[n.id];
+        var activo = activos.indexOf(n.id) >= 0;
+        var esError = !!paso.error && n.id === nodoError && activo;
+        g.classList.toggle('activo', activo && !esError);
+        g.classList.toggle('error', esError);
+      });
+      Object.keys(refFlecha).forEach(function (k) {
+        var activa = (paso.flechas || []).indexOf(k) >= 0;
+        refFlecha[k].classList.toggle('activa', activa);
+        refFlecha[k].classList.toggle('error', activa && !!paso.error && ERRORES.indexOf(k) >= 0);
+      });
+      Object.keys(refCarril).forEach(function (k) {
+        refCarril[k].classList.toggle('activo', (paso.carriles || []).indexOf(k) >= 0);
+      });
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ---------- Autochequeo de preparación ----------
+    var CLAVE = 'semana-15-autochequeo';
+    var grupos = [
+      { titulo: 'Ambiente', items: [
+        { id: 'versiones', texto: '<code>java -version</code> dice 21, <code>node -v</code> dice 22 y <code>docker compose version</code> responde.' },
+        { id: 'dev', texto: '<code>compose-dev.yml</code> deja <code>sales-oracle</code> (healthy) y <code>sales-redis</code>; <code>redis-cli ping</code> responde <code>PONG</code>.', comando: 'docker exec sales-redis redis-cli ping' },
+        { id: 'herramientas', texto: 'Tengo <code>jq</code> y <code>ab</code> (o <code>hey</code> u <code>oha</code>) para los <code>curl</code> y las mediciones.' }
+      ] },
+      { titulo: 'Pila de producción', items: [
+        { id: 'secretos', texto: '<code>deploy/.env</code> y <code>deploy/secrets/</code> existen y git los ignora.', comando: 'cp .env.example .env && ./generar-claves.sh' },
+        { id: 'imagenes', texto: 'Las imágenes ya están construidas y la pila queda con los cuatro contenedores <strong>healthy</strong> en menos de un minuto.', comando: 'docker compose up -d --build --wait' },
+        { id: 'smoke', texto: '<code>./smoke.sh</code> termina con <code>Resultado: 14 OK, 0 con falla</code> y código de salida 0.' },
+        { id: 'build', texto: 'Sé que cambiar código o <code>application-prod.yml</code> exige reconstruir con <code>--build</code>.' }
+      ] },
+      { titulo: 'Pruebas en verde', items: [
+        { id: 'mvn', texto: '<code>./mvnw test</code> (104) y <code>./mvnw verify</code> (+20 <code>*IT</code> y JaCoCo) dan <code>BUILD SUCCESS</code>.' },
+        { id: 'vitest', texto: '<code>npx ng test --watch=false</code> da 126 pruebas en verde y <code>npx ng build</code> no avisa por presupuesto.' },
+        { id: 'e2e', texto: 'Las E2E contra la pila de producción dan <code>14 passed</code>.', comando: 'E2E_BASE_URL=http://localhost:8088 npm run e2e' },
+        { id: 'ci', texto: 'El <em>workflow</em> <code>CI</code> de mi repositorio corrió al menos una vez en verde.' }
+      ] },
+      { titulo: 'Conceptos', items: [
+        { id: 'cacheable', texto: 'Sé qué clave usa <code>@Cacheable</code> por defecto y por qué no funciona en una llamada <code>this.metodo()</code>.', donde: 'Repasa la semana 13' },
+        { id: 'evict', texto: 'Sé cuándo se aplica un <code>@CacheEvict</code> con <code>transactionAware()</code> y qué pasa si hay <em>rollback</em>.', donde: 'Repasa la semana 13' },
+        { id: 'modulos', texto: 'Sé por qué cada módulo declara sus cachés y por qué se guarda JSON del tipo exacto.', donde: 'Repasa la semana 13' },
+        { id: 'readiness', texto: 'Sé qué revisa <code>/actuator/health/readiness</code> y por qué Redis no está en ese grupo.', donde: 'Repasa la semana 13' },
+        { id: 'test-it', texto: 'Sé la diferencia entre <code>*Test</code> y <code>*IT</code> y por qué las IT no son <code>@Transactional</code>.', donde: 'Repasa la semana 14' },
+        { id: 'jacoco', texto: 'Sé leer el reporte de JaCoCo y qué significa el umbral 80 % / 55 %.', donde: 'Repasa la semana 14' },
+        { id: 'humo', texto: 'Sé qué revisa cada sección de <code>smoke.sh</code> y por qué sale con código 1 si algo falla.', donde: 'Repasa la semana 14' }
+      ] },
+      { titulo: 'Entrega', items: [
+        { id: 'pr', texto: 'Mi repositorio remoto acepta <code>git push</code> y puedo abrir un <em>pull request</em> hacia mi rama principal.' }
+      ] }
+    ];
+    var todos = [];
+    grupos.forEach(function (g) { g.items.forEach(function (it) { todos.push(it); }); });
+
+    var formChequeo = document.querySelector('[data-chequeo]');
+    var marcas = Curso.almacen.leer(CLAVE, {});
+    if (!marcas || typeof marcas !== 'object') marcas = {};
+
+    grupos.forEach(function (g) {
+      var fs = Curso.el('fieldset', {}, [Curso.el('legend', { texto: g.titulo })]);
+      var ul = Curso.el('ul');
+      g.items.forEach(function (it) {
+        var idInput = 'chk-' + it.id;
+        var input = Curso.el('input', { type: 'checkbox', id: idInput, name: it.id });
+        input.checked = !!marcas[it.id];
+        var extra = it.comando ? '<code>' + esc(it.comando) + '</code>' : (it.donde ? esc(it.donde) : '');
+        var cuerpo = Curso.el('span', { html: it.texto + (extra ? '<span class="donde">' + extra + '</span>' : '') });
+        var label = Curso.el('label', { 'for': idInput }, [input, cuerpo]);
+        ul.appendChild(Curso.el('li', {}, [label]));
+      });
+      fs.appendChild(ul);
+      formChequeo.appendChild(fs);
+    });
+
+    var cifra = document.querySelector('[data-chequeo-cifra]');
+    var barra = document.querySelector('[data-chequeo-barra]');
+    var estadoChequeo = document.querySelector('[data-chequeo-estado]');
+    var pendientes = document.querySelector('[data-chequeo-pendientes]');
+
+    function textoPlano(html) {
+      var d = document.createElement('div');
+      d.innerHTML = html;
+      return d.textContent;
+    }
+
+    function actualizarResumen() {
+      var hechos = todos.filter(function (it) { return !!marcas[it.id]; }).length;
+      var pct = Math.round(hechos / todos.length * 100);
+      cifra.textContent = hechos + ' / ' + todos.length;
+      barra.setAttribute('aria-valuenow', String(pct));
+      barra.firstElementChild.style.width = pct + '%';
+      var clase, icono, titulo, detalle;
+      if (hechos === todos.length) {
+        clase = 'ok'; icono = '✅'; titulo = '¡Listo para la evaluación!';
+        detalle = 'Llega con la pila de producción construida, el smoke en verde y las tres suites pasando. Mucho éxito.';
+      } else if (pct >= 70) {
+        clase = 'aviso'; icono = '⚠️'; titulo = 'Casi listo.';
+        detalle = 'Resuelve lo pendiente antes de la sesión: construir las imágenes por primera vez tarda varios minutos que no tendrás el día de la evaluación.';
+      } else {
+        clase = 'error'; icono = '⛔'; titulo = 'Todavía no estás listo.';
+        detalle = 'Empieza por el ambiente y la pila de producción: sin el smoke en verde no puedes demostrar el caso.';
+      }
+      estadoChequeo.innerHTML = '<div class="estado ' + clase + '"><span class="icono" aria-hidden="true">' + icono + '</span><div><strong>' + titulo + '</strong>' + detalle + '</div></div>';
+      var faltan = todos.filter(function (it) { return !marcas[it.id]; });
+      if (!faltan.length) { pendientes.innerHTML = ''; return; }
+      var lista = Curso.el('ul');
+      faltan.slice(0, 4).forEach(function (it) { lista.appendChild(Curso.el('li', { texto: textoPlano(it.texto) })); });
+      if (faltan.length > 4) lista.appendChild(Curso.el('li', { texto: 'y ' + (faltan.length - 4) + ' más…' }));
+      pendientes.innerHTML = '';
+      pendientes.appendChild(Curso.el('p', { texto: 'Pendiente:', style: 'margin:0;font-weight:600' }));
+      pendientes.appendChild(lista);
+    }
+
+    formChequeo.addEventListener('change', function (e) {
+      if (!e.target || e.target.type !== 'checkbox') return;
+      if (e.target.checked) marcas[e.target.name] = true; else delete marcas[e.target.name];
+      Curso.almacen.guardar(CLAVE, marcas);
+      actualizarResumen();
+    });
+
+    document.querySelector('[data-chequeo-reiniciar]').addEventListener('click', function () {
+      marcas = {};
+      Curso.almacen.borrar(CLAVE);
+      Array.prototype.forEach.call(formChequeo.querySelectorAll('input[type="checkbox"]'), function (x) { x.checked = false; });
+      actualizarResumen();
+    });
+
+    actualizarResumen();
+
+    // ---------- Quiz de repaso ----------
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'Pones <code>@CacheEvict("producto")</code> <strong>sin</strong> <code>key</code> en <code>actualizar(Long id, ProductoRequest request)</code>. Editas el producto 3. ¿Qué pasa con <code>sales::producto::3</code>?',
+          opciones: ['Se borra: Spring usa el primer parámetro como clave', 'Se borran todas las entradas de la caché', 'Sigue ahí: la clave por defecto es <code>SimpleKey [3, ProductoRequest[...]]</code> y no coincide', 'Spring lanza un error al arrancar'], correcta: 2,
+          explicacion: 'Sin <code>key</code>, la clave se arma con todos los parámetros. No hay error: solo un precio viejo hasta que vence el TTL. Por eso cada evict por id lleva <code>key = "#id"</code>.' },
+        { texto: 'Una venta de dos líneas termina en 409 por stock en la segunda línea. La primera ya pasó por <code>descontarStock</code>, que tiene <code>@CacheEvict</code>. Con <code>transactionAware()</code>, ¿qué pasa en Redis?',
+          opciones: ['Nada: el evict iba a aplicarse después del commit y hubo <em>rollback</em>', 'Se borra la clave del producto de la primera línea', 'Se borran las claves de los dos productos', 'Redis guarda el stock descontado'], correcta: 0,
+          explicacion: 'El evict se registra como sincronización de la transacción y solo corre en <code>afterCommit</code>. Como el stock tampoco cambió en Oracle, la entrada cacheada sigue siendo correcta.' },
+        { texto: 'Con Redis detenido, <code>GET /api/v1/categorias</code> respondió <code>200 0.533350s</code>. ¿De dónde salen esos 0.53 s?',
+          opciones: ['Del tiempo de Oracle', 'Del arranque de Redis', 'Del <code>CacheErrorHandler</code>, que espera a que Redis vuelva', 'Del <code>timeout: 500ms</code> de Lettuce, que cada petición paga antes de ir a la base'], correcta: 3,
+          explicacion: '<code>CacheErrorHandler</code> no espera: registra el <code>WARN</code> y deja seguir. La espera es el <em>timeout</em> del cliente Redis; sin configurarlo, Lettuce esperaría 60 s.' },
+        { texto: 'Diez <code>GET /api/v1/categorias</code> tardaron en promedio 6.5 ms sin caché y 5.5 ms con Redis. ¿Qué conclusión es correcta?',
+          opciones: ['La caché no sirve', 'Hay que medir también las consultas a Oracle (10 → 1) y la carga concurrente: con 20 clientes, 2304 → 4249 req/s y p99 34 → 10 ms', 'Redis es más lento que Oracle', 'El tiempo de una petición es la única medida válida'], correcta: 1,
+          explicacion: 'Con Oracle local y 4 categorías, una petición sola casi no cambia. El beneficio aparece cuando la base está ocupada o lejos: menos consultas y menos espera por el pool de 10 conexiones.' },
+        { texto: 'Desde tu PC, <code>curl -s -o /dev/null -w \'%{http_code}\' http://localhost:8088/swagger-ui.html</code> responde <code>200</code>. ¿Qué significa?',
+          opciones: ['Swagger quedó publicado en producción', 'springdoc ignora el perfil <code>prod</code>', 'Es el <code>index.html</code> de la SPA: nginx solo reenvía <code>/api/</code> y lo demás cae en el <em>fallback</em>', 'Es un error de nginx'], correcta: 2,
+          explicacion: 'Revisa el <code>Content-Type</code> (<code>text/html</code>) o el <code>&lt;title&gt;Sistema de Ventas&lt;/title&gt;</code>. Dentro de la red de Compose, el backend responde <code>404</code> a <code>/swagger-ui.html</code>.' },
+        { texto: '¿Por qué el grupo <code>readiness</code> del perfil <code>prod</code> incluye <code>db</code> pero <strong>no</strong> <code>redis</code>?',
+          opciones: ['Porque Redis no tiene indicador de salud', 'Porque si Redis cae la API sigue respondiendo desde Oracle; marcar el backend como "no listo" lo sacaría de servicio sin motivo', 'Porque Redis arranca después del backend', 'Por un error de configuración'], correcta: 1,
+          explicacion: 'Sin Oracle no hay ventas posibles; sin Redis solo hay más latencia. El <em>healthcheck</em> del contenedor usa <code>/actuator/health/readiness</code>, así que este grupo decide si el backend está <em>healthy</em>.' },
+        { texto: 'Quitas el <code>@CacheEvict</code> de <code>descontarStock</code>. ¿Qué prueba de la rama <code>semana-14</code> lo detecta?',
+          opciones: ['La E2E <code>ventas.spec.ts</code>: lee el stock por la API antes de vender (lo deja en caché) y espera 2 menos después', '<code>FlujoVentaIT</code>: es la prueba más completa del flujo', 'El smoke: compara el stock antes y después', '<code>ModularityTests</code>'], correcta: 0,
+          explicacion: '<code>FlujoVentaIT</code> lee el producto por primera vez <strong>después</strong> de la venta (fallo de caché, dato fresco), y el smoke compara "antes de vender" con "después de anular". Una prueba de caché debe leer → escribir → leer.' },
+        { texto: 'Quitas la caché <code>producto</code> de <code>ProductoCacheConfig</code> pero dejas el <code>@Cacheable("producto")</code>. ¿Qué pasa?',
+          opciones: ['No compila', '<code>./mvnw verify</code> falla', 'Nada: Spring crea la caché sola', '<code>./mvnw verify</code> y el CI pasan (el perfil <code>test</code> usa caché <code>simple</code>), pero en la pila real la lectura responde 500'], correcta: 3,
+          explicacion: '<code>CacheConfig</code> tiene <code>disableCreateOnMissingCache()</code>: <code>RedisCacheManager</code> no conoce la caché y el proxy lanza <code>Cannot find cache named \'producto\'</code>. Solo la prueba de humo o las E2E contra el 8088 lo detectan.' },
+        { texto: '¿Por qué las pruebas <code>*IT</code> con <code>webEnvironment = RANDOM_PORT</code> no usan <code>@Transactional</code> para deshacer sus cambios?',
+          opciones: ['Porque Failsafe no lo permite', 'Porque el servidor atiende cada petición en otro hilo y otra transacción: el <em>rollback</em> de la prueba no la alcanza', 'Porque Oracle no soporta <em>rollback</em>', 'Por rendimiento'], correcta: 1,
+          explicacion: 'Por eso <code>FlujoVentaIT</code> limpia en <code>@AfterEach</code> con <code>JdbcTemplate</code>: primero <code>DETALLE_VENTAS</code>, luego <code>VENTAS</code> y al final el producto (por las FK).' },
+        { texto: 'Expones <code>metrics</code> en <code>application-prod.yml</code>. ¿Quién puede leer <code>/actuator/metrics/cache.gets</code>?',
+          opciones: ['Cualquiera desde internet', 'Cualquier usuario con sesión', 'Solo un ADMIN con token y desde dentro de la red de Compose: <code>SecurityConfig</code> exige el rol y nginx solo reenvía <code>/api/</code>', 'Nadie: Actuator está deshabilitado en producción'], correcta: 2,
+          explicacion: 'Son dos barreras independientes: la regla <code>/actuator/**</code> → <code>hasRole("ADMIN")</code> y la red (el backend no publica puertos). Desde el 8088, <code>/actuator/metrics</code> devuelve la SPA.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>

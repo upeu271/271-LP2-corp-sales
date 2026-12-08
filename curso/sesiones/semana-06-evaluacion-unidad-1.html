@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 6 · Evaluación U1: integración del backend REST · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Semana 6 · Evaluación U1: integración del backend REST</h1>
+<!-- gen:encabezado -->
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th align="center">Semana</th>
+<th>Fecha</th>
+<th>Rama de inicio</th>
+<th>Rama de llegada</th>
+<th>Tiempo total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Backend REST empresarial</td>
+<td align="center">6 de 16</td>
+<td>19-04-2027</td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-05"><code>semana-05</code></a></td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-06"><code>semana-06</code></a></td>
+<td>4 h (2 h teoría + 2 h práctica) + 1.5 h autónomas</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:encabezado -->
+<!-- gen:meditacion -->
+<h2>🙏 Meditación (3–5 min) · Un obrero aprobado</h2>
+<blockquote>
+<p><strong>2 Timoteo 2:15 (RVR1960).</strong> «Procura con diligencia presentarte a Dios aprobado, como obrero que no tiene de qué avergonzarse, que usa bien la palabra de verdad.»</p>
+</blockquote>
+<p>Pablo le escribe a Timoteo, un joven líder, y le habla como a un trabajador: alguien que presenta su obra y no tiene de qué avergonzarse. La palabra &quot;diligencia&quot; sugiere esfuerzo sostenido, no improvisación de último momento.</p>
+<p>Hoy presentas y sustentas el backend de la Unidad 1. Una evaluación no es solo una nota: es la oportunidad de mostrar lo que construiste y de explicar por qué lo hiciste así. Quien entiende su código no teme las preguntas; las disfruta. Y quien encuentra un error durante la sustentación y lo reconoce con honestidad también demuestra madurez profesional.</p>
+<p>&quot;No tener de qué avergonzarse&quot; no significa ser perfecto. Significa haber hecho el trabajo propio con esmero y ser transparente sobre lo que falta. Ese es el obrero que Dios aprueba y que las empresas buscan.</p>
+<p><strong>Para dialogar:</strong> ¿Qué diferencia hay entre presentar un trabajo para &quot;aprobar&quot; y presentarlo como alguien que no tiene de qué avergonzarse?</p>
+<p><strong>Para esta semana:</strong> Antes de sustentar, explica tu código en voz alta a un compañero durante cinco minutos sin mirar tus apuntes.</p>
+<p><sub>Esta meditación forma parte de las <a href="/271-LP2-corp-sales/curso/meditaciones.html">16 meditaciones del curso</a>.</sub></p>
+<!-- /gen:meditacion -->
+<h2>🎯 Objetivo de la evaluación</h2>
+<p>Hoy no aprendes algo nuevo: <strong>demuestras lo que ya construiste</strong>. En una sola sesión vas a ampliar el <code>sales-backend</code> de las semanas 1 a 5 con un módulo que no existe todavía, <strong>Clientes</strong>, y lo vas a integrar con las ventas, los reportes y las pruebas. Al final sustentas tu trabajo ante el docente.</p>
+<p>Al terminar debes poder demostrar, con tu propio código y con <code>curl</code>, que sabes:</p>
+<ul>
+<li>Diseñar un recurso REST por capas (controlador, servicio, repositorio, entidad) que expone <strong>DTO</strong> y no entidades.</li>
+<li>Mapear una tabla Oracle nueva con JPA y una <strong>relación opcional</strong> con una tabla existente, con <code>ddl-auto: validate</code>.</li>
+<li>Responder con los códigos correctos (<strong>200, 201, 204, 400, 404 y 409</strong>) con el formato uniforme del <code>GlobalExceptionHandler</code>.</li>
+<li>Respetar las fronteras de los módulos de Spring Modulith (<code>ModularityTests</code> en verde).</li>
+<li>Escribir una consulta de reporte con JPQL y proyecciones a <code>record</code>.</li>
+<li>Probar todo de forma automática (<code>./mvnw clean verify</code>) y documentar el contrato.</li>
+</ul>
+<blockquote>
+<p>[!IMPORTANT]
+Esta evaluación es el <strong>Producto de la Unidad 1</strong> y vale <strong>20 %</strong> de la nota final. La <strong>evaluación de sesiones</strong> de la unidad vale otro <strong>5 %</strong>. En total, la Unidad 1 pesa <strong>25 %</strong> del curso (ver <a href="../../../README.md#evaluaci%C3%B3n">Evaluación en el README</a>). La nota mínima aprobatoria es <strong>13</strong>.</p>
+</blockquote>
+<h2>🔁 Repaso integrador</h2>
+<p>Antes de escribir una línea de código, explícale a tu compañero (2 minutos cada uno) qué pasa en el backend cuando llega esta petición, <strong>capa por capa</strong>, y por qué la respuesta es un 409 y no un 500:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/ventas <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"detalles":[{"productoId":5,"cantidad":100}]}'</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"2026-12-07T21:42:49.372893Z"</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Conflict"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/ventas"</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+<p>Si puedes nombrar <code>CorrelationIdFilter</code>, <code>VentaController</code>, <code>@Valid</code>, <code>VentaServiceImpl.crear</code> con <code>@Transactional</code>, <code>ProductoService.descontarStock</code>, <code>StockInsuficienteException</code>, <code>ConflictException</code>, el <em>rollback</em> y <code>GlobalExceptionHandler</code>, estás listo. Si no, abre la explicación interactiva de esta semana y recorre la arquitectura completa.</p>
+<h2>🗺️ Ruta de la sesión</h2>
+<!-- gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th align="center">Duración</th>
+<th align="center">Reloj</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repaso integrador</td>
+<td align="center">30 min</td>
+<td align="center">0:00 – 0:30</td>
+</tr>
+<tr>
+<td>Verificación del producto</td>
+<td align="center">30 min</td>
+<td align="center">0:30 – 1:00</td>
+</tr>
+<tr>
+<td>Evaluación teórico-práctica</td>
+<td align="center">90 min</td>
+<td align="center">1:00 – 2:30</td>
+</tr>
+<tr>
+<td>Sustentaciones</td>
+<td align="center">80 min</td>
+<td align="center">2:30 – 3:50</td>
+</tr>
+<tr>
+<td>Retroalimentación y cierre</td>
+<td align="center">10 min</td>
+<td align="center">3:50 – 4:00</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th>Qué haces</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repaso integrador</td>
+<td>Repaso en parejas y autochequeo de la explicación interactiva.</td>
+</tr>
+<tr>
+<td>Verificación del producto</td>
+<td>El docente revisa tu <a href="#-checklist-previo">checklist previo</a>: rama base, Oracle sano y <code>./mvnw clean verify</code> en verde.</td>
+</tr>
+<tr>
+<td>Evaluación teórico-práctica</td>
+<td>Resuelves el <a href="#-caso-pr%C3%A1ctico-clientes-en-el-sistema-de-ventas">caso práctico</a> en tu rama.</td>
+</tr>
+<tr>
+<td>Sustentaciones</td>
+<td>Pasas por turnos (6–8 min). Mientras esperas, sigues avanzando. Último <code>git push</code>: al terminar este bloque.</td>
+</tr>
+<tr>
+<td>Retroalimentación y cierre</td>
+<td>Resultados generales y errores frecuentes.</td>
+</tr>
+</tbody>
+</table>
+<h2>📚 Alcance evaluado: el backend de la Unidad 1</h2>
+<p>Todo lo que se evalúa ya existe en la rama <code>semana-05</code> y lo construiste tú en estas semanas:</p>
+<table>
+<thead>
+<tr>
+<th align="center">Semana</th>
+<th>Lo que aporta al producto</th>
+<th>Lo que se evalúa hoy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">1</td>
+<td>Proyecto Spring Boot 4 + Oracle, capas, DTO, <code>/api/v1</code>, OpenAPI, <code>ModularityTests</code></td>
+<td>Estructura por capas, <code>ddl-auto: validate</code>, contrato publicado</td>
+</tr>
+<tr>
+<td align="center">2</td>
+<td>CRUD de Producto, Bean Validation, <code>GlobalExceptionHandler</code>, <code>X-Trace-ID</code></td>
+<td>Validaciones y códigos 400/404/409 con el formato uniforme</td>
+</tr>
+<tr>
+<td align="center">3</td>
+<td>Relación Categoría–Producto (<code>@ManyToOne</code>), MapStruct, subrecurso, 409 al eliminar</td>
+<td>Relación entre entidades, mapper, reglas al eliminar</td>
+</tr>
+<tr>
+<td align="center">4</td>
+<td>Venta cabecera–detalle, <code>@Transactional</code> todo o nada, <code>@NamedInterface</code></td>
+<td>Transacción, <em>rollback</em>, fronteras de módulos</td>
+</tr>
+<tr>
+<td align="center">5</td>
+<td>Paginación, filtros, reportes con JPQL, proyecciones, CORS</td>
+<td>Consultas con filtros opcionales y proyecciones a <code>record</code></td>
+</tr>
+</tbody>
+</table>
+<h3>Diagrama de clases del alcance de la U1</h3>
+<p>Los servicios aparecen como un solo bloque (interfaz + <code>Impl</code>) para que el diagrama sea legible. Los DTO, mappers y repositorios de categoría se omiten por la misma razón.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    namespace catalogo {
+        class CategoriaController {
+            &lt;&lt;RestController&gt;&gt;
+            +listar() List~CategoriaResponse~
+            +listarProductos(Long id) List~ProductoResponse~
+            +crear(CategoriaRequest r) CategoriaResponse
+            +eliminar(Long id) void
+        }
+        class CategoriaService {
+            &lt;&lt;Service&gt;&gt;
+            +listar() List~CategoriaResponse~
+            +crear(CategoriaRequest r) CategoriaResponse
+            +eliminar(Long id) void
+        }
+        class ProductoController {
+            &lt;&lt;RestController&gt;&gt;
+            +listar(String q, Long categoriaId, Pageable p) PaginaResponse~ProductoResponse~
+            +stockBajo(int umbral) List~ProductoResponse~
+            +crear(ProductoRequest r) ProductoResponse
+        }
+        class ProductoService {
+            &lt;&lt;Service · producto-service&gt;&gt;
+            +obtener(Long id) ProductoResponse
+            +buscar(String q, Long categoriaId, Pageable p) PaginaResponse~ProductoResponse~
+            +descontarStock(Long id, Integer cantidad) void
+        }
+        class ProductoRepository {
+            &lt;&lt;JpaRepository&gt;&gt;
+            +findByNombreContainingIgnoreCase(String n, Pageable p) Page~Producto~
+            +buscarStockBajo(int umbral) List~Producto~
+            +countByCategoriaId(Long id) long
+        }
+        class Categoria {
+            &lt;&lt;Entity&gt;&gt;
+            -Long id
+            -String nombre
+            -String descripcion
+        }
+        class Producto {
+            &lt;&lt;Entity&gt;&gt;
+            -Long id
+            -String nombre
+            -BigDecimal precio
+            -Integer stock
+            -Categoria categoria
+        }
+    }
+    namespace ventas {
+        class VentaController {
+            &lt;&lt;RestController&gt;&gt;
+            +listar(EstadoVenta e, LocalDate desde, LocalDate hasta) List~VentaResponse~
+            +reporte(LocalDate desde, LocalDate hasta) VentaReporte
+            +topProductos(LocalDate desde, LocalDate hasta, int limite) List~ProductoVendido~
+            +crear(VentaRequest r) VentaResponse
+        }
+        class VentaService {
+            &lt;&lt;Service&gt;&gt;
+            +buscar(EstadoVenta e, LocalDate desde, LocalDate hasta) List~VentaResponse~
+            +reporte(LocalDate desde, LocalDate hasta) VentaReporte
+            +crear(VentaRequest r) VentaResponse
+        }
+        class VentaRepository {
+            &lt;&lt;JpaRepository&gt;&gt;
+            +buscar(EstadoVenta e, LocalDateTime d, LocalDateTime h, Sort s) List~Venta~
+            +agregar(EstadoVenta e, LocalDateTime d, LocalDateTime h) VentaAgregado
+            +topProductos(EstadoVenta e, LocalDateTime d, LocalDateTime h, Pageable l) List~ProductoVendido~
+        }
+        class Venta {
+            &lt;&lt;Entity&gt;&gt;
+            -Long id
+            -LocalDateTime fecha
+            -EstadoVenta estado
+            -BigDecimal total
+            -List~DetalleVenta~ detalles
+            +agregarDetalle(DetalleVenta d) void
+        }
+        class DetalleVenta {
+            &lt;&lt;Entity&gt;&gt;
+            -Long id
+            -Long productoId
+            -String nombreProducto
+            -Integer cantidad
+            -BigDecimal precioUnitario
+            -BigDecimal subtotal
+        }
+        class EstadoVenta {
+            &lt;&lt;enumeration&gt;&gt;
+            REGISTRADA
+            ANULADA
+        }
+    }
+    namespace exception {
+        class GlobalExceptionHandler {
+            &lt;&lt;RestControllerAdvice&gt;&gt;
+        }
+        class ResourceNotFoundException
+        class ConflictException
+        class StockInsuficienteException
+        class SolicitudInvalidaException
+    }
+
+    CategoriaController --&gt; CategoriaService
+    CategoriaController --&gt; ProductoService : subrecurso
+    ProductoController --&gt; ProductoService
+    CategoriaService --&gt; ProductoRepository : countByCategoriaId
+    ProductoService --&gt; ProductoRepository
+    Producto "0..*" --&gt; "1" Categoria : ManyToOne LAZY
+    VentaController --&gt; VentaService
+    VentaService --&gt; VentaRepository
+    VentaService --&gt; ProductoService : obtener y descontarStock
+    VentaRepository ..&gt; Venta
+    ProductoRepository ..&gt; Producto
+    Venta "1" *-- "1..*" DetalleVenta : cascade ALL
+    Venta --&gt; EstadoVenta
+    DetalleVenta ..&gt; Producto : solo productoId
+    StockInsuficienteException --|&gt; ConflictException
+    GlobalExceptionHandler ..&gt; ResourceNotFoundException : 404
+    GlobalExceptionHandler ..&gt; ConflictException : 409
+    GlobalExceptionHandler ..&gt; SolicitudInvalidaException : 400
+</code></pre></div></div>
+<p>Fíjate en dos decisiones que el caso de hoy te obliga a repetir: <code>DetalleVenta</code> guarda <strong>solo el id</strong> del producto (no un <code>@ManyToOne Producto</code>, porque la entidad es interna del módulo <code>catalogo</code>), y <code>VentaService</code> llega al catálogo <strong>solo</strong> por <code>ProductoService</code>, expuesto con <code>@NamedInterface(&quot;producto-service&quot;)</code>.</p>
+<h3>Diagrama de secuencia: registrar una venta</h3>
+<p>Es el flujo más exigente de la unidad: una transacción, varias líneas, descuento de stock y <em>rollback</em> si algo falla.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor C as Cliente (curl)
+    participant F as CorrelationIdFilter
+    participant VC as VentaController
+    participant VS as VentaServiceImpl
+    participant PS as ProductoService
+    participant VR as VentaRepository
+    participant DB as Oracle
+    participant GH as GlobalExceptionHandler
+
+    C-&gt;&gt;F: POST /api/v1/ventas {"detalles":[...]}
+    F-&gt;&gt;VC: agrega X-Trace-ID (MDC y respuesta)
+    alt cuerpo inválido (detalles vacío, cantidad 0)
+        VC--&gt;&gt;GH: MethodArgumentNotValidException
+        GH--&gt;&gt;C: 400 "Error de validación en los datos enviados" + errores
+    else cuerpo válido
+        VC-&gt;&gt;VS: crear(request)
+        Note over VS,DB: @Transactional: BEGIN
+        loop por cada línea
+            VS-&gt;&gt;PS: obtener(productoId)
+            alt producto no existe
+                PS--&gt;&gt;VS: ResourceNotFoundException
+                Note over VS,DB: ROLLBACK de todo
+                VS--&gt;&gt;GH: propaga
+                GH--&gt;&gt;C: 404 "Producto no encontrado: 99"
+            end
+            VS-&gt;&gt;PS: descontarStock(productoId, cantidad)
+            alt stock menor que cantidad
+                PS--&gt;&gt;VS: StockInsuficienteException
+                Note over VS,DB: ROLLBACK: el stock de las líneas anteriores vuelve
+                VS--&gt;&gt;GH: propaga
+                GH--&gt;&gt;C: 409 "Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 100"
+            end
+            VS-&gt;&gt;VS: copia nombre y precio vigente, calcula subtotal
+        end
+        VS-&gt;&gt;VR: save(venta) con cascade ALL
+        VR-&gt;&gt;DB: INSERT VENTAS + INSERT DETALLE_VENTAS + UPDATE PRODUCTOS
+        Note over VS,DB: COMMIT
+        VS--&gt;&gt;VC: VentaResponse
+        VC--&gt;&gt;C: 201 Created + JSON
+    end
+</code></pre></div></div>
+<h3>Endpoints que ya existen (rama <code>semana-05</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>Método</th>
+<th>Ruta</th>
+<th>Respuestas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/categorias</code>, <code>/api/v1/categorias/{id}</code>, <code>/api/v1/categorias/{id}/productos</code></td>
+<td>200, 404</td>
+</tr>
+<tr>
+<td><code>POST</code> / <code>PUT</code> / <code>DELETE</code></td>
+<td><code>/api/v1/categorias[/{id}]</code></td>
+<td>201 / 200 / 204, 400, 404, 409</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/productos?q=&amp;categoriaId=&amp;page=&amp;size=&amp;sort=</code></td>
+<td>200 (<code>PaginaResponse</code>), 400, 404</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/productos/stock-bajo?umbral=</code></td>
+<td>200, 400</td>
+</tr>
+<tr>
+<td><code>POST</code> / <code>PUT</code> / <code>DELETE</code></td>
+<td><code>/api/v1/productos[/{id}]</code></td>
+<td>201 / 200 / 204, 400, 404, 409</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/ventas?estado=&amp;desde=&amp;hasta=</code>, <code>/api/v1/ventas/{id}</code></td>
+<td>200, 400, 404</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/ventas/reporte?desde=&amp;hasta=</code>, <code>/api/v1/ventas/top-productos?limite=</code></td>
+<td>200, 400</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/ventas</code></td>
+<td>201, 400, 404, 409</td>
+</tr>
+</tbody>
+</table>
+<!-- gen:enlaces -->
+<blockquote>
+<p>[!TIP]
+<strong>Explicación interactiva de la semana 6:</strong> <a href="https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-06/">ábrela en GitHub Pages</a>
+o, si clonaste el repositorio, con doble clic en <a href="/271-LP2-corp-sales/interactivo/semana-06/index.html"><code>docs/interactivo/semana-06/index.html</code></a>.</p>
+</blockquote>
+<!-- /gen:enlaces -->
+<h2>🧩 Caso práctico: clientes en el Sistema de Ventas</h2>
+<h3>Contexto</h3>
+<p>La gerencia del minimarket quiere saber <strong>quién compra</strong>. Hoy cada venta es anónima. Te piden:</p>
+<ol>
+<li>Registrar a los <strong>clientes</strong> (personas con DNI y empresas con RUC).</li>
+<li>Poder asociar una venta a un cliente <strong>cuando el cliente lo pide</strong> (por ejemplo, para emitir factura). Las ventas al paso siguen siendo anónimas.</li>
+<li>Un <strong>reporte de ventas por cliente</strong> para premiar a los mejores compradores.</li>
+</ol>
+<p>No se toca el frontend. Todo se resuelve en <code>sales-backend</code>.</p>
+<h3>Punto de partida</h3>
+<p>La rama <code>semana-06</code> es la <code>semana-05</code> sin cambios en el código, más el archivo <code>EVALUACION-U1.md</code>. Parte de ella:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git fetch origin
+git switch <span class="nt">-c</span> evaluacion-u1-&lt;tu-codigo&gt; origin/semana-06
+<span class="nb">cd </span>sales-backend
+docker compose <span class="nt">-f</span> compose-dev.yml up <span class="nt">-d</span>          <span class="c"># Oracle healthy</span>
+./mvnw clean verify                              <span class="c"># 65 pruebas en verde antes de empezar</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!WARNING]
+Si <code>./mvnw clean verify</code> no está en verde <strong>antes</strong> de empezar, avisa al docente en el bloque de verificación. No empieces el caso sobre una base rota: no podrás distinguir tus errores de los que ya estaban.</p>
+</blockquote>
+<h3>Datos de prueba</h3>
+<p>Tu script <code>db/05_clientes.sql</code> debe dejar la base en este estado (con la base recién creada por <code>01</code>…<code>04</code>):</p>
+<table>
+<thead>
+<tr>
+<th align="center">ID</th>
+<th align="center">Tipo</th>
+<th>Número</th>
+<th>Nombre</th>
+<th>Correo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">1</td>
+<td align="center">DNI</td>
+<td><code>45871236</code></td>
+<td>María Quispe Huamán</td>
+<td><code>maria.quispe@correo.pe</code></td>
+</tr>
+<tr>
+<td align="center">2</td>
+<td align="center">RUC</td>
+<td><code>20601234567</code></td>
+<td>Bodega San Martín E.I.R.L.</td>
+<td>—</td>
+</tr>
+<tr>
+<td align="center">3</td>
+<td align="center">DNI</td>
+<td><code>70214589</code></td>
+<td>Carlos Mamani Torres</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Y asociar las ventas de ejemplo de <code>04_ventas_ejemplo.sql</code>:</p>
+<table>
+<thead>
+<tr>
+<th align="center">Venta</th>
+<th>Fecha</th>
+<th>Estado</th>
+<th align="right">Total</th>
+<th>Cliente</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">1</td>
+<td>2026-11-03</td>
+<td>REGISTRADA</td>
+<td align="right">22.80</td>
+<td>1 · María Quispe Huamán</td>
+</tr>
+<tr>
+<td align="center">2</td>
+<td>2026-11-10</td>
+<td>REGISTRADA</td>
+<td align="right">91.20</td>
+<td>2 · Bodega San Martín E.I.R.L.</td>
+</tr>
+<tr>
+<td align="center">3</td>
+<td>2026-11-18</td>
+<td>ANULADA</td>
+<td align="right">37.80</td>
+<td>2 · Bodega San Martín E.I.R.L.</td>
+</tr>
+<tr>
+<td align="center">4</td>
+<td>2026-11-25</td>
+<td>REGISTRADA</td>
+<td align="right">58.80</td>
+<td>1 · María Quispe Huamán</td>
+</tr>
+<tr>
+<td align="center">5</td>
+<td>2026-12-01</td>
+<td>REGISTRADA</td>
+<td align="right">42.40</td>
+<td>2 · Bodega San Martín E.I.R.L.</td>
+</tr>
+<tr>
+<td align="center">6</td>
+<td>2026-12-05</td>
+<td>REGISTRADA</td>
+<td align="right">44.70</td>
+<td>sin cliente</td>
+</tr>
+</tbody>
+</table>
+<h3>Requisitos</h3>
+<p>Cada requisito tiene un código (R1…R10) que usarás en tus commits, en el README y en las evidencias.</p>
+<p><strong>Persistencia</strong></p>
+<ul>
+<li><strong>R1. Script <code>db/05_clientes.sql</code>.</strong> Mismo estilo que <code>03_ventas.sql</code> (<code>ALTER SESSION SET CONTAINER = FREEPDB1;</code> y esquema <code>SALES_APP</code>):
+<ul>
+<li>Tabla <code>CLIENTES</code>: <code>ID</code> identidad, <code>TIPO_DOCUMENTO VARCHAR2(3 CHAR) NOT NULL</code> con <code>CK_CLIENTES_TIPO_DOCUMENTO</code> (<code>'DNI'</code>, <code>'RUC'</code>), <code>NUMERO_DOCUMENTO VARCHAR2(11 CHAR) NOT NULL</code> con <code>UK_CLIENTES_DOCUMENTO</code>, <code>NOMBRE VARCHAR2(150 CHAR) NOT NULL</code>, <code>EMAIL VARCHAR2(120 CHAR)</code> opcional.</li>
+<li>En <code>VENTAS</code>: columnas <strong>opcionales</strong> <code>ID_CLIENTE NUMBER(19)</code> con <code>FK_VENTAS_CLIENTE</code> hacia <code>CLIENTES(ID)</code> e índice <code>IX_VENTAS_CLIENTE</code>, y <code>NOMBRE_CLIENTE VARCHAR2(150 CHAR)</code> (la &quot;foto&quot; del nombre al momento de vender, igual que <code>NOMBRE_PRODUCTO</code> en el detalle).</li>
+<li>Los datos de prueba de las dos tablas anteriores y <code>COMMIT</code>.</li>
+</ul>
+</li>
+<li><strong>R2. Entidades.</strong> <code>Cliente</code> (con un enum <code>TipoDocumento { DNI, RUC }</code> guardado como texto) en un <strong>módulo nuevo</strong> <code>pe.edu.upeu.sales.clientes</code>, con subpaquetes <code>cliente.{controller,dto,entity,mapper,repository,service}</code>. <code>Venta</code> gana <code>clienteId</code> (<code>Long</code>, puede ser <code>null</code>) y <code>nombreCliente</code>. La app arranca con <code>ddl-auto: validate</code> sin errores.</li>
+</ul>
+<p><strong>API de clientes</strong></p>
+<ul>
+<li><strong>R3. CRUD <code>/api/v1/clientes</code>.</strong> <code>GET</code> (lista ordenada por <code>id</code>, con filtro opcional <code>?q=</code> que busca en el nombre sin distinguir mayúsculas o al inicio del número de documento), <code>GET /{id}</code>, <code>POST</code> (201), <code>PUT /{id}</code> (200) y <code>DELETE /{id}</code> (204). Expone <code>ClienteRequest</code> y <code>ClienteResponse(id, tipoDocumento, numeroDocumento, nombre, email)</code>. Usa un mapper MapStruct como en el catálogo.</li>
+<li><strong>R4. Validaciones (400).</strong> <code>nombre</code> obligatorio (máx. 150), <code>tipoDocumento</code> obligatorio, <code>numeroDocumento</code> obligatorio y solo dígitos, <code>email</code> opcional pero con formato válido (máx. 120). <strong>Regla de negocio</strong> en el servicio: un DNI tiene 8 dígitos y un RUC tiene 11; si no, 400 con <code>SolicitudInvalidaException</code> (ya existe). El formato del error es el del <code>GlobalExceptionHandler</code>: no agregues otro.</li>
+<li><strong>R5. Errores 404 y 409.</strong> <code>Cliente no encontrado: {id}</code> (404). Documento repetido al crear o al editar: <code>Ya existe un cliente con el documento {numero}</code> (409). Eliminar un cliente que tiene ventas: 409, <strong>sin</strong> <code>ORA-xxxxx</code> en la respuesta.</li>
+</ul>
+<p><strong>Integración con ventas</strong></p>
+<ul>
+<li><strong>R6. Venta con cliente opcional.</strong> <code>VentaRequest</code> acepta <code>clienteId</code> opcional. Si viene, el cliente debe existir (si no, 404 <code>Cliente no encontrado: {id}</code>) y la venta guarda su id y su nombre. <strong>El cliente se valida antes de tocar el stock</strong>: una venta rechazada por cliente inexistente no descuenta nada. Sin <code>clienteId</code>, la venta funciona exactamente como antes. <code>VentaResponse</code> gana <code>clienteId</code> y <code>nombreCliente</code> (<code>null</code> en ventas anónimas).</li>
+<li><strong>R7. Fronteras de módulos.</strong> <code>ventas</code> solo puede usar <code>ClienteService</code> y los DTO de clientes, publicados con <code>@NamedInterface</code>, y los declara en su <code>allowedDependencies</code>. <code>clientes</code> <strong>no</strong> depende de <code>ventas</code>. <code>ModularityTests</code> sigue en verde.</li>
+</ul>
+<p><strong>Consultas</strong></p>
+<ul>
+<li><strong>R8. Filtro de ventas por cliente.</strong> <code>GET /api/v1/ventas</code> acepta <code>?clienteId=</code> opcional, combinable con <code>estado</code>, <code>desde</code> y <code>hasta</code>, con el mismo patrón <code>(:p IS NULL OR ...)</code> de la semana 5.</li>
+<li><strong>R9. Reporte de ventas por cliente.</strong> <code>GET /api/v1/ventas/por-cliente?desde=&amp;hasta=</code> (ambas opcionales, <code>yyyy-MM-dd</code>, días completos) devuelve una lista de <code>VentaPorCliente(clienteId, nombreCliente, cantidadVentas, totalVendido)</code> calculada <strong>en Oracle</strong> con una consulta JPQL agrupada y una <em>constructor expression</em>. Solo cuenta ventas <code>REGISTRADA</code>. Las ventas sin cliente se agrupan como <code>&quot;nombreCliente&quot;:&quot;Cliente varios&quot;</code> con <code>clienteId</code> <code>null</code>. Orden: mayor <code>totalVendido</code> primero. <code>desde</code> &gt; <code>hasta</code> responde 400 con el mensaje que ya usa el reporte.</li>
+</ul>
+<p><strong>Calidad</strong></p>
+<ul>
+<li><strong>R10. Pruebas y documentación.</strong> Todas las pruebas anteriores siguen pasando y agregas, como mínimo:
+<ul>
+<li><code>ClienteControllerTest</code> (<code>@WebMvcTest</code> + <code>@MockitoBean</code>): 6 casos o más (listar 200, obtener 404, crear 201, crear 400 con <code>errores</code>, crear 409, eliminar 204).</li>
+<li>En <code>VentaServiceImplTest</code>: venta con cliente inexistente lanza <code>ResourceNotFoundException</code> y <strong>nunca</strong> llama a <code>descontarStock</code> ni a <code>save</code>.</li>
+<li>Una prueba del reporte por cliente (controlador o repositorio).</li>
+<li>Anotaciones OpenAPI (<code>@Tag</code>, <code>@Operation</code>, <code>@ApiResponse</code>) en <code>ClienteController</code> y en el endpoint nuevo de ventas.</li>
+</ul>
+</li>
+</ul>
+<h3>Diagrama de clases esperado de la solución</h3>
+<p>Lo nuevo está en el módulo <code>clientes</code>. En <code>ventas</code> solo cambian las clases marcadas con <code>+</code>.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    namespace clientes {
+        class ClienteController {
+            &lt;&lt;RestController&gt;&gt;
+            +listar(String q) List~ClienteResponse~
+            +obtener(Long id) ClienteResponse
+            +crear(ClienteRequest r) ClienteResponse
+            +actualizar(Long id, ClienteRequest r) ClienteResponse
+            +eliminar(Long id) void
+        }
+        class ClienteService {
+            &lt;&lt;interface · cliente-service&gt;&gt;
+            +listar(String q) List~ClienteResponse~
+            +obtener(Long id) ClienteResponse
+            +crear(ClienteRequest r) ClienteResponse
+            +actualizar(Long id, ClienteRequest r) ClienteResponse
+            +eliminar(Long id) void
+        }
+        class ClienteServiceImpl {
+            &lt;&lt;Service&gt;&gt;
+            -validarDocumento(TipoDocumento t, String numero) void
+        }
+        class ClienteRepository {
+            &lt;&lt;JpaRepository&gt;&gt;
+            +existsByNumeroDocumento(String n) boolean
+            +existsByNumeroDocumentoAndIdNot(String n, Long id) boolean
+        }
+        class ClienteMapper {
+            &lt;&lt;Mapper&gt;&gt;
+            +toEntity(ClienteRequest r) Cliente
+            +toResponse(Cliente c) ClienteResponse
+            +actualizar(ClienteRequest r, Cliente c) void
+        }
+        class Cliente {
+            &lt;&lt;Entity&gt;&gt;
+            -Long id
+            -TipoDocumento tipoDocumento
+            -String numeroDocumento
+            -String nombre
+            -String email
+        }
+        class TipoDocumento {
+            &lt;&lt;enumeration&gt;&gt;
+            DNI
+            RUC
+        }
+        class ClienteRequest {
+            &lt;&lt;record · cliente-dto&gt;&gt;
+            +TipoDocumento tipoDocumento
+            +String numeroDocumento
+            +String nombre
+            +String email
+        }
+        class ClienteResponse {
+            &lt;&lt;record · cliente-dto&gt;&gt;
+            +Long id
+            +TipoDocumento tipoDocumento
+            +String numeroDocumento
+            +String nombre
+            +String email
+        }
+    }
+    namespace ventas {
+        class VentaController {
+            &lt;&lt;RestController&gt;&gt;
+            +listar(EstadoVenta e, Long clienteId, LocalDate desde, LocalDate hasta) List~VentaResponse~
+            +porCliente(LocalDate desde, LocalDate hasta) List~VentaPorCliente~
+        }
+        class VentaServiceImpl {
+            &lt;&lt;Service&gt;&gt;
+            -ClienteService clienteService
+            +crear(VentaRequest r) VentaResponse
+            +porCliente(LocalDate desde, LocalDate hasta) List~VentaPorCliente~
+        }
+        class VentaRepository {
+            &lt;&lt;JpaRepository&gt;&gt;
+            +ventasPorCliente(EstadoVenta e, LocalDateTime d, LocalDateTime h) List~VentaPorCliente~
+        }
+        class Venta {
+            &lt;&lt;Entity&gt;&gt;
+            +Long clienteId
+            +String nombreCliente
+        }
+        class VentaRequest {
+            &lt;&lt;record&gt;&gt;
+            +Long clienteId
+            +List~DetalleVentaRequest~ detalles
+        }
+        class VentaPorCliente {
+            &lt;&lt;record&gt;&gt;
+            +Long clienteId
+            +String nombreCliente
+            +long cantidadVentas
+            +BigDecimal totalVendido
+        }
+    }
+
+    ClienteController --&gt; ClienteService
+    ClienteServiceImpl ..|&gt; ClienteService
+    ClienteServiceImpl --&gt; ClienteRepository
+    ClienteServiceImpl --&gt; ClienteMapper
+    ClienteRepository ..&gt; Cliente
+    Cliente --&gt; TipoDocumento
+    VentaController --&gt; VentaServiceImpl
+    VentaServiceImpl --&gt; ClienteService : obtener(clienteId)
+    VentaServiceImpl --&gt; VentaRepository
+    VentaRepository ..&gt; VentaPorCliente : constructor expression
+    Venta "0..*" ..&gt; "0..1" Cliente : solo clienteId
+</code></pre></div></div>
+<p>Y en Oracle:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">erDiagram
+    CLIENTES |o--o{ VENTAS : "compra (FK_VENTAS_CLIENTE, opcional)"
+    VENTAS ||--|{ DETALLE_VENTAS : "tiene"
+    CLIENTES {
+        NUMBER ID PK "IDENTITY"
+        VARCHAR2 TIPO_DOCUMENTO "3, CK: DNI o RUC"
+        VARCHAR2 NUMERO_DOCUMENTO UK "11, UK_CLIENTES_DOCUMENTO"
+        VARCHAR2 NOMBRE "150, NOT NULL"
+        VARCHAR2 EMAIL "120, opcional"
+    }
+    VENTAS {
+        NUMBER ID PK "IDENTITY"
+        TIMESTAMP FECHA "NOT NULL"
+        VARCHAR2 ESTADO "REGISTRADA o ANULADA"
+        NUMBER TOTAL "12,2"
+        NUMBER ID_CLIENTE FK "nuevo, NULL permitido"
+        VARCHAR2 NOMBRE_CLIENTE "nuevo, foto del nombre"
+    }
+    DETALLE_VENTAS {
+        NUMBER ID PK
+        NUMBER ID_VENTA FK
+        NUMBER ID_PRODUCTO FK
+    }
+</code></pre></div></div>
+<h3>Criterios de aceptación</h3>
+<p>Ejecútalos <strong>en este orden</strong>, con la base recién cargada (<code>01</code>…<code>05</code>) y la app en el puerto 8080. Los <code>timestamp</code> cambian; el resto de la respuesta debe coincidir. Oracle puede devolver <code>133.6</code> o <code>133.60</code>: ambos son correctos.</p>
+<blockquote>
+<p>[!TIP]
+Guárdalos tal cual en tu colección de pruebas (ver <a href="#-entregables">Entregables</a>). Con <code>-w '\nHTTP %{http_code}\n'</code> ves el código de estado al final de cada respuesta.</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th align="center">Requisito</th>
+<th>Petición</th>
+<th>Resultado esperado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CA-01</td>
+<td align="center">R1, R2</td>
+<td><code>./mvnw spring-boot:run</code></td>
+<td>Arranca sin errores de <em>schema validation</em>.</td>
+</tr>
+<tr>
+<td>CA-02</td>
+<td align="center">R3</td>
+<td><code>GET /api/v1/clientes</code></td>
+<td>200 con los 3 clientes, ordenados por <code>id</code>.</td>
+</tr>
+<tr>
+<td>CA-03</td>
+<td align="center">R3</td>
+<td><code>GET /api/v1/clientes?q=quispe</code></td>
+<td>200 con solo María Quispe Huamán.</td>
+</tr>
+<tr>
+<td>CA-04</td>
+<td align="center">R3</td>
+<td><code>GET /api/v1/clientes?q=206</code></td>
+<td>200 con solo Bodega San Martín E.I.R.L.</td>
+</tr>
+<tr>
+<td>CA-05</td>
+<td align="center">R5</td>
+<td><code>GET /api/v1/clientes/99</code></td>
+<td>404 <code>Cliente no encontrado: 99</code>.</td>
+</tr>
+<tr>
+<td>CA-06</td>
+<td align="center">R3</td>
+<td><code>POST /api/v1/clientes</code> con un DNI nuevo</td>
+<td>201 con <code>id</code> 4.</td>
+</tr>
+<tr>
+<td>CA-07</td>
+<td align="center">R5</td>
+<td>El mismo <code>POST</code> otra vez</td>
+<td>409 <code>Ya existe un cliente con el documento 41234567</code>.</td>
+</tr>
+<tr>
+<td>CA-08</td>
+<td align="center">R4</td>
+<td><code>POST</code> con <code>nombre</code> vacío y <code>email</code> inválido</td>
+<td>400 con <code>errores.nombre</code> y <code>errores.email</code>.</td>
+</tr>
+<tr>
+<td>CA-09</td>
+<td align="center">R4</td>
+<td><code>POST</code> con <code>tipoDocumento</code> DNI y 11 dígitos</td>
+<td>400 por la regla de negocio.</td>
+</tr>
+<tr>
+<td>CA-10</td>
+<td align="center">R3</td>
+<td><code>PUT /api/v1/clientes/4</code></td>
+<td>200 con los datos nuevos.</td>
+</tr>
+<tr>
+<td>CA-11</td>
+<td align="center">R3, R5</td>
+<td><code>DELETE /api/v1/clientes/4</code> y luego <code>GET /api/v1/clientes/4</code></td>
+<td>204 y después 404.</td>
+</tr>
+<tr>
+<td>CA-12</td>
+<td align="center">R5</td>
+<td><code>DELETE /api/v1/clientes/1</code></td>
+<td>409 sin <code>ORA-</code> en el cuerpo.</td>
+</tr>
+<tr>
+<td>CA-13</td>
+<td align="center">R8</td>
+<td><code>GET /api/v1/ventas?clienteId=1</code></td>
+<td>200 con las ventas 4 y 1, en ese orden.</td>
+</tr>
+<tr>
+<td>CA-14</td>
+<td align="center">R9</td>
+<td><code>GET /api/v1/ventas/por-cliente</code></td>
+<td>200: Bodega 2 / 133.60, María 2 / 81.60, Cliente varios 1 / 44.70.</td>
+</tr>
+<tr>
+<td>CA-15</td>
+<td align="center">R9</td>
+<td><code>GET /api/v1/ventas/por-cliente?desde=2026-11-01&amp;hasta=2026-11-30</code></td>
+<td>200: Bodega 1 / 91.20, María 2 / 81.60.</td>
+</tr>
+<tr>
+<td>CA-16</td>
+<td align="center">R9</td>
+<td><code>GET /api/v1/ventas/por-cliente?desde=2026-12-31&amp;hasta=2026-12-01</code></td>
+<td>400 con el mensaje del rango al revés.</td>
+</tr>
+<tr>
+<td>CA-17</td>
+<td align="center">R6</td>
+<td><code>POST /api/v1/ventas</code> con <code>clienteId</code> 3</td>
+<td>201 con <code>clienteId</code> 3 y <code>nombreCliente</code>.</td>
+</tr>
+<tr>
+<td>CA-18</td>
+<td align="center">R6</td>
+<td><code>POST /api/v1/ventas</code> con <code>clienteId</code> 99</td>
+<td>404 y el stock <strong>no</strong> cambia.</td>
+</tr>
+<tr>
+<td>CA-19</td>
+<td align="center">R6</td>
+<td><code>POST /api/v1/ventas</code> sin <code>clienteId</code></td>
+<td>201 con <code>clienteId</code> y <code>nombreCliente</code> en <code>null</code>.</td>
+</tr>
+<tr>
+<td>CA-20</td>
+<td align="center">R7, R10</td>
+<td><code>./mvnw clean verify</code></td>
+<td><code>BUILD SUCCESS</code>, más de 65 pruebas, <code>ModularityTests</code> en verde.</td>
+</tr>
+</tbody>
+</table>
+<details>
+<summary><b>Comandos y respuestas esperadas de CA-02 a CA-19</b></summary>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-02</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> http://localhost:8080/api/v1/clientes
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">[{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nl">"tipoDocumento"</span><span class="p">:</span><span class="s2">"DNI"</span><span class="p">,</span><span class="nl">"numeroDocumento"</span><span class="p">:</span><span class="s2">"45871236"</span><span class="p">,</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"María Quispe Huamán"</span><span class="p">,</span><span class="nl">"email"</span><span class="p">:</span><span class="s2">"maria.quispe@correo.pe"</span><span class="p">},{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"tipoDocumento"</span><span class="p">:</span><span class="s2">"RUC"</span><span class="p">,</span><span class="nl">"numeroDocumento"</span><span class="p">:</span><span class="s2">"20601234567"</span><span class="p">,</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"Bodega San Martín E.I.R.L."</span><span class="p">,</span><span class="nl">"email"</span><span class="p">:</span><span class="kc">null</span><span class="p">},{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">3</span><span class="p">,</span><span class="nl">"tipoDocumento"</span><span class="p">:</span><span class="s2">"DNI"</span><span class="p">,</span><span class="nl">"numeroDocumento"</span><span class="p">:</span><span class="s2">"70214589"</span><span class="p">,</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"Carlos Mamani Torres"</span><span class="p">,</span><span class="nl">"email"</span><span class="p">:</span><span class="kc">null</span><span class="p">}]</span><span class="w">
+</span></code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-03 y CA-04</span>
+curl <span class="nt">-s</span> <span class="s1">'http://localhost:8080/api/v1/clientes?q=quispe'</span>
+curl <span class="nt">-s</span> <span class="s1">'http://localhost:8080/api/v1/clientes?q=206'</span>
+
+<span class="c"># CA-05</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> http://localhost:8080/api/v1/clientes/99
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">404</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Not Found"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"Cliente no encontrado: 99"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/clientes/99"</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-06 (y CA-07: repite exactamente el mismo comando)</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/clientes <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"tipoDocumento":"DNI","numeroDocumento":"41234567","nombre":"Ana Torres Vela","email":"ana.torres@correo.pe"}'</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">4</span><span class="p">,</span><span class="nl">"tipoDocumento"</span><span class="p">:</span><span class="s2">"DNI"</span><span class="p">,</span><span class="nl">"numeroDocumento"</span><span class="p">:</span><span class="s2">"41234567"</span><span class="p">,</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"Ana Torres Vela"</span><span class="p">,</span><span class="nl">"email"</span><span class="p">:</span><span class="s2">"ana.torres@correo.pe"</span><span class="p">}</span><span class="w">
+</span><span class="err">HTTP</span><span class="w"> </span><span class="mi">201</span><span class="w">
+
+</span><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Conflict"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"Ya existe un cliente con el documento 41234567"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/clientes"</span><span class="p">}</span><span class="w">
+</span><span class="err">HTTP</span><span class="w"> </span><span class="mi">409</span><span class="w">
+</span></code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-08</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/clientes <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"tipoDocumento":"DNI","numeroDocumento":"40000001","nombre":"","email":"no-es-correo"}'</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">400</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Bad Request"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"Error de validación en los datos enviados"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/clientes"</span><span class="p">,</span><span class="nl">"errores"</span><span class="p">:{</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"El nombre es obligatorio"</span><span class="p">,</span><span class="nl">"email"</span><span class="p">:</span><span class="s2">"El correo no tiene un formato válido"</span><span class="p">}}</span><span class="w">
+</span></code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-09</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/clientes <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"tipoDocumento":"DNI","numeroDocumento":"20123456789","nombre":"Documento cruzado"}'</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">400</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Bad Request"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"Un DNI debe tener 8 dígitos"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/clientes"</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-10</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> PUT http://localhost:8080/api/v1/clientes/4 <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"tipoDocumento":"DNI","numeroDocumento":"41234567","nombre":"Ana Torres Vela de Ríos","email":null}'</span>
+
+<span class="c"># CA-11</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> DELETE http://localhost:8080/api/v1/clientes/4    <span class="c"># HTTP 204</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> http://localhost:8080/api/v1/clientes/4              <span class="c"># HTTP 404</span>
+
+<span class="c"># CA-12: María tiene ventas. La FK FK_VENTAS_CLIENTE lo impide.</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> DELETE http://localhost:8080/api/v1/clientes/1
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Conflict"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"La operación entra en conflicto con los datos existentes"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/clientes/1"</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+<p>Ese mensaje genérico es el que ya da la red de seguridad del <code>GlobalExceptionHandler</code> (lo viste en la semana 4 al eliminar un producto vendido). Un mensaje más claro, como <code>No se puede eliminar el cliente 'María Quispe Huamán' porque tiene ventas registradas</code>, suma en la rúbrica, pero <strong>sin</strong> que <code>clientes</code> dependa de <code>ventas</code>.</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-13</span>
+curl <span class="nt">-s</span> <span class="s1">'http://localhost:8080/api/v1/ventas?clienteId=1'</span>
+<span class="c"># → [{"id":4,...,"clienteId":1,"nombreCliente":"María Quispe Huamán",...},{"id":1,...}]</span>
+
+<span class="c"># CA-14</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> http://localhost:8080/api/v1/ventas/por-cliente
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">[{</span><span class="nl">"clienteId"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"nombreCliente"</span><span class="p">:</span><span class="s2">"Bodega San Martín E.I.R.L."</span><span class="p">,</span><span class="nl">"cantidadVentas"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"totalVendido"</span><span class="p">:</span><span class="mf">133.6</span><span class="p">},{</span><span class="nl">"clienteId"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nl">"nombreCliente"</span><span class="p">:</span><span class="s2">"María Quispe Huamán"</span><span class="p">,</span><span class="nl">"cantidadVentas"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"totalVendido"</span><span class="p">:</span><span class="mf">81.6</span><span class="p">},{</span><span class="nl">"clienteId"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nl">"nombreCliente"</span><span class="p">:</span><span class="s2">"Cliente varios"</span><span class="p">,</span><span class="nl">"cantidadVentas"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nl">"totalVendido"</span><span class="p">:</span><span class="mf">44.7</span><span class="p">}]</span><span class="w">
+</span></code></pre></div></div>
+<p>La venta 3 (ANULADA, 37.80) de Bodega <strong>no</strong> cuenta: 91.20 + 42.40 = 133.60.</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-15</span>
+curl <span class="nt">-s</span> <span class="s1">'http://localhost:8080/api/v1/ventas/por-cliente?desde=2026-11-01&amp;hasta=2026-11-30'</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">[{</span><span class="nl">"clienteId"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"nombreCliente"</span><span class="p">:</span><span class="s2">"Bodega San Martín E.I.R.L."</span><span class="p">,</span><span class="nl">"cantidadVentas"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nl">"totalVendido"</span><span class="p">:</span><span class="mf">91.2</span><span class="p">},{</span><span class="nl">"clienteId"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nl">"nombreCliente"</span><span class="p">:</span><span class="s2">"María Quispe Huamán"</span><span class="p">,</span><span class="nl">"cantidadVentas"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"totalVendido"</span><span class="p">:</span><span class="mf">81.6</span><span class="p">}]</span><span class="w">
+</span></code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-16</span>
+curl <span class="nt">-s</span> <span class="s1">'http://localhost:8080/api/v1/ventas/por-cliente?desde=2026-12-31&amp;hasta=2026-12-01'</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">400</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Bad Request"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"La fecha 'desde' (2026-12-31) no puede ser posterior a la fecha 'hasta' (2026-12-01)"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/ventas/por-cliente"</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-17: 2 aguas para Carlos</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/ventas <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"clienteId":3,"detalles":[{"productoId":1,"cantidad":2}]}'</span>
+<span class="c"># → 201 {"id":7,...,"total":3.0,...,"clienteId":3,"nombreCliente":"Carlos Mamani Torres"}</span>
+
+<span class="c"># CA-18: anota el stock del agua (118 después de CA-17), intenta la venta y vuelve a mirar.</span>
+curl <span class="nt">-s</span> http://localhost:8080/api/v1/productos/1
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/ventas <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"clienteId":99,"detalles":[{"productoId":1,"cantidad":2}]}'</span>
+curl <span class="nt">-s</span> http://localhost:8080/api/v1/productos/1      <span class="c"># el stock sigue en 118</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">404</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Not Found"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"Cliente no encontrado: 99"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/ventas"</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-19: la venta al paso de siempre</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/ventas <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"detalles":[{"productoId":8,"cantidad":1}]}'</span>
+<span class="c"># → 201 {..., "clienteId":null, "nombreCliente":null}</span>
+</code></pre></div></div>
+</details>
+<blockquote>
+<p>[!NOTE]
+El <code>id</code> de la venta de CA-17 es 7 solo si la base está recién creada. Si corriste antes <code>./mvnw verify</code>, las pruebas de repositorio consumen números de la identidad aunque hagan <em>rollback</em> y verás un id mayor (lo viste en la semana 5). Es correcto: un id no es un correlativo de boleta.</p>
+</blockquote>
+<h2>📦 Entregables</h2>
+<p>Todo va en <strong>tu repositorio</strong>, en la rama <code>evaluacion-u1-&lt;tu-codigo&gt;</code>, con el último <code>git push</code> antes de que termine el bloque de sustentaciones.</p>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>Código</strong> del módulo <code>clientes</code> y los cambios en <code>ventas</code> (R2–R9).</li>
+<li><input type="checkbox" disabled="" /> <strong>Script</strong> <code>sales-backend/db/05_clientes.sql</code> (R1).</li>
+<li><input type="checkbox" disabled="" /> <strong>Commits pequeños y descriptivos</strong>, al menos uno por grupo de requisitos, con el código del requisito. Ejemplo: <code>R1-R2: tabla CLIENTES y entidad Cliente</code>. Un único commit al final con todo <strong>no</strong> cuenta como evidencia de proceso.</li>
+<li><input type="checkbox" disabled="" /> <strong>README</strong> <code>sales-backend/README.md</code>, sección nueva &quot;Clientes (evaluación U1)&quot;: cómo aplicar el script 05, tabla <code>Método | Ruta | Respuestas</code> de los endpoints nuevos y decisiones de diseño (por qué <code>clienteId</code> y no <code>@ManyToOne Cliente</code>, por qué la foto del nombre).</li>
+<li><input type="checkbox" disabled="" /> <strong>Colección de pruebas</strong> en <code>sales-backend/pruebas/</code>: un <code>evaluacion-u1.http</code> (IntelliJ o VS Code REST Client), una colección exportada de Postman o Bruno, o un <code>evaluacion-u1.sh</code> con los <code>curl</code>. Debe cubrir de CA-02 a CA-19.</li>
+<li><input type="checkbox" disabled="" /> <strong>Evidencias</strong> en <code>sales-backend/EVIDENCIAS-evaluacion-u1.md</code>:
+<ul>
+<li>El resumen de <code>./mvnw clean verify</code> (líneas <code>Tests run: ...</code> y <code>BUILD SUCCESS</code>).</li>
+<li>La salida real de cada criterio de aceptación, con su código HTTP.</li>
+<li>Una captura de Swagger UI con el grupo <strong>Clientes</strong> y el contrato exportado (<code>curl http://localhost:8080/v3/api-docs -o openapi-v1.json</code>).</li>
+<li>Si algo no funciona, <strong>dilo</strong>: qué falla, qué intentaste y qué harías. Vale más que esconderlo.</li>
+</ul>
+</li>
+</ul>
+<h2>📊 Rúbrica</h2>
+<p>Cada criterio se califica en un nivel (A = 20, B = 15, C = 10, D = 5 puntos; 0 si no se presenta). La nota es la suma de <code>peso / 100 × puntos del nivel</code>, sobre 20. La columna <strong>Máx.</strong> muestra cuánto aporta cada criterio si alcanzas el nivel A.</p>
+<table>
+<thead>
+<tr>
+<th>Criterio</th>
+<th align="right">Peso</th>
+<th align="right">Máx.</th>
+<th>A · 20</th>
+<th>B · 15</th>
+<th>C · 10</th>
+<th>D · 5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Persistencia: script, entidades y relación opcional (R1, R2)</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>Script completo con restricciones nombradas y datos. <code>Cliente</code> y los campos nuevos de <code>Venta</code> mapeados. Arranca con <code>validate</code>.</td>
+<td>Arranca con <code>validate</code>, pero falta alguna restricción (CHECK, UNIQUE o índice) o algún dato.</td>
+<td>Tablas creadas a mano o script incompleto. La relación no es opcional o usa <code>@ManyToOne Cliente</code> entre módulos.</td>
+<td>Entidad sin tabla coherente: la app no arranca con <code>validate</code>.</td>
+</tr>
+<tr>
+<td>2. API REST de clientes por capas (R3, R4, R5)</td>
+<td align="right">25</td>
+<td align="right">5.0</td>
+<td>CRUD completo con DTO y mapper. Las 4 validaciones y la regla DNI/RUC dan 400. 404 y 409 con mensajes exactos. Pasan de CA-02 a CA-12.</td>
+<td>CRUD completo, pero falla 1 o 2 criterios de CA-02 a CA-12 (p. ej. 409 al editar o búsqueda <code>q</code>).</td>
+<td>CRUD parcial o devuelve la entidad. Faltan varios códigos de error, o salen 500.</td>
+<td>Solo listar u obtener, o la lógica está en el controlador.</td>
+</tr>
+<tr>
+<td>3. Integración venta–cliente y fronteras (R6, R7)</td>
+<td align="right">20</td>
+<td align="right">4.0</td>
+<td>Venta con y sin cliente. El cliente inexistente da 404 <strong>sin</strong> descontar stock. <code>ventas</code> usa solo <code>ClienteService</code> y DTO declarados. <code>ModularityTests</code> en verde. Pasan CA-17, CA-18 y CA-19.</td>
+<td>Funciona, pero el cliente se valida después de descontar (el <em>rollback</em> lo salva) o falta declarar la dependencia.</td>
+<td>La venta guarda el cliente, pero rompe las ventas sin cliente o <code>ModularityTests</code> falla.</td>
+<td>Sin integración funcional.</td>
+</tr>
+<tr>
+<td>4. Consultas y reporte por cliente (R8, R9)</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>Filtro <code>clienteId</code> combinable. Reporte agrupado en Oracle (JPQL + <code>record</code>), solo <code>REGISTRADA</code>, &quot;Cliente varios&quot;, orden y rango con 400. Pasan CA-13 a CA-16.</td>
+<td>Reporte correcto, pero falla un detalle (orden, ventas sin cliente o rango).</td>
+<td>Reporte calculado en Java recorriendo todas las ventas, o incluye las anuladas.</td>
+<td>Solo el filtro o un reporte con datos incorrectos.</td>
+</tr>
+<tr>
+<td>5. Pruebas, contrato y evidencias (R10, entregables)</td>
+<td align="right">10</td>
+<td align="right">2.0</td>
+<td><code>verify</code> en verde con todas las pruebas pedidas. OpenAPI documentado. Colección, README y evidencias completas. Commits por requisito.</td>
+<td>Falta una de las pruebas pedidas o una parte de las evidencias.</td>
+<td>Pocas pruebas nuevas o evidencias sin salidas reales. Un solo commit.</td>
+<td>Sin pruebas nuevas o <code>verify</code> en rojo.</td>
+</tr>
+<tr>
+<td>6. Sustentación</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>Explica y modifica su código en vivo con lenguaje técnico preciso. Responde las preguntas con argumentos.</td>
+<td>Explica su código con pequeñas imprecisiones.</td>
+<td>Explica parcialmente; duda en partes centrales de su propio código.</td>
+<td>No puede explicar lo que entregó.</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td align="right"><strong>100</strong></td>
+<td align="right"><strong>20.0</strong></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Subaspectos que el docente observa en la sustentación</strong> (criterio 6):</p>
+<table>
+<thead>
+<tr>
+<th>Subaspecto</th>
+<th>Qué se observa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Aporte individual</td>
+<td>Demuestras que <strong>tú</strong> escribiste lo que entregas: lo navegas, lo explicas y lo cambias.</td>
+</tr>
+<tr>
+<td>Comunicación y orden</td>
+<td>Claridad, estructura, tiempo y lenguaje técnico.</td>
+</tr>
+<tr>
+<td>Presentación personal y actitud</td>
+<td>Puntualidad, actitud profesional, honestidad y coherencia con los valores institucionales.</td>
+</tr>
+<tr>
+<td>Repositorio y estándares</td>
+<td>Rama, commits por requisito, README y topics del repositorio en orden.</td>
+</tr>
+<tr>
+<td>Demo ejecutiva</td>
+<td>En 1 minuto: qué pidió el negocio, qué construiste y una petición que lo demuestre.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>[!NOTE]
+El umbral de logro de la competencia en esta unidad es <strong>70 % de los estudiantes en nivel B o superior</strong> en cada criterio técnico (<a href="/271-LP2-corp-sales/proyecto-sello/matriz-competencias.html">matriz de competencias</a>). El <strong>5 % de evaluación de sesiones</strong> de la U1 sale de tus actividades autónomas (<code>EVIDENCIAS-semana-0N.md</code>) y de los quizzes de las semanas 1 a 5. No se recupera hoy.</p>
+</blockquote>
+<h2>✅ Checklist previo</h2>
+<p>Hazlo <strong>antes</strong> de la sesión (en casa) y otra vez al llegar. El docente lo revisa en el bloque &quot;Verificación del producto&quot;. En la explicación interactiva tienes este mismo checklist con casillas que se guardan en tu navegador.</p>
+<p><strong>Ambiente</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>java -version</code> dice 21 y <code>docker ps</code> muestra <code>sales-oracle</code> <strong>(healthy)</strong>.</li>
+<li><input type="checkbox" disabled="" /> Sabes recrear la base desde cero: <code>docker compose -f compose-dev.yml down -v</code> y <code>up -d</code>.</li>
+<li><input type="checkbox" disabled="" /> Sabes aplicar un script nuevo sin borrar el volumen: <code>docker exec -i sales-oracle sqlplus -s / as sysdba &lt; db/05_clientes.sql</code>.</li>
+<li><input type="checkbox" disabled="" /> Si el 8080 está ocupado, sabes cambiar el puerto: <code>./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081</code>.</li>
+</ul>
+<p><strong>Base de código</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Tienes la rama <code>semana-06</code> descargada (<code>git fetch origin</code>) y <code>./mvnw clean verify</code> da 65 pruebas en verde.</li>
+<li><input type="checkbox" disabled="" /> <code>curl http://localhost:8080/actuator/health</code> responde <code>UP</code> con el componente <code>db</code>.</li>
+<li><input type="checkbox" disabled="" /> Swagger UI abre en <code>http://localhost:8080/swagger-ui.html</code> con Categorías, Productos y Ventas.</li>
+</ul>
+<p><strong>Conceptos</strong> (si dudas en alguno, repasa la guía de esa semana)</p>
+<ul>
+<li><input type="checkbox" disabled="" /> Puedes explicar por qué el controlador devuelve DTO y no entidades (semana 1).</li>
+<li><input type="checkbox" disabled="" /> Sabes qué excepción produce cada código: 400, 404 y 409 (semanas 2 y 5).</li>
+<li><input type="checkbox" disabled="" /> Sabes por qué <code>DetalleVenta</code> guarda <code>productoId</code> y no un <code>@ManyToOne Producto</code> (semana 4).</li>
+<li><input type="checkbox" disabled="" /> Sabes qué hace <code>@NamedInterface</code> y qué valida <code>ModularityTests</code> (semana 4).</li>
+<li><input type="checkbox" disabled="" /> Sabes escribir una consulta JPQL con <code>SELECT new ...</code> y qué tipos devuelven <code>COUNT</code> y <code>SUM</code> (semana 5).</li>
+<li><input type="checkbox" disabled="" /> Sabes por qué el rango de fechas es <code>[desde 00:00, hasta + 1 día 00:00)</code> (semana 5).</li>
+</ul>
+<p><strong>Entrega</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Tu repositorio remoto acepta <code>git push</code> (prueba con un commit vacío en una rama de práctica).</li>
+<li><input type="checkbox" disabled="" /> Tienes listo un cliente HTTP: <code>curl</code>, el REST Client de tu IDE, Postman o Bruno.</li>
+</ul>
+<h2>🎤 Preguntas de sustentación</h2>
+<p>El docente elige 3 o 4 preguntas y te pide <strong>al menos un cambio en vivo</strong>. Responde con tu código abierto.</p>
+<p><strong>Diseño y capas</strong></p>
+<ol>
+<li>Muéstrame el camino de <code>POST /api/v1/clientes</code> desde el controlador hasta Oracle. ¿En qué capa está la regla &quot;un DNI tiene 8 dígitos&quot; y por qué no va en el controlador ni solo con <code>@Pattern</code>?</li>
+<li>¿Por qué <code>ClienteResponse</code> es un <code>record</code> y no la entidad <code>Cliente</code>? ¿Qué pasaría si mañana agregas una columna <code>NOTAS_INTERNAS</code>?</li>
+<li><code>Venta</code> guarda <code>clienteId</code> y no <code>@ManyToOne Cliente</code>. ¿Qué regla del proyecto te obliga a eso? ¿Qué pierdes y qué ganas?</li>
+<li>Guardas <code>nombreCliente</code> en la venta. Si María se cambia de nombre, ¿qué muestra una venta antigua? ¿Y el reporte por cliente? ¿Es un error o una decisión?</li>
+</ol>
+<p><strong>Transacciones y errores</strong></p>
+<ol start="5">
+<li>¿Por qué el cliente se valida <strong>antes</strong> de descontar stock si, de todos modos, el <em>rollback</em> desharía el descuento?</li>
+<li>Si eliminas a María, ¿quién genera el 409: tu servicio, Oracle o el <code>GlobalExceptionHandler</code>? Muéstrame en el log el <code>Resolved [...]</code> de esa petición.</li>
+<li>¿Por qué <code>clientes</code> no puede preguntarle a <code>ventas</code> si un cliente tiene ventas? ¿Qué diría <code>ModularityTests</code>? ¿Cómo darías un mensaje claro sin romper esa regla?</li>
+<li>Envía <code>&quot;tipoDocumento&quot;:&quot;PASAPORTE&quot;</code>. ¿Qué código y qué mensaje recibes? ¿Qué handler lo produce y por qué no es un error de Bean Validation?</li>
+</ol>
+<p><strong>Consultas</strong></p>
+<ol start="9">
+<li>Lee en voz alta el SQL que Hibernate generó para el reporte por cliente (<code>show-sql</code>). ¿Dónde se calcula la suma, en Java o en Oracle? ¿Por qué importa?</li>
+<li>¿Qué tipo Java devuelve <code>COUNT(v)</code> en JPQL? ¿Qué pasa al arrancar si tu <code>record</code> declara <code>int cantidadVentas</code>?</li>
+<li>¿Por qué <code>?hasta=2026-11-30</code> incluye una venta del 30 de noviembre a las 19:30?</li>
+</ol>
+<p><strong>Cambios en vivo</strong> (el docente elige uno)</p>
+<ul>
+<li>Agrega <code>ticketPromedio</code> al reporte por cliente.</li>
+<li>Haz que <code>GET /api/v1/clientes</code> responda una página con <code>PaginaResponse</code>.</li>
+<li>Agrega la validación de que el RUC empiece con <code>10</code> o <code>20</code>, con su prueba.</li>
+<li>Haz que el <code>DELETE</code> de un cliente con ventas devuelva un mensaje claro.</li>
+</ul>
+<h2>⚖️ Integridad académica</h2>
+<ul>
+<li>La evaluación es <strong>individual</strong>. Puedes consultar tus guías, la documentación oficial (Spring, Hibernate, Oracle) y <strong>tu propio</strong> repositorio.</li>
+<li>No está permitido copiar código de compañeros ni compartir el tuyo durante la sesión. Tampoco puedes pedirle a un asistente de IA que resuelva el caso. Si el docente autoriza alguna herramienta, decláralo en el README con lo que te ayudó a hacer.</li>
+<li>Si reutilizas un fragmento de una fuente externa, cítalo en un comentario o en el README.</li>
+<li>Tus commits son tu evidencia de proceso. Un repositorio con un solo commit al final, o con código que no puedes explicar, se califica en <strong>D</strong> en los criterios afectados, aunque funcione.</li>
+<li>Dos entregas con la misma estructura no trivial (nombres, comentarios, errores idénticos) se revisan en una sustentación ampliada. Se aplica el Reglamento de Estudios de la UPeU.</li>
+<li>Lo honesto se premia: reportar en tus evidencias lo que <strong>no</strong> te funcionó vale más que ocultarlo.</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+&quot;Procura con diligencia presentarte… como obrero que no tiene de qué avergonzarse.&quot; Una entrega incompleta pero tuya, bien explicada y con evidencias honestas, es una entrega de la que no tienes que avergonzarte.</p>
+</blockquote>
+<h2>🆘 ¿Te atascaste?</h2>
+<details>
+<summary><b>La app no arranca y menciona <code>missing column [id_cliente]</code> o <code>missing table [clientes]</code></b></summary>
+<p><code>ddl-auto: validate</code> encontró un campo de la entidad sin columna en Oracle. El script <code>05_clientes.sql</code> no se ejecutó, porque los scripts de <code>db/</code> solo corren al <strong>crear</strong> el volumen. Aplícalo sobre el volumen actual:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker <span class="nb">exec</span> <span class="nt">-i</span> sales-oracle sqlplus <span class="nt">-s</span> / as sysdba &lt; db/05_clientes.sql
+</code></pre></div></div>
+<p>O recrea todo con <code>down -v</code> y <code>up -d</code> (borra los datos de DEV).</p>
+</details>
+<details>
+<summary><b><code>ModularityTests</code>: <i>Module 'ventas' depends on non-exposed type ... ClienteService within module 'clientes'</i></b></summary>
+<p>Es el mismo error de la semana 4 con producto. Spring Modulith solo publica el paquete raíz del módulo. Marca los paquetes que quieres exponer con <code>package-info.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@org</span><span class="o">.</span><span class="na">springframework</span><span class="o">.</span><span class="na">modulith</span><span class="o">.</span><span class="na">NamedInterface</span><span class="o">(</span><span class="s">"cliente-service"</span><span class="o">)</span>
+<span class="kn">package</span> <span class="nn">pe.edu.upeu.sales.clientes.cliente.service</span><span class="o">;</span>
+</code></pre></div></div>
+<p>Haz lo mismo con <code>cliente-dto</code> y agrega <code>&quot;clientes :: cliente-service&quot;</code> y <code>&quot;clientes :: cliente-dto&quot;</code> a <code>allowedDependencies</code> en <code>ventas/package-info.java</code>. Si en cambio el mensaje dice <em>Allowed targets: catalogo :: producto-service, catalogo :: producto-dto, exception</em>, expusiste el paquete pero olvidaste declararlo en <code>ventas</code>.</p>
+</details>
+<details>
+<summary><b><code>ModularityTests</code> detecta un ciclo entre <code>clientes</code> y <code>ventas</code></b></summary>
+<p>Hiciste que <code>clientes</code> use algo de <code>ventas</code> (por ejemplo, para contar ventas antes de eliminar) y <code>ventas</code> ya usa <code>clientes</code>. Un ciclo entre módulos no está permitido. Deja que la FK <code>FK_VENTAS_CLIENTE</code> proteja la integridad o busca un mensaje claro que no cree la dependencia.</p>
+</details>
+<details>
+<summary><b>El reporte falla al arrancar con <code>Missing constructor for type 'VentaPorCliente'</code></b></summary>
+<p>Spring Data valida las <code>@Query</code> al iniciar. Los tipos del <code>record</code> deben coincidir con los de la consulta: <code>COUNT</code> devuelve <code>Long</code> y <code>SUM</code> de un <code>BigDecimal</code> devuelve <code>BigDecimal</code>. Usa <code>long cantidadVentas</code> y escribe el nombre completo de la clase en <code>SELECT new pe.edu.upeu.sales.ventas.venta.dto.VentaPorCliente(...)</code>. Es el error 2 de la semana 5.</p>
+</details>
+<details>
+<summary><b><code>"tipoDocumento":"PASAPORTE"</code> responde <i>El cuerpo de la petición no es un JSON válido</i></b></summary>
+<p>Es lo esperado: Jackson no puede convertir <code>&quot;PASAPORTE&quot;</code> al enum <code>TipoDocumento</code> y lanza <code>HttpMessageNotReadableException</code>, que el handler ya traduce a 400. No es un error de Bean Validation porque el objeto ni siquiera se pudo construir.</p>
+</details>
+<details>
+<summary><b>CA-12 responde 409, pero en el log hay un <code>ORA-02292</code></b></summary>
+<p>Está bien: el <code>ORA-02292</code> (integridad violada, registro hijo encontrado) debe quedar <strong>en el log</strong>, nunca en la respuesta. El handler de <code>DataIntegrityViolationException</code> registra la causa con <code>log.warn</code> y responde el mensaje genérico.</p>
+</details>
+<details>
+<summary><b>CA-14 da números distintos</b></summary>
+<p>Probablemente registraste ventas durante tus pruebas (CA-17 y CA-19 agregan ventas) o corriste los criterios en otro orden. Recrea la base (<code>down -v</code> y <code>up -d</code>) y ejecútalos en orden. Revisa también que el filtro sea <code>v.estado = REGISTRADA</code>: si la venta 3 entra, Bodega sumará 171.40.</p>
+</details>
+<h2>👩‍🏫 Para el docente: solución de referencia</h2>
+<details>
+<summary><b>Estructura de la solución, endpoints y pruebas (resumen, sin código completo)</b></summary>
+<p><strong>Archivos nuevos</strong> (bajo <code>sales-backend/src/main/java/pe/edu/upeu/sales/</code>):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">clientes/
+├── package-info.java                       @ApplicationModule(displayName = "Clientes", allowedDependencies = "exception")
+└── cliente/
+    ├── controller/ClienteController.java   @Tag("Clientes"), /api/v1/clientes
+    ├── dto/package-info.java               @NamedInterface("cliente-dto")
+    ├── dto/ClienteRequest.java             @NotNull tipoDocumento; @NotBlank @Pattern("\\d+") numeroDocumento;
+    │                                       @NotBlank @Size(150) nombre; @Email @Size(120) email
+    ├── dto/ClienteResponse.java
+    ├── dto/TipoDocumento.java              DNI, RUC (junto a los DTO: así queda dentro de cliente-dto)
+    ├── entity/Cliente.java                 @Enumerated(STRING) tipoDocumento
+    ├── mapper/ClienteMapper.java           MapStruct, componentModel = "spring"
+    ├── repository/ClienteRepository.java   existsByNumeroDocumento, existsByNumeroDocumentoAndIdNot,
+    │                                       findByNombreContainingIgnoreCaseOrNumeroDocumentoStartingWith(q, q, Sort)
+    ├── service/package-info.java           @NamedInterface("cliente-service")
+    ├── service/ClienteService.java
+    └── service/ClienteServiceImpl.java     validarDocumento(): DNI = 8, RUC = 11 -&gt; SolicitudInvalidaException
+ventas/venta/dto/VentaPorCliente.java       record (Long, String, long, BigDecimal)
+db/05_clientes.sql
+</code></pre></div></div>
+<blockquote>
+<p><code>TipoDocumento</code> aparece en <code>ClienteRequest</code> y <code>ClienteResponse</code>, que <code>ventas</code> usa. Si un estudiante lo deja en <code>entity/</code> y <code>ModularityTests</code> sigue en verde, también es válido: <code>ventas</code> solo lee <code>id()</code> y <code>nombre()</code>.</p>
+</blockquote>
+<p><strong>Cambios en <code>ventas</code>:</strong></p>
+<ul>
+<li>
+<p><code>package-info.java</code>: <code>allowedDependencies</code> agrega <code>&quot;clientes :: cliente-service&quot;</code> y <code>&quot;clientes :: cliente-dto&quot;</code>.</p>
+</li>
+<li>
+<p><code>Venta</code>: <code>@Column(name = &quot;ID_CLIENTE&quot;) Long clienteId</code> y <code>@Column(name = &quot;NOMBRE_CLIENTE&quot;, length = 150) String nombreCliente</code>.</p>
+</li>
+<li>
+<p><code>VentaRequest(Long clienteId, @NotEmpty @Valid List&lt;DetalleVentaRequest&gt; detalles)</code>. <code>VentaResponse</code> agrega <code>clienteId</code> y <code>nombreCliente</code> (MapStruct los copia solo, porque se llaman igual).</p>
+</li>
+<li>
+<p><code>VentaServiceImpl.crear</code>: <strong>primera línea</strong> <code>if (request.clienteId() != null) { ClienteResponse c = clienteService.obtener(id); venta.setClienteId(c.id()); venta.setNombreCliente(c.nombre()); }</code> y luego el bucle de siempre.</p>
+</li>
+<li>
+<p><code>VentaRepository.buscar</code>: agrega <code>AND (:clienteId IS NULL OR v.clienteId = :clienteId)</code>.</p>
+</li>
+<li>
+<p><code>VentaRepository.ventasPorCliente</code>:</p>
+<div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="sql"><span class="k">SELECT</span> <span class="k">new</span> <span class="n">pe</span><span class="p">.</span><span class="n">edu</span><span class="p">.</span><span class="n">upeu</span><span class="p">.</span><span class="n">sales</span><span class="p">.</span><span class="n">ventas</span><span class="p">.</span><span class="n">venta</span><span class="p">.</span><span class="n">dto</span><span class="p">.</span><span class="n">VentaPorCliente</span><span class="p">(</span>
+    <span class="n">v</span><span class="p">.</span><span class="n">clienteId</span><span class="p">,</span> <span class="n">COALESCE</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">nombreCliente</span><span class="p">,</span> <span class="s1">'Cliente varios'</span><span class="p">),</span> <span class="k">COUNT</span><span class="p">(</span><span class="n">v</span><span class="p">),</span> <span class="k">SUM</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">total</span><span class="p">))</span>
+<span class="k">FROM</span> <span class="n">Venta</span> <span class="n">v</span>
+<span class="k">WHERE</span> <span class="n">v</span><span class="p">.</span><span class="n">estado</span> <span class="o">=</span> <span class="p">:</span><span class="n">estado</span>
+  <span class="k">AND</span> <span class="p">(:</span><span class="n">desde</span> <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> <span class="n">v</span><span class="p">.</span><span class="n">fecha</span> <span class="o">&gt;=</span> <span class="p">:</span><span class="n">desde</span><span class="p">)</span> <span class="k">AND</span> <span class="p">(:</span><span class="n">hasta</span> <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> <span class="n">v</span><span class="p">.</span><span class="n">fecha</span> <span class="o">&lt;</span> <span class="p">:</span><span class="n">hasta</span><span class="p">)</span>
+<span class="k">GROUP</span> <span class="k">BY</span> <span class="n">v</span><span class="p">.</span><span class="n">clienteId</span><span class="p">,</span> <span class="n">v</span><span class="p">.</span><span class="n">nombreCliente</span>
+<span class="k">ORDER</span> <span class="k">BY</span> <span class="k">SUM</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">total</span><span class="p">)</span> <span class="k">DESC</span>
+</code></pre></div></div>
+</li>
+<li>
+<p><code>VentaController.porCliente</code>: <code>GET /por-cliente</code>, <code>desde</code> y <code>hasta</code> opcionales con <code>@DateTimeFormat(iso = DATE)</code>. Reusa <code>validarRango</code>, <code>inicioDe</code> y <code>finDe</code>.</p>
+</li>
+</ul>
+<p><strong>Endpoints finales:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Método</th>
+<th>Ruta</th>
+<th align="center">Éxito</th>
+<th>Errores</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/clientes?q=</code></td>
+<td align="center">200</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/clientes/{id}</code></td>
+<td align="center">200</td>
+<td>400 (id no numérico), 404</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/clientes</code></td>
+<td align="center">201</td>
+<td>400 (Bean Validation, DNI/RUC, JSON o enum inválido), 409 (documento)</td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/clientes/{id}</code></td>
+<td align="center">200</td>
+<td>400, 404, 409</td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/clientes/{id}</code></td>
+<td align="center">204</td>
+<td>404, 409 (FK)</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/ventas?clienteId=&amp;estado=&amp;desde=&amp;hasta=</code></td>
+<td align="center">200</td>
+<td>400</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/ventas/por-cliente?desde=&amp;hasta=</code></td>
+<td align="center">200</td>
+<td>400</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/ventas</code> (<code>clienteId</code> opcional)</td>
+<td align="center">201</td>
+<td>400, 404 (producto o cliente), 409</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Secuencia de la venta con cliente:</strong></p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor C as Cliente HTTP
+    participant VS as VentaServiceImpl
+    participant CS as ClienteService
+    participant PS as ProductoService
+    participant DB as Oracle
+    C-&gt;&gt;VS: crear({"clienteId":99,"detalles":[...]})
+    Note over VS,DB: @Transactional: BEGIN
+    alt clienteId presente
+        VS-&gt;&gt;CS: obtener(99)
+        CS--&gt;&gt;VS: ResourceNotFoundException
+        Note over VS,DB: ROLLBACK (no se tocó ningún stock)
+        VS--&gt;&gt;C: 404 "Cliente no encontrado: 99"
+    end
+    loop cada línea
+        VS-&gt;&gt;PS: obtener y descontarStock
+    end
+    VS-&gt;&gt;DB: INSERT VENTAS (ID_CLIENTE, NOMBRE_CLIENTE) + DETALLE_VENTAS
+    Note over VS,DB: COMMIT
+    VS--&gt;&gt;C: 201 con clienteId y nombreCliente
+</code></pre></div></div>
+<p><strong>Pruebas de referencia</strong> (además de las 65 existentes):</p>
+<ul>
+<li><code>ClienteControllerTest</code> (8): listar, listar con <code>q</code>, obtener 404, crear 201, crear 400 con <code>errores.nombre</code> y <code>errores.email</code>, crear 400 DNI/RUC, crear 409, eliminar 204.</li>
+<li><code>ClienteServiceImplTest</code> (3, con Mockito): DNI de 11 dígitos lanza <code>SolicitudInvalidaException</code>; documento repetido lanza <code>ConflictException</code> y no llama a <code>save</code>; actualizar con su propio documento no da 409.</li>
+<li><code>VentaServiceImplTest</code> (+2): cliente inexistente lanza 404 con <code>verify(productoService, never()).descontarStock(any(), any())</code> y <code>verify(ventaRepository, never()).save(any())</code>; venta con cliente copia <code>clienteId</code> y <code>nombreCliente</code>.</li>
+<li><code>VentaConsultaControllerTest</code> (+2): <code>por-cliente</code> 200 y rango al revés 400. Opcional: un caso en <code>VentaRepositoryReporteTest</code> que compruebe la agrupación de &quot;Cliente varios&quot; y la exclusión de las anuladas.</li>
+<li><code>ModularityTests</code> en verde, ahora con 5 módulos: <code>catalogo</code>, <code>clientes</code>, <code>exception</code>, <code>filter</code>, <code>ventas</code>.</li>
+</ul>
+<p><strong>Señales de alerta al corregir:</strong> <code>@ManyToOne Cliente</code> dentro de <code>Venta</code> (rompe la frontera o exige exponer la entidad), <code>ClienteRepository</code> inyectado en <code>VentaServiceImpl</code>, el reporte calculado con <code>findAll()</code> y <code>stream()</code>, validar el cliente después del bucle de stock y mensajes <code>ORA-</code> en las respuestas.</p>
+</details>
+<h2>🏁 Cierre</h2>
+<p><strong>Ya sé hacer…</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Agregar un módulo nuevo a un backend existente sin romper lo anterior.</li>
+<li><input type="checkbox" disabled="" /> Mapear una relación opcional entre tablas respetando las fronteras de los módulos.</li>
+<li><input type="checkbox" disabled="" /> Responder 400, 404 y 409 con un formato uniforme y mensajes que el usuario entiende.</li>
+<li><input type="checkbox" disabled="" /> Ordenar las validaciones dentro de una transacción para no hacer trabajo inútil.</li>
+<li><input type="checkbox" disabled="" /> Escribir un reporte agrupado que calcula Oracle y no Java.</li>
+<li><input type="checkbox" disabled="" /> Demostrar con pruebas automáticas y evidencias que mi backend cumple el contrato.</li>
+</ul>
+<p><strong>Entrega final:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git add sales-backend
+git commit <span class="nt">-m</span> <span class="s2">"R10: pruebas, colección y evidencias de la evaluación U1"</span>
+git push <span class="nt">-u</span> origin evaluacion-u1-&lt;tu-codigo&gt;
+</code></pre></div></div>
+<p><strong>La próxima semana</strong> empieza la Unidad 2: creas la <strong>SPA en Angular</strong> que consume este mismo backend. El CORS de la semana 5 y los contratos que hoy documentaste son la puerta de entrada del frontend.</p>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-06-evaluacion-unidad-1.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

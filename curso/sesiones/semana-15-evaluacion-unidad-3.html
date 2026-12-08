@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 15 · Evaluación U3: demostración del Proyecto Integrador · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Semana 15 · Evaluación U3: demostración del Proyecto Integrador</h1>
+<!-- gen:encabezado -->
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th align="center">Semana</th>
+<th>Fecha</th>
+<th>Rama de inicio</th>
+<th>Rama de llegada</th>
+<th>Tiempo total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3. Proyecto Integrador Full-Stack</td>
+<td align="center">15 de 16</td>
+<td>21-06-2027</td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-14"><code>semana-14</code></a></td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-15"><code>semana-15</code></a></td>
+<td>4 h (2 h teoría + 2 h práctica) + 1.5 h autónomas</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:encabezado -->
+<!-- gen:meditacion -->
+<h2>🙏 Meditación (3–5 min) · Solícito en su trabajo</h2>
+<blockquote>
+<p><strong>Proverbios 22:29 (RVR1960).</strong> «¿Has visto hombre solícito en su trabajo? Delante de los reyes estará; no estará delante de los de baja condición.»</p>
+</blockquote>
+<p>El proverbio observa algo que se repite en la historia: la persona diligente y competente en su oficio termina siendo reconocida. José, Daniel y Nehemías sirvieron con excelencia en contextos difíciles, y su trabajo abrió puertas.</p>
+<p>Hoy presentas el Proyecto Integrador: una aplicación Full-Stack completa, construida semana a semana. Es el momento de mostrar no solo que funciona, sino que está bien hecha: segura, probada, optimizada y explicada con claridad. La excelencia no es arrogancia; es respeto por el usuario, por el equipo y por quien te enseñó.</p>
+<p>En la visión adventista de la educación, el trabajo bien hecho es una forma de adoración. No trabajas solo para una nota ni para impresionar a alguien importante, sino porque el talento recibido merece tu mejor esfuerzo. El reconocimiento, si llega, es una consecuencia, no la meta.</p>
+<p><strong>Para dialogar:</strong> ¿Qué diferencia hay entre buscar la excelencia y buscar la aprobación de los demás?</p>
+<p><strong>Para esta semana:</strong> Ensaya la demostración completa con tu equipo y cronométrala, incluido un plan B si algo falla en vivo.</p>
+<p><sub>Esta meditación forma parte de las <a href="/271-LP2-corp-sales/curso/meditaciones.html">16 meditaciones del curso</a>.</sub></p>
+<!-- /gen:meditacion -->
+<h2>🎯 Objetivo de la evaluación</h2>
+<p>Hoy no aprendes algo nuevo: <strong>demuestras que tu Sistema de Ventas está listo para producción</strong>. En las semanas 13 y 14 le pusiste caché con Redis, un perfil <code>prod</code>, imágenes Docker, nginx, <code>deploy/compose.yml</code>, pruebas de integración, cobertura, E2E con Playwright, una prueba de humo y un pipeline de CI. Hoy usas todo eso para entregar una <strong>mejora de producción con calidad comprobada</strong>: una caché nueva para el catálogo de productos que <strong>nunca</strong> muestra un stock viejo, medida antes y después, vigilada desde el despliegue y protegida por pruebas en cada nivel.</p>
+<p>Al terminar debes poder demostrar, con tu pila corriendo y tu propio código, que sabes:</p>
+<ul>
+<li>Cachear una lectura con <code>@Cacheable</code> y, sobre todo, <strong>invalidarla en cada escritura</strong> que la vuelve vieja, incluidas las que llegan desde otro módulo (<code>ventas</code>) o desde otra entidad (<code>Categoria</code>).</li>
+<li><strong>Medir</strong> una optimización (consultas a Oracle, aciertos y fallos de la caché, peticiones por segundo) y decidir con números si vale la pena.</li>
+<li>Ajustar la configuración de <strong>producción</strong> sin abrir la seguridad: qué se expone, a quién y por dónde.</li>
+<li>Extender la <strong>prueba de humo</strong> del despliegue para que detecte el error que más daño hace con una caché: el dato viejo.</li>
+<li>Escribir pruebas que <strong>fallan sin tu cambio</strong>: unitaria sin Redis, integración por HTTP real (<code>*IT</code>) y E2E en el navegador.</li>
+<li>Llevar tu cambio por un <strong>pull request con el CI en verde</strong> y documentarlo con evidencias reales.</li>
+</ul>
+<blockquote>
+<p>[!IMPORTANT]
+Esta evaluación es el <strong>Producto de la Unidad 3</strong> y vale <strong>30 %</strong> de la nota final. La <strong>evaluación de sesiones</strong> de la unidad vale otro <strong>10 %</strong>. En total, la Unidad 3 pesa <strong>40 %</strong> del curso (ver <a href="../../../README.md#evaluaci%C3%B3n">Evaluación en el README</a>). La nota mínima aprobatoria es <strong>13</strong>. Si hoy no alcanzas a sustentar, lo haces en la <a href="/271-LP2-corp-sales/curso/sesiones/semana-16-evaluacion-final.html">semana 16</a> con esta misma guía.</p>
+</blockquote>
+<h2>🔁 Repaso integrador</h2>
+<p>Antes de escribir una línea de código, explícale a tu compañero (2 minutos cada uno) qué pasó <strong>pieza por pieza</strong> en este registro real de la pila de producción de la semana 13. Tres <code>GET</code> de categorías, dos reportes y una venta:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">GET /api/v1/categorias -&gt; 200 0.038619s
+GET /api/v1/categorias -&gt; 200 0.006845s
+GET /api/v1/categorias -&gt; 200 0.004397s
+GET /api/v1/ventas/reporte?desde=2026-12-07&amp;hasta=2026-12-07 -&gt; 200 0.030277s
+GET /api/v1/ventas/reporte?desde=2026-12-07&amp;hasta=2026-12-07 -&gt; 200 0.013006s
+$ docker compose exec redis redis-cli --scan --pattern "sales::*"
+sales::categorias::SimpleKey []
+sales::reporte-ventas::SimpleKey [2026-12-07, 2026-12-07]
+POST /api/v1/ventas (supervisor) -&gt; 201
+$ docker compose exec redis redis-cli --scan --pattern "sales::*"
+sales::categorias::SimpleKey []
+</code></pre></div></div>
+<p>¿Por qué el primer <code>GET</code> tarda 38 ms y los otros dos menos de 7? ¿Cuántas veces aparece <code>Listando categorías - consulta real a la base</code> en <code>docker compose logs backend</code>? ¿Quién borró la clave del reporte y <strong>en qué momento exacto</strong> (antes o después del <code>COMMIT</code> de la venta)? ¿Por qué la clave de categorías <strong>no</strong> se borró con la venta?</p>
+<p>Si puedes nombrar nginx como proxy de <code>/api</code>, el proxy de caché de Spring, <code>@Cacheable</code>, <code>@CacheEvict(allEntries = true)</code> en <code>VentaServiceImpl.crear</code>, <code>transactionAware()</code> de <code>CacheConfig</code>, el prefijo <code>sales::</code> y el TTL por caché de <code>VentaCacheConfig</code>, estás listo. Si no, abre la explicación interactiva de esta semana y recorre la U3 completa.</p>
+<h2>🗺️ Ruta de la sesión</h2>
+<!-- gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th align="center">Duración</th>
+<th align="center">Reloj</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repaso integrador</td>
+<td align="center">30 min</td>
+<td align="center">0:00 – 0:30</td>
+</tr>
+<tr>
+<td>Verificación del producto</td>
+<td align="center">30 min</td>
+<td align="center">0:30 – 1:00</td>
+</tr>
+<tr>
+<td>Evaluación teórico-práctica</td>
+<td align="center">90 min</td>
+<td align="center">1:00 – 2:30</td>
+</tr>
+<tr>
+<td>Sustentaciones</td>
+<td align="center">80 min</td>
+<td align="center">2:30 – 3:50</td>
+</tr>
+<tr>
+<td>Retroalimentación y cierre</td>
+<td align="center">10 min</td>
+<td align="center">3:50 – 4:00</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th>Qué haces</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repaso integrador</td>
+<td>Repaso en parejas y autochequeo de la explicación interactiva.</td>
+</tr>
+<tr>
+<td>Verificación del producto</td>
+<td>El docente revisa tu <a href="#-checklist-previo">checklist previo</a>: pila de producción <strong>healthy</strong>, <code>./smoke.sh</code> con <code>14 OK</code>, <code>./mvnw verify</code>, <code>npx ng test</code> y <code>npm run e2e</code> en verde.</td>
+</tr>
+<tr>
+<td>Evaluación teórico-práctica</td>
+<td>Resuelves el <a href="#-caso-pr%C3%A1ctico-cat%C3%A1logo-r%C3%A1pido-sin-stock-viejo">caso práctico</a> en tu rama.</td>
+</tr>
+<tr>
+<td>Sustentaciones</td>
+<td>Pasas por turnos (7 min): demo de la pila, explicación del caso y preguntas. Mientras esperas, sigues avanzando. Último <code>git push</code>: al terminar este bloque.</td>
+</tr>
+<tr>
+<td>Retroalimentación y cierre</td>
+<td>Resultados generales y errores frecuentes.</td>
+</tr>
+</tbody>
+</table>
+<h2>📚 Alcance evaluado: optimización, producción y calidad</h2>
+<p>Todo lo que se evalúa ya existe en la rama <code>semana-14</code> (y en <code>semana-15</code>, que es la misma más <code>EVALUACION-U3.md</code>). Lo construiste tú en estas semanas:</p>
+<table>
+<thead>
+<tr>
+<th align="center">Semana</th>
+<th>Lo que aporta al producto</th>
+<th>Lo que se evalúa hoy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">13</td>
+<td>Caché con Redis (<code>CacheConfig</code>, <code>CategoriaCacheConfig</code>, <code>VentaCacheConfig</code>), JSON del tipo exacto, TTL por caché, <code>transactionAware</code>, <code>CacheErrorHandler</code>; perfil <code>prod</code>; Dockerfile multi-etapa del backend y del frontend; nginx como proxy de <code>/api</code>; <code>deploy/compose.yml</code>; bundle inicial de 503 a 344 kB</td>
+<td>Una caché nueva con invalidación correcta, medida antes y después; configuración de producción y despliegue en un comando</td>
+</tr>
+<tr>
+<td align="center">14</td>
+<td><code>*Test</code> (Surefire, sin Oracle) y <code>*IT</code> (Failsafe, con Oracle), <code>FlujoVentaIT</code> y <code>ErroresHttpIT</code> con <code>RestTestClient</code>, JaCoCo con umbral 80 % / 55 %, 415 y 500 uniformes, E2E con Playwright y axe-core, <code>idValidoGuard</code>, 503 JSON de nginx, <code>deploy/smoke.sh</code>, CI en GitHub Actions</td>
+<td>Una <code>*IT</code> y un E2E nuevos que fallan sin el cambio; la prueba de humo ampliada; el pipeline en verde</td>
+</tr>
+</tbody>
+</table>
+<p>Tu punto de partida, medido en la rama <code>semana-14</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Comando</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unitarias del backend</td>
+<td><code>./mvnw test</code></td>
+<td><code>Tests run: 104, Failures: 0, Errors: 0, Skipped: 0</code> (sin Oracle)</td>
+</tr>
+<tr>
+<td>Integración y cobertura</td>
+<td><code>./mvnw verify</code></td>
+<td><code>Tests run: 20</code> en 8 clases <code>*IT</code>, <code>All coverage checks have been met</code>, <code>BUILD SUCCESS</code> (líneas 85.8 %, ramas 60.3 %)</td>
+</tr>
+<tr>
+<td>Unitarias de la SPA</td>
+<td><code>npx ng test --watch=false</code></td>
+<td>126 pruebas en 24 archivos</td>
+</tr>
+<tr>
+<td>E2E</td>
+<td><code>E2E_BASE_URL=http://localhost:8088 npm run e2e</code></td>
+<td><code>14 passed</code></td>
+</tr>
+<tr>
+<td>Prueba de humo</td>
+<td><code>cd deploy &amp;&amp; ./smoke.sh</code></td>
+<td><code>Resultado: 14 OK, 0 con falla</code> y código de salida 0</td>
+</tr>
+</tbody>
+</table>
+<h3>Diagrama del despliegue y de la calidad</h3>
+<p>La pila de producción (arriba) y las redes de seguridad que la vigilan (abajo). Solo el puerto 8088 está publicado; el backend, Oracle y Redis viven en la red interna de Compose.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart LR
+    subgraph pila["deploy/compose.yml · proyecto sales-prod"]
+        direction LR
+        N["frontend · nginx:1.27-alpine&lt;br/&gt;SPA + proxy /api · 8088"]
+        B["backend · Spring Boot&lt;br/&gt;perfil prod · usuario sales"]
+        O[("oracle&lt;br/&gt;gvenzl/oracle-free:23-slim")]
+        R[("redis:7.4-alpine&lt;br/&gt;64 MB · allkeys-lru")]
+        S["secrets&lt;br/&gt;jwt-private.pem · jwt-public.pem"]
+        N --&gt;|"/api/ → http://backend:8080"| B
+        B --&gt;|"JDBC · Hikari sales-pool"| O
+        B --&gt;|"caché sales::*"| R
+        S -.-&gt;|"/run/secrets"| B
+    end
+    U["Navegador"] --&gt;|"http://localhost:8088"| N
+    subgraph calidad["Redes de seguridad"]
+        direction TB
+        T["*Test · Surefire&lt;br/&gt;./mvnw test"]
+        I["*IT · Failsafe + JaCoCo&lt;br/&gt;./mvnw verify"]
+        E["E2E · Playwright + axe&lt;br/&gt;npm run e2e"]
+        SM["deploy/smoke.sh&lt;br/&gt;después de cada despliegue"]
+        CI["GitHub Actions · CI&lt;br/&gt;en cada pull request"]
+    end
+    CI --&gt; T
+    CI --&gt; I
+    E --&gt;|"Chrome"| N
+    SM --&gt;|"curl + docker compose exec"| N
+    SM -.-&gt;|"readiness · redis-cli"| B
+</code></pre></div></div>
+<p>El orden de arranque lo deciden los <em>healthchecks</em>: <code>oracle</code> y <code>redis</code> <em>healthy</em> → <code>backend</code> (listo cuando <code>/actuator/health/readiness</code> responde, es decir, la app arrancó y Oracle contesta; Redis <strong>no</strong> está en ese grupo) → <code>frontend</code>.</p>
+<h3>Diagrama de clases del alcance de la U3</h3>
+<p>Las piezas de caché, errores y pruebas que vas a tocar o imitar hoy. Los controladores, DTO y mappers se omiten; están en los <a href="/271-LP2-corp-sales/curso/diagramas.html#3-diagrama-de-clases--backend">diagramas globales</a>.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    namespace raiz {
+        class CacheConfig {
+            &lt;&lt;Configuration EnableCaching&gt;&gt;
+            +reglasComunesDeCache() RedisCacheManagerBuilderCustomizer
+            +errorHandler() CacheErrorHandler
+        }
+    }
+    namespace catalogo {
+        class CategoriaCacheConfig {
+            &lt;&lt;Configuration&gt;&gt;
+            +cachesDeCategoria(Duration ttlLista, Duration ttlPorId) RedisCacheManagerBuilderCustomizer
+            ~json(JsonMapper m, JavaType t, Duration ttl)$ RedisCacheConfiguration
+        }
+        class CategoriaServiceImpl {
+            &lt;&lt;Service&gt;&gt;
+            +listar() List~CategoriaResponse~
+            +obtener(Long id) CategoriaResponse
+            +crear(CategoriaRequest r) CategoriaResponse
+            +actualizar(Long id, CategoriaRequest r) CategoriaResponse
+            +eliminar(Long id) void
+        }
+        class ProductoServiceImpl {
+            &lt;&lt;Service&gt;&gt;
+            +buscar(String q, Long categoriaId, Pageable p) PaginaResponse
+            +obtener(Long id) ProductoResponse
+            +listarStockBajo(int umbral) List~ProductoResponse~
+            +descontarStock(Long id, Integer cantidad) void
+            +reponerStock(Long id, Integer cantidad) void
+        }
+    }
+    namespace ventas {
+        class VentaCacheConfig {
+            &lt;&lt;Configuration&gt;&gt;
+            +cacheDelReporte(Duration ttl) RedisCacheManagerBuilderCustomizer
+        }
+        class VentaServiceImpl {
+            &lt;&lt;Service&gt;&gt;
+            +crear(VentaRequest r, String vendedor) VentaResponse
+            +anular(Long id) VentaResponse
+            +reporte(LocalDate desde, LocalDate hasta) VentaReporte
+        }
+    }
+    namespace exception {
+        class GlobalExceptionHandler {
+            &lt;&lt;RestControllerAdvice&gt;&gt;
+            +handleMediaType() 415
+            +handleAccessDenied() 403
+            +handleInesperado() 500 con traza
+        }
+    }
+    namespace pruebas {
+        class CategoriaCacheTest {
+            &lt;&lt;SpringJUnitConfig&gt;&gt;
+            ConcurrentMapCacheManager
+        }
+        class FlujoVentaIT {
+            &lt;&lt;SpringBootTest RANDOM_PORT&gt;&gt;
+            RestTestClient + JdbcTemplate
+        }
+        class ApiDePrueba {
+            &lt;&lt;utilidad&gt;&gt;
+            +login(RestTestClient c, String usuario)$ String
+        }
+    }
+    class RedisCacheManager {
+        &lt;&lt;Spring&gt;&gt;
+        categorias · categoria · reporte-ventas
+    }
+
+    CacheConfig ..&gt; RedisCacheManager : reglas comunes
+    CategoriaCacheConfig ..&gt; RedisCacheManager : 2 cachés
+    VentaCacheConfig ..&gt; RedisCacheManager : 1 caché
+    CategoriaServiceImpl ..&gt; RedisCacheManager : Cacheable y CacheEvict
+    VentaServiceImpl ..&gt; RedisCacheManager : reporte-ventas
+    VentaServiceImpl --&gt; ProductoServiceImpl : descontarStock y reponerStock
+    CategoriaCacheTest ..&gt; CategoriaServiceImpl : proxy con caché en memoria
+    FlujoVentaIT ..&gt; ApiDePrueba : login real
+    FlujoVentaIT ..&gt; GlobalExceptionHandler : 403 y 409 uniformes
+</code></pre></div></div>
+<p>Fíjate en la flecha <code>VentaServiceImpl --&gt; ProductoServiceImpl</code>: el módulo <code>ventas</code> <strong>cambia el stock</strong> llamando a la API pública de <code>catalogo</code>. Esa es la puerta por la que hoy llegará la invalidación, sin que <code>ventas</code> sepa que existe una caché de productos.</p>
+<h3>Diagrama de secuencia: una venta invalida la caché del producto (después del commit)</h3>
+<p>Es el flujo central del caso. El evict se <strong>registra</strong> cuando termina <code>descontarStock</code>, pero Redis solo lo <strong>ejecuta</strong> cuando la transacción de la venta hace <code>COMMIT</code> (<code>transactionAware()</code>). Si la venta termina en <em>rollback</em>, la caché no se toca, porque el dato tampoco cambió.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor V as Vendedor (SPA)
+    participant N as nginx
+    participant VS as VentaServiceImpl
+    participant PX as Proxy de caché
+    participant PS as ProductoServiceImpl
+    participant O as Oracle
+    participant R as Redis
+
+    Note over R: sales::producto::1 = {"stock":120,...}
+    V-&gt;&gt;N: POST /api/v1/ventas {"detalles":[{"productoId":1,"cantidad":2}]}
+    N-&gt;&gt;VS: crear(request, "vendedor")  (BEGIN)
+    VS-&gt;&gt;PX: descontarStock(1, 2)
+    PX-&gt;&gt;PS: descontarStock(1, 2)
+    PS-&gt;&gt;O: SELECT producto 1
+    alt stock suficiente
+        PS--&gt;&gt;PX: ok (stock 118 en memoria)
+        PX-&gt;&gt;PX: registra evict producto[1] y stock-bajo (afterCommit)
+        VS-&gt;&gt;O: INSERT VENTAS y DETALLE_VENTAS, UPDATE PRODUCTOS (COMMIT)
+        PX-&gt;&gt;R: DEL sales::producto::1 y sales::stock-bajo::*
+        VS--&gt;&gt;V: 201 Venta N.º ...
+        V-&gt;&gt;N: GET /api/v1/productos/1
+        N-&gt;&gt;PX: obtener(1): fallo en Redis
+        PX-&gt;&gt;PS: consulta real a la base
+        PS-&gt;&gt;O: SELECT
+        PX-&gt;&gt;R: SET sales::producto::1 {"stock":118,...}
+        PX--&gt;&gt;V: 200 stock 118
+    else stock insuficiente
+        PS--&gt;&gt;VS: StockInsuficienteException
+        VS-&gt;&gt;O: ROLLBACK
+        Note over PX,R: no hay evict: la clave sigue y el stock tampoco cambió
+        VS--&gt;&gt;V: 409 "Stock insuficiente para Agua mineral 625 ml: disponible 120, solicitado 999"
+    end
+</code></pre></div></div>
+<!-- gen:enlaces -->
+<blockquote>
+<p>[!TIP]
+<strong>Explicación interactiva de la semana 15:</strong> <a href="https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-15/">ábrela en GitHub Pages</a>
+o, si clonaste el repositorio, con doble clic en <a href="/271-LP2-corp-sales/interactivo/semana-15/index.html"><code>docs/interactivo/semana-15/index.html</code></a>.</p>
+</blockquote>
+<!-- /gen:enlaces -->
+<h2>🧩 Caso práctico: catálogo rápido sin stock viejo</h2>
+<h3>Contexto</h3>
+<p>El minimarket abrió una segunda caja y la pantalla de productos se volvió la más usada del sistema: cada vez que una cajera elige un producto o el administrador lo revisa, el backend va a Oracle por <code>GET /api/v1/productos/{id}</code>, y cada pantalla de productos pide además <code>GET /api/v1/productos/stock-bajo</code>. La gerencia te pide:</p>
+<ol>
+<li>Que esas dos lecturas salgan de <strong>Redis</strong>, como ya salen las categorías y el reporte.</li>
+<li>Una condición innegociable: <strong>ningún</strong> cliente puede ver un <strong>stock o un precio viejo</strong> después de una venta, una anulación, una edición del producto o un cambio de nombre de su categoría.</li>
+<li>Pruebas de que la mejora sirve (mediciones) y de que no rompe nada (pruebas automáticas, prueba de humo y CI), listas para que el equipo de operaciones las repita después de cada despliegue.</li>
+</ol>
+<p>El trabajo principal está en <code>sales-backend</code> (caché e invalidación), en <code>deploy/</code> (producción y prueba de humo) y en <code>sales-frontend/e2e/</code> (E2E). <strong>No hay endpoints nuevos ni pantallas nuevas.</strong></p>
+<h3>Punto de partida</h3>
+<p>La rama <code>semana-15</code> es la <code>semana-14</code> sin cambios en el código, más el archivo <code>EVALUACION-U3.md</code>. Parte de ella:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git fetch origin
+git switch <span class="nt">-c</span> evaluacion-u3-&lt;tu-codigo&gt; origin/semana-15
+
+<span class="c"># Desarrollo</span>
+<span class="nb">cd </span>sales-backend
+docker compose <span class="nt">-f</span> compose-dev.yml up <span class="nt">-d</span>          <span class="c"># sales-oracle (healthy) + sales-redis</span>
+./mvnw verify                                    <span class="c"># 104 unitarias + 20 de integración, JaCoCo en verde</span>
+./mvnw spring-boot:run                           <span class="c"># en otra terminal: queda en el 8080</span>
+
+<span class="nb">cd</span> ../sales-frontend
+npm ci
+npx ng <span class="nb">test</span> <span class="nt">--watch</span><span class="o">=</span><span class="nb">false</span>                        <span class="c"># 126 pruebas en 24 archivos</span>
+
+<span class="c"># Producción (deja las imágenes construidas ANTES de la sesión: la primera vez tarda varios minutos)</span>
+<span class="nb">cd</span> ../deploy
+<span class="nb">cp</span> .env.example .env <span class="o">&amp;&amp;</span> ./generar-claves.sh      <span class="c"># solo la primera vez</span>
+docker compose up <span class="nt">-d</span> <span class="nt">--build</span> <span class="nt">--wait</span>              <span class="c"># los cuatro contenedores healthy</span>
+./smoke.sh                                       <span class="c"># Resultado: 14 OK, 0 con falla</span>
+<span class="nb">cd</span> ../sales-frontend <span class="o">&amp;&amp;</span> <span class="nv">E2E_BASE_URL</span><span class="o">=</span>http://localhost:8088 npm run e2e   <span class="c"># 14 passed</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!WARNING]
+Si alguna suite o la prueba de humo no están en verde <strong>antes</strong> de empezar, avisa al docente en el bloque de verificación. No empieces el caso sobre una base rota: no podrás distinguir tus errores de los que ya estaban. La primera construcción de las imágenes tardó <strong>487.7 s</strong> (backend) y <strong>231.6 s</strong> (frontend) en la máquina de referencia: hazla en casa.</p>
+</blockquote>
+<h3>Datos de prueba</h3>
+<p>No necesitas scripts nuevos. Los datos son los de <code>db/02_producto_categoria.sql</code> y <code>db/05_seguridad.sql</code>:</p>
+<table>
+<thead>
+<tr>
+<th align="center">Id</th>
+<th>Producto</th>
+<th align="right">Precio</th>
+<th>Categoría (id)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">1</td>
+<td>Agua mineral 625 ml</td>
+<td align="right">1.50</td>
+<td>Bebidas (1)</td>
+</tr>
+<tr>
+<td align="center">2</td>
+<td>Gaseosa 1.5 L</td>
+<td align="right">6.90</td>
+<td>Bebidas (1)</td>
+</tr>
+<tr>
+<td align="center">3</td>
+<td>Arroz extra 5 kg</td>
+<td align="right">22.50</td>
+<td>Abarrotes (2)</td>
+</tr>
+</tbody>
+</table>
+<p>Categorías: 1 Bebidas, 2 Abarrotes (<code>Arroz, azúcar, aceite y menestras</code>), 3 Limpieza, 4 Lácteos. Usuarios: <code>admin/admin123</code>, <code>supervisor/super123</code>, <code>vendedor/vende123</code>. El <strong>stock</strong> depende de cuántas ventas tenga tu base (las E2E y la prueba de humo dejan ventas ANULADAS como historial): por eso los criterios comparan <strong>antes y después</strong>, nunca un número fijo.</p>
+<h3>Requisitos</h3>
+<p>Cada requisito tiene un código (R1…R10) que usarás en tus commits, en el README y en las evidencias.</p>
+<p><strong>Caché e invalidación</strong> (módulo <code>catalogo</code>, sin dependencias nuevas)</p>
+<ul>
+<li><strong>R1. Cachés de lectura del producto.</strong> En <code>ProductoServiceImpl</code>:
+<ul>
+<li><code>obtener(id)</code> con <code>@Cacheable</code> en la caché <strong><code>producto</code></strong> (clave = <code>id</code>). Un 404 no se guarda (la excepción corta antes).</li>
+<li><code>listarStockBajo(umbral)</code> con <code>@Cacheable</code> en la caché <strong><code>stock-bajo</code></strong> (clave = <code>umbral</code>).</li>
+<li>Cada método deja un log <code>INFO</code> cuando va a la base, con el mismo estilo de categorías: <code>Obteniendo producto id={} - consulta real a la base</code> y <code>Listando stock bajo umbral={} - consulta real a la base</code>.</li>
+<li><code>buscar(...)</code> (la lista paginada) <strong>no</strong> se cachea. Lo justificas en el README (ver R4).</li>
+<li>Un <code>ProductoCacheConfig</code> en <code>catalogo/producto/service/</code> declara las dos cachés con su <code>RedisCacheManagerBuilderCustomizer</code>, prefijo <code>sales::</code>, sin <code>null</code>, JSON del <strong>tipo exacto</strong> (<code>ProductoResponse</code> y <code>List&lt;ProductoResponse&gt;</code>) y TTL configurable: <code>sales.cache.ttl.producto</code> (10 min) y <code>sales.cache.ttl.stock-bajo</code> (1 min) en <code>application.yml</code>. Recuerda que <code>CacheConfig</code> tiene <code>disableCreateOnMissingCache()</code>: una caché sin declarar es un error.</li>
+</ul>
+</li>
+<li><strong>R2. Invalidación correcta.</strong> Toda escritura que cambia lo que devuelven esas lecturas las invalida, <strong>dentro del módulo dueño del dato</strong>:
+<ul>
+<li><code>crear</code> → vacía <code>stock-bajo</code>.</li>
+<li><code>actualizar(id, ...)</code> y <code>eliminar(id)</code> → quitan <code>producto[id]</code> y vacían <code>stock-bajo</code>.</li>
+<li><code>descontarStock(id, ...)</code> y <code>reponerStock(id, ...)</code> (los llama <code>ventas</code> al registrar y anular) → quitan <code>producto[id]</code> y vacían <code>stock-bajo</code>. <code>VentaServiceImpl</code> <strong>no</strong> se modifica.</li>
+<li><code>CategoriaServiceImpl.actualizar</code> → además de lo que ya hace, vacía <code>producto</code> y <code>stock-bajo</code>, porque cada <code>ProductoResponse</code> lleva <strong>el nombre de su categoría</strong>.</li>
+<li>Una venta que termina en 409 <strong>no</strong> invalida nada (gracias a <code>transactionAware()</code>); lo compruebas en CA-04.</li>
+</ul>
+</li>
+<li><strong>R3. Pruebas de la caché sin Redis.</strong> <code>./mvnw test</code> sigue corriendo sin Redis ni Oracle:
+<ul>
+<li><code>ProductoCacheTest</code> (al estilo de <code>CategoriaCacheTest</code>, con <code>ConcurrentMapCacheManager</code>): <code>obtener</code> dos veces → un solo <code>findById</code>; <code>listarStockBajo(10)</code> dos veces → una sola consulta; tras <code>descontarStock</code> y tras <code>actualizar</code>, la siguiente lectura vuelve al repositorio; <code>buscar</code> no se cachea.</li>
+<li><code>ProductoCacheSerializacionTest</code> (al estilo de <code>CategoriaCacheSerializacionTest</code>): un <code>ProductoResponse</code> con precio <code>22.50</code> y su <code>categoria</code> ida y vuelta por el serializador de <code>ProductoCacheConfig</code> sin perder el tipo ni los decimales.</li>
+<li><code>CategoriaCacheTest</code> +1 caso: actualizar una categoría vacía la caché <code>producto</code>.</li>
+<li><code>ModularityTests</code> en verde.</li>
+</ul>
+</li>
+</ul>
+<p><strong>Medición</strong></p>
+<ul>
+<li><strong>R4. Antes y después, con números.</strong> Con el mismo jar en desarrollo (<code>--spring.cache.type=none</code> frente a Redis), mide para <code>GET /api/v1/productos/1</code> y <code>GET /api/v1/productos/stock-bajo?umbral=50</code>:
+<ul>
+<li>Sentencias SQL (líneas <code>Hibernate:</code> del log con <code>show-sql: true</code>) y líneas <code>consulta real a la base</code> en 10 peticiones seguidas.</li>
+<li>Carga con <code>ab -n 2000 -c 20</code> (o <code>hey</code>/<code>oha</code>): peticiones por segundo, p50, p95, p99 y <code>Failed requests</code>.</li>
+<li>En la pila de producción, tras correr la prueba de humo y las E2E: aciertos y fallos de <code>cache.gets</code> para <code>producto</code> y <code>stock-bajo</code> (ver R5).</li>
+<li>Una conclusión <strong>honesta</strong> en el README: ¿vale la pena cachear <code>stock-bajo</code> si cada venta la invalida? ¿Por qué no cacheaste <code>buscar</code>? Si un número no mejora, dilo y explica por qué.</li>
+</ul>
+</li>
+</ul>
+<p><strong>Producción</strong></p>
+<ul>
+<li><strong>R5. Configuración de producción.</strong> Sin abrir nada al público:
+<ul>
+<li><code>application-prod.yml</code>: expón <code>metrics</code> además de <code>health,info</code>. Sigue protegido por la regla <code>/actuator/**</code> → <code>hasRole(&quot;ADMIN&quot;)</code> de <code>SecurityConfig</code> y <strong>no</strong> es accesible desde fuera: nginx solo reenvía <code>/api/</code>.</li>
+<li><code>deploy/compose.yml</code>: las variables <code>SALES_CACHE_TTL_PRODUCTO</code> y <code>SALES_CACHE_TTL_STOCKBAJO</code> con sus valores por defecto (<code>10m</code> y <code>1m</code>), igual que la que ya existe para categorías.</li>
+<li>La pila se levanta con <strong>un solo comando</strong> (<code>docker compose up -d --build --wait</code>) y con <strong>Redis detenido</strong> la API sigue respondiendo (<code>CacheErrorHandler</code>): lo demuestras en CA-12.</li>
+</ul>
+</li>
+<li><strong>R6. Prueba de humo ampliada.</strong> En <code>deploy/smoke.sh</code>, sin agregar dependencias (solo <code>bash</code>, <code>curl</code>, <code>grep</code>, <code>sed</code> y <code>docker compose</code>):
+<ul>
+<li>En <code>[6]</code>, entre la venta y la anulación, un control nuevo: el stock del producto <strong>bajó exactamente 1</strong> tras la venta. Con el stock leído <strong>antes</strong> de la venta (que deja el producto en la caché), este control falla si la venta no invalidó la caché.</li>
+<li>Una sección <code>[7] Caché de productos</code> (solo si hay <code>docker compose</code>): tras un <code>GET /api/v1/productos/{id}</code>, la clave <code>sales::producto::{id}</code> existe en Redis con un TTL positivo (<code>docker compose exec -T redis redis-cli TTL ...</code>), y <code>cache.gets</code> con <code>name:producto</code> y <code>result:hit</code> es mayor que 0 (consultado <strong>dentro</strong> de la red con <code>docker compose exec -T backend wget -qO- --header &quot;Authorization: Bearer ...&quot;</code> y un login de ADMIN configurable con <code>SMOKE_ADMIN</code> y <code>SMOKE_CLAVE_ADMIN</code>).</li>
+<li>Sigue saliendo con código 0 si todo pasa y 1 si algo falla.</li>
+</ul>
+</li>
+</ul>
+<p><strong>Calidad</strong></p>
+<ul>
+<li><strong>R7. Prueba de integración.</strong> <code>integracion/ProductoCacheIT</code> (<code>@Tag(&quot;integracion&quot;)</code>, <code>RANDOM_PORT</code>, <code>RestTestClient</code>, <code>ApiDePrueba</code>), con limpieza en <code>@AfterEach</code> como <code>FlujoVentaIT</code>:
+<ul>
+<li><strong>Stock:</strong> ADMIN crea un producto con stock 8 → se lee su detalle y el stock bajo con umbral 10 (quedan en caché) → VENDEDOR vende 3 → el detalle dice 5 y el stock bajo también.</li>
+<li><strong>Categoría:</strong> se lee un producto → ADMIN renombra su categoría → el detalle del producto trae el nombre nuevo. El <code>@AfterEach</code> devuelve el nombre original.</li>
+<li>Las dos pruebas <strong>fallan</strong> si quitas el <code>@CacheEvict</code> correspondiente (lo demuestras en tus evidencias). <code>./mvnw verify</code> en verde, sin bajar los umbrales de JaCoCo.</li>
+</ul>
+</li>
+<li><strong>R8. Prueba E2E.</strong> <code>sales-frontend/e2e/catalogo-cache.spec.ts</code>, reutilizando <code>iniciarSesion</code>, <code>Api</code> y <code>urlApi</code> de <code>e2e/utilidades.ts</code> (agrega a <code>Api</code> lo que te falte: leer un producto, actualizarlo y registrar una venta):
+<ul>
+<li><strong>Precio:</strong> el ADMIN abre <code>/catalogo/productos/3/editar</code>, cambia el precio, guarda, vuelve a abrir el formulario y ve el precio nuevo. El <code>afterEach</code> devuelve el precio original por la API.</li>
+<li><strong>Stock:</strong> el ADMIN abre el formulario del producto 1 (el detalle queda en caché), una venta de 2 unidades se registra <strong>por la API</strong>, el ADMIN recarga la página y el campo Stock muestra 2 menos. El <code>afterEach</code> anula la venta.</li>
+<li>Selectores por rol y etiqueta (<code>getByLabel('Precio')</code>, <code>getByRole('button', { name: 'Guardar' })</code>), sin <code>waitForTimeout</code>. <code>npm run e2e</code> en verde <strong>dos veces seguidas</strong> contra la pila de producción.</li>
+</ul>
+</li>
+<li><strong>R9. Pipeline.</strong> Abre un <em>pull request</em> de <code>evaluacion-u3-&lt;tu-codigo&gt;</code> hacia la rama principal de <strong>tu</strong> repositorio. El <em>workflow</em> <code>CI</code> (jobs <code>Backend (Spring Boot + Oracle)</code> y <code>Frontend (Angular)</code>) termina en verde. Descarga el artefacto <code>backend-reportes</code> y cita la cobertura total de líneas y ramas de JaCoCo.</li>
+<li><strong>R10. Documentación y evidencias.</strong> Sección &quot;Caché de productos (evaluación U3)&quot; en <code>sales-backend/README.md</code> (cachés, claves, TTL, qué invalida cada escritura y por qué no se cachea <code>buscar</code>), la sección <code>[7]</code> en la ayuda de <code>deploy/smoke.sh</code>, una entrada en <code>CHANGELOG.md</code> y el archivo de evidencias según <a href="#-entregables">Entregables</a>.</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Orden sugerido para los 90 minutos:</strong> R1–R2 (25 min, compruébalos con <code>curl</code> y <code>redis-cli</code> antes de seguir) → R3 (15 min) → R7 (15 min) → R5–R6 (15 min, con la pila reconstruida) → R8 (15 min) → R4, R9 y R10 (lo que quede y el bloque de sustentaciones). Si no te alcanza el tiempo, <strong>una caché con invalidación correcta y su prueba que falla sin el evict</strong> vale más que todos los requisitos a medias. Una caché rápida que muestra stock viejo es un defecto, no una optimización.</p>
+</blockquote>
+<h3>Diagrama de clases esperado de la solución</h3>
+<p>Lo nuevo está marcado como <code>nuevo</code>; lo que cambia, como <code>cambia</code>. <code>VentaServiceImpl</code> y los controladores no cambian.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    namespace catalogo_producto {
+        class ProductoServiceImpl {
+            &lt;&lt;Service cambia&gt;&gt;
+            ~CACHE_POR_ID$ String = producto
+            ~CACHE_STOCK_BAJO$ String = stock-bajo
+            +obtener(Long id) ProductoResponse
+            +listarStockBajo(int umbral) List~ProductoResponse~
+            +crear(ProductoRequest r) ProductoResponse
+            +actualizar(Long id, ProductoRequest r) ProductoResponse
+            +eliminar(Long id) void
+            +descontarStock(Long id, Integer cantidad) void
+            +reponerStock(Long id, Integer cantidad) void
+        }
+        class ProductoCacheConfig {
+            &lt;&lt;Configuration nuevo&gt;&gt;
+            +cachesDeProducto(Duration ttlProducto, Duration ttlStockBajo) RedisCacheManagerBuilderCustomizer
+        }
+    }
+    namespace catalogo_categoria {
+        class CategoriaServiceImpl {
+            &lt;&lt;Service cambia&gt;&gt;
+            +actualizar(Long id, CategoriaRequest r) CategoriaResponse
+        }
+    }
+    namespace ventas {
+        class VentaServiceImpl {
+            &lt;&lt;Service sin cambios&gt;&gt;
+            +crear(VentaRequest r, String vendedor) VentaResponse
+            +anular(Long id) VentaResponse
+        }
+    }
+    namespace pruebas {
+        class ProductoCacheTest {
+            &lt;&lt;nuevo&gt;&gt;
+            ConcurrentMapCacheManager producto, stock-bajo
+        }
+        class ProductoCacheSerializacionTest {
+            &lt;&lt;nuevo&gt;&gt;
+        }
+        class ProductoCacheIT {
+            &lt;&lt;nuevo SpringBootTest&gt;&gt;
+            +ventaActualizaDetalleYStockBajo() void
+            +renombrarCategoriaActualizaProducto() void
+        }
+        class catalogo_cache_spec {
+            &lt;&lt;nuevo Playwright&gt;&gt;
+            precio y stock en el formulario
+        }
+        class smoke_sh {
+            &lt;&lt;cambia&gt;&gt;
+            control 6: el stock baja 1
+            seccion 7: Redis y cache.gets
+        }
+    }
+    class RedisCacheManager {
+        &lt;&lt;Spring&gt;&gt;
+        + producto · stock-bajo
+    }
+
+    ProductoCacheConfig ..&gt; RedisCacheManager : declara 2 cachés
+    ProductoServiceImpl ..&gt; RedisCacheManager : Cacheable y CacheEvict
+    CategoriaServiceImpl ..&gt; RedisCacheManager : evict producto y stock-bajo
+    VentaServiceImpl --&gt; ProductoServiceImpl : descontarStock y reponerStock
+    ProductoCacheTest ..&gt; ProductoServiceImpl
+    ProductoCacheSerializacionTest ..&gt; ProductoCacheConfig
+    ProductoCacheIT ..&gt; VentaServiceImpl : POST /ventas
+    ProductoCacheIT ..&gt; CategoriaServiceImpl : PUT /categorias
+    catalogo_cache_spec ..&gt; ProductoServiceImpl : GET y PUT /productos/id
+    smoke_sh ..&gt; RedisCacheManager : redis-cli TTL
+</code></pre></div></div>
+<h3>Criterios de aceptación</h3>
+<p>Ejecútalos <strong>en este orden</strong>. CA-01 a CA-07 en desarrollo (backend en el 8080 con <code>sales-redis</code> arriba); CA-08 a CA-16 con la pila de producción en el 8088. Los <code>timestamp</code>, los tiempos y los stocks cambian; el resto debe coincidir.</p>
+<blockquote>
+<p>[!TIP]
+Guárdalos en tu archivo de evidencias a medida que los compruebas (ver <a href="#-entregables">Entregables</a>). Para los <code>curl</code>, obtén los tokens una sola vez con el login (comandos al final de la tabla).</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th align="center">Requisito</th>
+<th>Dónde</th>
+<th>Acción</th>
+<th>Resultado esperado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CA-01</td>
+<td align="center">R1</td>
+<td>dev</td>
+<td><code>GET /api/v1/productos/1</code> dos veces como <code>vendedor</code></td>
+<td>200 las dos; <strong>un solo</strong> <code>Obteniendo producto id=1 - consulta real a la base</code> en el log; <code>redis-cli --scan --pattern 'sales::producto*'</code> → <code>sales::producto::1</code>, con <code>TTL</code> entre 1 y 600.</td>
+</tr>
+<tr>
+<td>CA-02</td>
+<td align="center">R1</td>
+<td>dev</td>
+<td><code>GET /api/v1/productos/stock-bajo?umbral=50</code> dos veces</td>
+<td>Un solo <code>Listando stock bajo umbral=50 - consulta real a la base</code>; existe <code>sales::stock-bajo::50</code> con <code>TTL</code> entre 1 y 60.</td>
+</tr>
+<tr>
+<td>CA-03</td>
+<td align="center">R2</td>
+<td>dev</td>
+<td>Con las dos claves en Redis: venta de 2 unidades del producto 1 como <code>vendedor</code></td>
+<td>201; las claves <code>sales::producto::1</code> y <code>sales::stock-bajo::50</code> <strong>desaparecen</strong>; <code>GET /productos/1</code> → stock = antes − 2 y otra <code>consulta real</code> en el log.</td>
+</tr>
+<tr>
+<td>CA-04</td>
+<td align="center">R2</td>
+<td>dev</td>
+<td><code>GET /productos/1</code> (vuelve a la caché) y luego una venta de dos líneas: producto 1 × 1 y producto 3 × 999</td>
+<td>409 <code>Stock insuficiente para Arroz extra 5 kg: disponible …, solicitado 999</code>; <code>sales::producto::1</code> <strong>sigue</strong> en Redis (el <em>rollback</em> no invalida) y su stock no cambió.</td>
+</tr>
+<tr>
+<td>CA-05</td>
+<td align="center">R2</td>
+<td>dev</td>
+<td><code>GET /productos/3</code>; <code>PUT /productos/3</code> como <code>admin</code> con precio <code>23.50</code>; <code>GET /productos/3</code></td>
+<td>El segundo <code>GET</code> devuelve <code>&quot;precio&quot;:23.5</code>. Devuelve el precio a <code>22.50</code> al terminar.</td>
+</tr>
+<tr>
+<td>CA-06</td>
+<td align="center">R2</td>
+<td>dev</td>
+<td><code>GET /productos/3</code>; <code>PUT /categorias/2</code> con nombre <code>Abarrotes y menestras</code>; <code>GET /productos/3</code></td>
+<td><code>&quot;categoria&quot;:{&quot;id&quot;:2,&quot;nombre&quot;:&quot;Abarrotes y menestras&quot;}</code>. Devuelve el nombre <code>Abarrotes</code> al terminar.</td>
+</tr>
+<tr>
+<td>CA-07</td>
+<td align="center">R3, R7</td>
+<td>terminal</td>
+<td><code>./mvnw clean verify</code></td>
+<td>Más de 104 unitarias y más de 20 de integración, 0 fallos; <code>ModularityTests</code> pasa; <code>All coverage checks have been met</code>; <code>BUILD SUCCESS</code>.</td>
+</tr>
+<tr>
+<td>CA-08</td>
+<td align="center">R5</td>
+<td><code>deploy/</code></td>
+<td><code>docker compose up -d --build --wait</code> y <code>docker compose ps</code></td>
+<td>Los cuatro servicios <code>(healthy)</code>; solo <code>0.0.0.0:8088-&gt;80/tcp</code> publicado.</td>
+</tr>
+<tr>
+<td>CA-09</td>
+<td align="center">R5</td>
+<td><code>deploy/</code></td>
+<td><code>cache.gets</code> de <code>producto</code> desde dentro de la red, con y sin token de ADMIN</td>
+<td>Con token: 200 y un JSON con <code>&quot;name&quot;:&quot;cache.gets&quot;</code> y <code>measurements</code>. Sin token: 401. Desde fuera, <code>curl -s http://localhost:8088/actuator/metrics</code> devuelve el <code>index.html</code> de la SPA, <strong>no</strong> métricas.</td>
+</tr>
+<tr>
+<td>CA-10</td>
+<td align="center">R6</td>
+<td><code>deploy/</code></td>
+<td><code>./smoke.sh; echo $?</code></td>
+<td><code>Resultado: 17 OK, 0 con falla</code> y <code>0</code>.</td>
+</tr>
+<tr>
+<td>CA-11</td>
+<td align="center">R6, R7</td>
+<td>rama de práctica</td>
+<td>Comenta el <code>@CacheEvict</code> de <code>descontarStock</code>, reconstruye y repite <code>./smoke.sh</code> y <code>./mvnw verify -Dit.test=ProductoCacheIT</code></td>
+<td>El control nuevo de <code>[6]</code> dice <code>FALLA</code> y el script sale con <code>1</code>; <code>ProductoCacheIT</code> falla con el stock viejo. Vuelve a poner el evict.</td>
+</tr>
+<tr>
+<td>CA-12</td>
+<td align="center">R5</td>
+<td><code>deploy/</code></td>
+<td><code>docker compose stop redis</code>; <code>GET /api/v1/productos/1</code> por el 8088; <code>docker compose start redis</code></td>
+<td>200 (más lento); en <code>docker compose logs backend</code>, el <code>WARN</code> <code>Caché 'producto' no disponible al leer 1: ... Se consulta la base.</code> El smoke marca <code>redis</code> y <code>[7]</code> con <code>FALLA</code>, pero <code>[3]</code> a <code>[6]</code> pasan.</td>
+</tr>
+<tr>
+<td>CA-13</td>
+<td align="center">R8</td>
+<td>terminal</td>
+<td><code>E2E_BASE_URL=http://localhost:8088 npm run e2e</code>, dos veces seguidas</td>
+<td><code>16 passed</code> las dos veces; el precio del producto 3 y el stock del producto 1 quedan como estaban.</td>
+</tr>
+<tr>
+<td>CA-14</td>
+<td align="center">R8</td>
+<td>rama de práctica</td>
+<td>Cambia el evict de <code>actualizar</code> por <code>@CacheEvict(CACHE_POR_ID)</code> <strong>sin</strong> <code>key</code>, reconstruye y corre solo <code>catalogo-cache.spec.ts</code></td>
+<td>La prueba del precio falla: el formulario muestra el precio viejo. Explica por qué (ver <a href="#-te-atascaste">¿Te atascaste?</a>). Vuelve a poner <code>key = &quot;#id&quot;</code>.</td>
+</tr>
+<tr>
+<td>CA-15</td>
+<td align="center">R4</td>
+<td>dev y <code>deploy/</code></td>
+<td>Tu script de medición y <code>cache.gets</code> tras CA-10 y CA-13</td>
+<td>Una tabla con SQL, <code>consulta real</code>, req/s y percentiles, sin y con caché, y los aciertos/fallos de producción.</td>
+</tr>
+<tr>
+<td>CA-16</td>
+<td align="center">R9</td>
+<td>GitHub</td>
+<td><em>Pull request</em> de tu rama</td>
+<td>Los dos jobs de <code>CI</code> en verde; el artefacto <code>backend-reportes</code> con el <code>index.html</code> de JaCoCo.</td>
+</tr>
+</tbody>
+</table>
+<details>
+<summary><b>Comandos de los criterios con <code>curl</code>, <code>redis-cli</code> y <code>docker compose</code></b></summary>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="nv">API</span><span class="o">=</span>http://localhost:8080          <span class="c"># CA-01 a CA-07; en producción: API=http://localhost:8088</span>
+login<span class="o">()</span> <span class="o">{</span>   <span class="c"># login &lt;usuario&gt; &lt;contraseña&gt;  -&gt; imprime el accessToken</span>
+  curl <span class="nt">-s</span> <span class="nt">-X</span> POST <span class="nv">$API</span>/api/v1/auth/login <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+    <span class="nt">-d</span> <span class="s2">"{</span><span class="se">\"</span><span class="s2">username</span><span class="se">\"</span><span class="s2">:</span><span class="se">\"</span><span class="nv">$1</span><span class="se">\"</span><span class="s2">,</span><span class="se">\"</span><span class="s2">password</span><span class="se">\"</span><span class="s2">:</span><span class="se">\"</span><span class="nv">$2</span><span class="se">\"</span><span class="s2">}"</span> | jq <span class="nt">-r</span> .accessToken
+<span class="o">}</span>
+<span class="nv">TOKEN_V</span><span class="o">=</span><span class="si">$(</span>login vendedor vende123<span class="si">)</span>
+<span class="nv">TOKEN_A</span><span class="o">=</span><span class="si">$(</span>login admin admin123<span class="si">)</span>
+
+<span class="c"># CA-01</span>
+curl <span class="nt">-s</span> <span class="nv">$API</span>/api/v1/productos/1 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_V</span><span class="s2">"</span>
+curl <span class="nt">-s</span> <span class="nv">$API</span>/api/v1/productos/1 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_V</span><span class="s2">"</span>
+docker <span class="nb">exec </span>sales-redis redis-cli <span class="nt">--scan</span> <span class="nt">--pattern</span> <span class="s1">'sales::producto*'</span>
+docker <span class="nb">exec </span>sales-redis redis-cli TTL <span class="s1">'sales::producto::1'</span>
+
+<span class="c"># CA-02</span>
+curl <span class="nt">-s</span> <span class="s2">"</span><span class="nv">$API</span><span class="s2">/api/v1/productos/stock-bajo?umbral=50"</span> <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_V</span><span class="s2">"</span>
+docker <span class="nb">exec </span>sales-redis redis-cli TTL <span class="s1">'sales::stock-bajo::50'</span>
+
+<span class="c"># CA-03</span>
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> POST <span class="nv">$API</span>/api/v1/ventas <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_V</span><span class="s2">"</span> <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="nt">-d</span> <span class="s1">'{"detalles":[{"productoId":1,"cantidad":2}]}'</span>
+docker <span class="nb">exec </span>sales-redis redis-cli <span class="nt">--scan</span> <span class="nt">--pattern</span> <span class="s1">'sales::*'</span>
+
+<span class="c"># CA-04</span>
+curl <span class="nt">-s</span> <span class="nv">$API</span>/api/v1/productos/1 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_V</span><span class="s2">"</span> <span class="o">&gt;</span> /dev/null
+curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="nt">-X</span> POST <span class="nv">$API</span>/api/v1/ventas <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_V</span><span class="s2">"</span> <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"detalles":[{"productoId":1,"cantidad":1},{"productoId":3,"cantidad":999}]}'</span>
+docker <span class="nb">exec </span>sales-redis redis-cli <span class="nt">--scan</span> <span class="nt">--pattern</span> <span class="s1">'sales::producto*'</span>     <span class="c"># sales::producto::1 sigue</span>
+
+<span class="c"># CA-06 (y deshacerlo)</span>
+curl <span class="nt">-s</span> <span class="nt">-X</span> PUT <span class="nv">$API</span>/api/v1/categorias/2 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_A</span><span class="s2">"</span> <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"nombre":"Abarrotes y menestras","descripcion":"Arroz, azúcar, aceite y menestras"}'</span>
+curl <span class="nt">-s</span> <span class="nv">$API</span>/api/v1/productos/3 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_V</span><span class="s2">"</span>
+curl <span class="nt">-s</span> <span class="nt">-X</span> PUT <span class="nv">$API</span>/api/v1/categorias/2 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_A</span><span class="s2">"</span> <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"nombre":"Abarrotes","descripcion":"Arroz, azúcar, aceite y menestras"}'</span>
+</code></pre></div></div>
+<p>En la pila de producción (desde <code>deploy/</code>, con <code>API=http://localhost:8088</code> y los tokens obtenidos de nuevo):</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># CA-09: dentro de la red de compose (el backend no tiene puerto publicado)</span>
+docker compose <span class="nb">exec</span> <span class="nt">-T</span> backend wget <span class="nt">-qO-</span> <span class="nt">--header</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_A</span><span class="s2">"</span> <span class="se">\</span>
+  <span class="s1">'http://localhost:8080/actuator/metrics/cache.gets?tag=name:producto&amp;tag=result:hit'</span>
+docker compose <span class="nb">exec</span> <span class="nt">-T</span> backend wget <span class="nt">-qO-</span> <span class="s1">'http://localhost:8080/actuator/metrics'</span><span class="p">;</span> <span class="nb">echo</span> <span class="nv">$?</span>   <span class="c"># error 401 y salida 1</span>
+curl <span class="nt">-s</span> http://localhost:8088/actuator/metrics | <span class="nb">grep</span> <span class="nt">-o</span> <span class="s1">'&lt;title&gt;.*&lt;/title&gt;'</span>                       <span class="c"># la SPA</span>
+
+<span class="c"># CA-12</span>
+docker compose stop redis
+curl <span class="nt">-s</span> <span class="nt">-o</span> /dev/null <span class="nt">-w</span> <span class="s1">'%{http_code} %{time_total}s\n'</span> <span class="nv">$API</span>/api/v1/productos/1 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN_V</span><span class="s2">"</span>
+docker compose logs backend | <span class="nb">grep</span> <span class="s2">"no disponible"</span>
+docker compose start redis
+</code></pre></div></div>
+<p>En la semana 13, <code>cache.gets</code> respondió así para categorías (9 aciertos y 1 fallo en 10 <code>GET</code>); el tuyo tendrá la misma forma con <code>producto</code>:</p>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"availableTags"</span><span class="p">:[{</span><span class="nl">"tag"</span><span class="p">:</span><span class="s2">"cache.manager"</span><span class="p">,</span><span class="nl">"values"</span><span class="p">:[</span><span class="s2">"cacheManager"</span><span class="p">]},{</span><span class="nl">"tag"</span><span class="p">:</span><span class="s2">"cache"</span><span class="p">,</span><span class="nl">"values"</span><span class="p">:[</span><span class="s2">"categorias"</span><span class="p">]}],</span><span class="nl">"description"</span><span class="p">:</span><span class="s2">"The number of times cache lookup methods have returned a cached (hit) or uncached (newly loaded or null) value (miss)."</span><span class="p">,</span><span class="nl">"measurements"</span><span class="p">:[{</span><span class="nl">"statistic"</span><span class="p">:</span><span class="s2">"COUNT"</span><span class="p">,</span><span class="nl">"value"</span><span class="p">:</span><span class="mf">9.0</span><span class="p">}],</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"cache.gets"</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+<p>El filtro de la URL es <code>tag=name:...</code>, aunque la respuesta liste la etiqueta como <code>cache</code>. Con <code>tag=cache:producto</code> no encuentra nada.</p>
+</details>
+<blockquote>
+<p>[!NOTE]
+Fíjate por qué la prueba de humo de la semana 14 <strong>no</strong> detectaba el error de CA-11: lee el stock antes de la venta y después de la <strong>anulación</strong>. Si ninguna de las dos operaciones invalida, lee dos veces el mismo valor cacheado y &quot;pasa&quot;; si solo falta el evict de <code>descontarStock</code>, la anulación limpia la clave y el número final vuelve a coincidir. Con lo mismo se explica que <code>FlujoVentaIT</code> tampoco lo detecte: su primer <code>GET</code> del producto ocurre <strong>después</strong> de la venta. Una prueba de caché tiene que <strong>calentar</strong> la caché antes de escribir.</p>
+</blockquote>
+<h2>📦 Entregables</h2>
+<p>Todo va en <strong>tu repositorio</strong>, en la rama <code>evaluacion-u3-&lt;tu-codigo&gt;</code>, con el último <code>git push</code> antes de que termine el bloque de sustentaciones, y un <em>pull request</em> abierto (R9).</p>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>Código</strong>: <code>ProductoServiceImpl</code>, <code>ProductoCacheConfig</code>, <code>CategoriaServiceImpl</code>, <code>application.yml</code>, <code>application-prod.yml</code> y <code>deploy/compose.yml</code> (R1, R2, R5).</li>
+<li><input type="checkbox" disabled="" /> <strong>Pruebas</strong> nuevas en verde: <code>ProductoCacheTest</code>, <code>ProductoCacheSerializacionTest</code>, el caso nuevo de <code>CategoriaCacheTest</code>, <code>ProductoCacheIT</code> y <code>e2e/catalogo-cache.spec.ts</code> (R3, R7, R8).</li>
+<li><input type="checkbox" disabled="" /> <strong>Prueba de humo</strong> ampliada: <code>deploy/smoke.sh</code> con el control nuevo de <code>[6]</code> y la sección <code>[7]</code> (R6).</li>
+<li><input type="checkbox" disabled="" /> <strong>Script de medición</strong> en <code>sales-backend/scripts/medir-cache.sh</code> (o el nombre que elijas, citado en el README) que cualquiera pueda repetir (R4).</li>
+<li><input type="checkbox" disabled="" /> <strong>Commits pequeños y descriptivos</strong>, al menos uno por grupo de requisitos, con el código del requisito. Ejemplo: <code>R2: invalida producto y stock-bajo al descontar y reponer stock</code>. Un único commit al final con todo <strong>no</strong> cuenta como evidencia de proceso.</li>
+<li><input type="checkbox" disabled="" /> <strong>README y CHANGELOG</strong> según R10.</li>
+<li><input type="checkbox" disabled="" /> <strong>Evidencias</strong> en <code>EVIDENCIAS-evaluacion-u3.md</code> (raíz del repositorio):
+<ul>
+<li>Resumen de <code>./mvnw verify</code> (<code>Tests run</code> de Surefire y de Failsafe, <code>All coverage checks have been met</code>, <code>BUILD SUCCESS</code>) y la cobertura total de líneas y ramas.</li>
+<li>Salida real de CA-01, CA-03, CA-04, CA-06 y CA-09.</li>
+<li>La tabla de mediciones de R4 (CA-15) con tu conclusión.</li>
+<li>Salida completa de <code>./smoke.sh</code> en verde (CA-10) y de la versión que falla sin el evict (CA-11).</li>
+<li>Salida de <code>npm run e2e</code> (CA-13) y de la prueba que falla en CA-14.</li>
+<li>Captura de los <em>checks</em> del <em>pull request</em> y enlace a la ejecución de GitHub Actions (CA-16).</li>
+<li>Si algo no funciona, <strong>dilo</strong>: qué falla, qué intentaste y qué harías. Vale más que esconderlo.</li>
+</ul>
+</li>
+</ul>
+<h2>📊 Rúbrica</h2>
+<p>Cada criterio se califica en un nivel (A = 20, B = 15, C = 10, D = 5 puntos; 0 si no se presenta). La nota es la suma de <code>peso / 100 × puntos del nivel</code>, sobre 20. La columna <strong>Máx.</strong> muestra cuánto aporta cada criterio si alcanzas el nivel A.</p>
+<table>
+<thead>
+<tr>
+<th>Criterio</th>
+<th align="right">Peso</th>
+<th align="right">Máx.</th>
+<th>A · 20</th>
+<th>B · 15</th>
+<th>C · 10</th>
+<th>D · 5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Caché e invalidación correcta (R1, R2)</td>
+<td align="right">20</td>
+<td align="right">4.0</td>
+<td>Dos cachés declaradas en su módulo con JSON del tipo exacto y TTL configurable. Todas las escrituras invalidan lo que corresponde, incluida la categoría; el 409 no invalida. Pasan CA-01 a CA-06.</td>
+<td>Funciona, pero falta invalidar en un caso secundario (crear, eliminar o la categoría).</td>
+<td>Falta el evict de <code>descontarStock</code> o <code>reponerStock</code> (hay stock viejo visible), o la caché se declaró fuera de su módulo.</td>
+<td>Solo anotaciones sin declarar la caché, o la API falla con la caché activa.</td>
+</tr>
+<tr>
+<td>2. Medición y decisión (R4)</td>
+<td align="right">10</td>
+<td align="right">2.0</td>
+<td>Script repetible; SQL, <code>consulta real</code>, req/s y percentiles con y sin caché; aciertos y fallos en producción; conclusión honesta sobre <code>stock-bajo</code> y <code>buscar</code>.</td>
+<td>Mediciones correctas, pero sin carga concurrente o sin los datos de producción.</td>
+<td>Un solo número (por ejemplo, el tiempo de una petición) sin interpretación.</td>
+<td>Afirma que &quot;es más rápido&quot; sin medir.</td>
+</tr>
+<tr>
+<td>3. Producción y prueba de humo (R5, R6)</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td><code>metrics</code> expuesto solo a ADMIN y solo en la red interna; TTL por variable de entorno; pila en un comando; Redis caído no tumba la API. Smoke con <code>17 OK</code> que falla sin el evict. Pasan CA-08 a CA-12.</td>
+<td>Funciona, pero falta una variable de entorno o el control de <code>[7]</code> con <code>cache.gets</code>.</td>
+<td>El smoke no detecta el stock viejo, o se publicó el puerto del backend o Actuator al público.</td>
+<td>La pila no arranca o el smoke está en rojo.</td>
+</tr>
+<tr>
+<td>4. Pruebas del backend (R3, R7)</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td><code>ProductoCacheTest</code>, la serialización, el caso de categoría y <code>ProductoCacheIT</code> con sus dos escenarios; la IT calienta la caché antes de escribir y falla sin el evict; JaCoCo sin bajar el umbral. Pasa CA-07.</td>
+<td>Falta una de las pruebas pedidas o la IT no se demostró fallando.</td>
+<td>Pruebas que pasan con o sin el cambio (no calientan la caché), o se bajó el umbral.</td>
+<td>Sin pruebas nuevas o <code>./mvnw verify</code> en rojo.</td>
+</tr>
+<tr>
+<td>5. Prueba E2E (R8)</td>
+<td align="right">10</td>
+<td align="right">2.0</td>
+<td>Dos escenarios con datos por API y acciones por la pantalla, selectores accesibles, limpieza en <code>afterEach</code>; verde dos veces seguidas; falla sin el <code>key</code>. Pasan CA-13 y CA-14.</td>
+<td>Un escenario completo o los dos sin la demostración de CA-14.</td>
+<td>Usa <code>waitForTimeout</code>, selectores CSS o deja la base cambiada.</td>
+<td>No corre o rompe las 14 E2E anteriores.</td>
+</tr>
+<tr>
+<td>6. Pipeline, documentación y evidencias (R9, R10)</td>
+<td align="right">10</td>
+<td align="right">2.0</td>
+<td><em>Pull request</em> con el CI en verde y cobertura citada; README, CHANGELOG y evidencias completas con salidas reales; commits por requisito.</td>
+<td>Falta una parte de las evidencias o el CI tiene un job en rojo que explica.</td>
+<td>Evidencias sin salidas reales o un solo commit.</td>
+<td>Sin README ni evidencias.</td>
+</tr>
+<tr>
+<td>7. Demostración del Proyecto Integrador y sustentación</td>
+<td align="right">20</td>
+<td align="right">4.0</td>
+<td>En 2 minutos, demo sobre la pila de producción (ver guion). Explica y diagnostica en vivo con lenguaje técnico preciso; responde con su código abierto.</td>
+<td>Explica bien con pequeñas imprecisiones o la demo es en desarrollo.</td>
+<td>Explica parcialmente; duda en partes centrales de su propio código.</td>
+<td>No puede explicar lo que entregó.</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td align="right"><strong>100</strong></td>
+<td align="right"><strong>20.0</strong></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Guion del turno de sustentación (7 minutos):</strong></p>
+<ol>
+<li><strong>Demo (2 min).</strong> <code>docker compose ps</code> con los cuatro <em>healthy</em> → <code>./smoke.sh</code> en verde → en el navegador (<code>http://localhost:8088</code>), login como ADMIN, abre un producto, registra una venta en otra pestaña y recarga: el stock cambió.</li>
+<li><strong>Caso (2 min).</strong> Tu tabla de mediciones y tu conclusión; qué escritura invalida qué y por qué.</li>
+<li><strong>Preguntas y diagnóstico (3 min).</strong> El docente elige 2 o 3 <a href="#-preguntas-de-sustentaci%C3%B3n">preguntas</a> y un diagnóstico en vivo.</li>
+</ol>
+<p><strong>Subaspectos que el docente observa en la sustentación</strong> (criterio 7):</p>
+<table>
+<thead>
+<tr>
+<th>Subaspecto</th>
+<th>Qué se observa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Aporte individual</td>
+<td>Demuestras que <strong>tú</strong> escribiste lo que entregas: lo navegas, lo explicas y lo cambias.</td>
+</tr>
+<tr>
+<td>Comunicación y orden</td>
+<td>Claridad, estructura, tiempo y lenguaje técnico.</td>
+</tr>
+<tr>
+<td>Presentación personal y actitud</td>
+<td>Puntualidad, vestimenta adecuada, actitud profesional, honestidad y coherencia con los valores institucionales.</td>
+</tr>
+<tr>
+<td>Repositorio y estándares</td>
+<td>Rama, commits por requisito, <em>pull request</em>, README, CHANGELOG y topics académicos del repositorio (<a href="/271-LP2-corp-sales/proyecto-sello/">guía del Proyecto Sello</a>).</td>
+</tr>
+<tr>
+<td>Documentación</td>
+<td>README navegable y alineado con lo que muestras; la pila se levanta siguiendo solo el README.</td>
+</tr>
+<tr>
+<td>Pitch o demo ejecutiva</td>
+<td>En 30 segundos, qué problema resuelve el Sistema de Ventas y qué mejoró en esta unidad, antes de la demo.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>[!NOTE]
+El umbral de logro de la competencia en esta unidad es <strong>70 % de los estudiantes en nivel B o superior</strong> en cada criterio técnico (<a href="/271-LP2-corp-sales/proyecto-sello/matriz-competencias.html">matriz de competencias</a>). El <strong>10 % de evaluación de sesiones</strong> de la U3 sale de tus actividades autónomas y de los quizzes de las semanas 13 y 14. No se recupera hoy.</p>
+</blockquote>
+<h2>✅ Checklist previo</h2>
+<p>Hazlo <strong>antes</strong> de la sesión (en casa) y otra vez al llegar. El docente lo revisa en el bloque &quot;Verificación del producto&quot;. En la explicación interactiva tienes este mismo checklist con casillas que se guardan en tu navegador.</p>
+<p><strong>Ambiente</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>java -version</code> dice 21, <code>node -v</code> dice 22, <code>docker ps</code> funciona y <code>docker compose version</code> responde.</li>
+<li><input type="checkbox" disabled="" /> <code>docker compose -f compose-dev.yml up -d</code> deja <code>sales-oracle</code> <strong>(healthy)</strong> y <code>sales-redis</code>; <code>docker exec sales-redis redis-cli ping</code> responde <code>PONG</code>.</li>
+<li><input type="checkbox" disabled="" /> Tienes <code>jq</code> y <code>ab</code> (viene con Apache; en macOS ya está instalado) o una alternativa como <code>hey</code> u <code>oha</code>.</li>
+<li><input type="checkbox" disabled="" /> Si el 8080 está ocupado, sabes arrancar el backend en otro puerto y apuntar ahí tus <code>curl</code> y <code>E2E_API_URL</code>.</li>
+</ul>
+<p><strong>Pila de producción</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>deploy/.env</code> y <code>deploy/secrets/</code> existen (<code>cp .env.example .env &amp;&amp; ./generar-claves.sh</code>) y <strong>no</strong> están en git.</li>
+<li><input type="checkbox" disabled="" /> Las imágenes ya están construidas: <code>docker compose up -d --build --wait</code> termina en menos de un minuto y los cuatro contenedores quedan <strong>healthy</strong>.</li>
+<li><input type="checkbox" disabled="" /> <code>./smoke.sh</code> termina con <code>Resultado: 14 OK, 0 con falla</code> y <code>echo $?</code> dice <code>0</code>.</li>
+<li><input type="checkbox" disabled="" /> Sabes que cambiar código <strong>exige</strong> <code>--build</code>: sin él corres la imagen anterior.</li>
+</ul>
+<p><strong>Pruebas en verde</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>./mvnw test</code> (104, sin Oracle) y <code>./mvnw verify</code> (+20 <code>*IT</code>, JaCoCo) dan <code>BUILD SUCCESS</code>.</li>
+<li><input type="checkbox" disabled="" /> <code>npx ng test --watch=false</code> da 126 pruebas en verde y <code>npx ng build</code> no avisa por presupuesto.</li>
+<li><input type="checkbox" disabled="" /> <code>E2E_BASE_URL=http://localhost:8088 npm run e2e</code> da <code>14 passed</code>.</li>
+<li><input type="checkbox" disabled="" /> El <em>workflow</em> <code>CI</code> de tu repositorio corrió al menos una vez en verde (pruébalo con <code>workflow_dispatch</code>).</li>
+</ul>
+<p><strong>Conceptos</strong> (si dudas en alguno, repasa la guía de esa semana)</p>
+<ul>
+<li><input type="checkbox" disabled="" /> Sabes qué hace <code>@Cacheable</code>, qué clave usa por defecto y por qué no funciona en una llamada <code>this.metodo()</code> (semana 13).</li>
+<li><input type="checkbox" disabled="" /> Sabes cuándo se aplica un <code>@CacheEvict</code> con <code>transactionAware()</code> y qué pasa si hay <em>rollback</em> (semana 13).</li>
+<li><input type="checkbox" disabled="" /> Sabes por qué cada módulo declara sus cachés y por qué se guarda JSON del tipo exacto (semana 13).</li>
+<li><input type="checkbox" disabled="" /> Sabes qué devuelve <code>/actuator/health/readiness</code> y por qué Redis no está en ese grupo (semana 13).</li>
+<li><input type="checkbox" disabled="" /> Sabes la diferencia entre <code>*Test</code> y <code>*IT</code>, quién corre cada una y por qué las IT no son <code>@Transactional</code> (semana 14).</li>
+<li><input type="checkbox" disabled="" /> Sabes leer el reporte de JaCoCo y qué significa el umbral 80 % / 55 % (semana 14).</li>
+<li><input type="checkbox" disabled="" /> Sabes qué revisa cada sección de <code>smoke.sh</code> y por qué sale con código 1 si algo falla (semana 14).</li>
+</ul>
+<p><strong>Entrega</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Tu repositorio remoto acepta <code>git push</code> y puedes abrir un <em>pull request</em> hacia tu rama principal.</li>
+</ul>
+<h2>🎤 Preguntas de sustentación</h2>
+<p>El docente elige 2 o 3 preguntas y un <strong>diagnóstico en vivo</strong>. Responde con tu código, la pila y el navegador abiertos.</p>
+<p><strong>Caché y rendimiento</strong></p>
+<ol>
+<li>¿Qué clave usa <code>@Cacheable</code> en <code>obtener(Long id)</code>? ¿Y en <code>actualizar(Long id, ProductoRequest r)</code> si pones <code>@CacheEvict(&quot;producto&quot;)</code> sin <code>key</code>? Muéstralo en <code>redis-cli</code>.</li>
+<li>La caché <code>stock-bajo</code> se vacía con <strong>cada</strong> venta. Con tus mediciones de producción (aciertos y fallos), ¿vale la pena? ¿Qué cambiarías: el TTL, la clave o no cachearla?</li>
+<li>¿Por qué no cacheaste <code>GET /api/v1/productos?page=…&amp;q=…</code>? ¿Cuántas claves distintas podría haber y qué tendrías que invalidar en cada venta?</li>
+<li>Haces un <code>UPDATE PRODUCTOS SET PRECIO = 2 WHERE ID = 1</code> directamente en Oracle. ¿Cuándo lo ve la SPA? ¿Qué te protege y qué no?</li>
+<li>Tus mediciones muestran que una sola petición casi no baja de tiempo. ¿Por qué igual mejoran las peticiones por segundo y el p99 con 20 clientes a la vez? ¿Qué tiene que ver el pool de Hikari?</li>
+</ol>
+<p><strong>Producción y seguridad</strong></p>
+<ol start="6">
+<li>Expusiste <code>metrics</code> en producción. ¿Quién puede leerlo y por qué camino? Demuestra que desde <code>http://localhost:8088/actuator/metrics</code> no se ve.</li>
+<li>Detén Redis (<code>docker compose stop redis</code>). ¿Qué pasa con la API, con <code>/actuator/health/readiness</code> y con el <em>healthcheck</em> del contenedor? ¿Por qué Redis no está en el grupo <code>readiness</code>?</li>
+<li>¿Por qué el backend no publica su puerto? ¿Qué ganarías y qué perderías si publicaras el 8080?</li>
+<li>Redis guarda <code>ProductoResponse</code> en JSON del tipo exacto y no con <code>@class</code>. ¿Qué riesgo de seguridad evitas y qué error real de la semana 13 lo motivó?</li>
+<li>¿Por qué la clave privada del JWT llega por <code>/run/secrets</code> y no está en la imagen ni en el repositorio? ¿Qué pasa si falta?</li>
+</ol>
+<p><strong>Pruebas y calidad</strong></p>
+<ol start="11">
+<li>Tu <code>ProductoCacheIT</code> pasa. ¿Cómo sabes que <strong>prueba</strong> la caché? Quita el evict y muéstrala fallar.</li>
+<li>¿Por qué <code>ProductoCacheTest</code> no necesita Redis ni Oracle, y <code>ProductoCacheIT</code> sí necesita Oracle pero no Redis? ¿Qué caché usa el perfil <code>test</code>?</li>
+<li>La prueba de humo de la semana 14 pasaba aunque faltara el evict de <code>descontarStock</code>. ¿Por qué? ¿Qué cambiaste para que lo detecte?</li>
+<li>Tu E2E corre dos veces seguidas en verde. ¿Qué hace para dejar la base como la encontró? ¿Qué pasaría con <code>workers: 2</code>?</li>
+<li>El CI no corre las E2E ni la prueba de humo. ¿Por qué? ¿Dónde las correrías en un pipeline de despliegue real?</li>
+</ol>
+<p><strong>Diagnósticos en vivo</strong> (el docente elige uno)</p>
+<ul>
+<li>Comenta el <code>@CacheEvict</code> de <code>reponerStock</code>, reconstruye y encuentra <strong>qué prueba o qué control</strong> lo detecta primero.</li>
+<li>Cambia el TTL de <code>producto</code> a <code>30s</code> solo con una variable de entorno de <code>deploy/compose.yml</code> y demuestra el cambio con <code>redis-cli TTL</code>.</li>
+<li>Quita <code>producto</code> de <code>ProductoCacheConfig</code> y explica por qué <code>./mvnw verify</code> sigue en verde, pero la pila de producción falla.</li>
+<li>Muestra en el reporte de JaCoCo qué líneas de <code>CacheConfig</code> no cubre ninguna prueba y explica por qué.</li>
+</ul>
+<h2>⚖️ Integridad académica</h2>
+<ul>
+<li>La evaluación es <strong>individual</strong>. Si tu docente organizó equipos para el Proyecto Integrador, cada integrante resuelve el caso en <strong>su propia rama</strong> y sustenta su propio código. Puedes consultar tus guías, la documentación oficial (Spring, Redis, Playwright, Docker) y <strong>tu propio</strong> repositorio.</li>
+<li>No está permitido copiar código de compañeros ni compartir el tuyo durante la sesión. Tampoco puedes pedirle a un asistente de IA que resuelva el caso. Si el docente autoriza alguna herramienta, decláralo en el README con lo que te ayudó a hacer.</li>
+<li>Reutilizar tu propio código de las semanas 13 y 14 (por ejemplo, <code>CategoriaCacheConfig</code> como base de <code>ProductoCacheConfig</code>, o <code>FlujoVentaIT</code> como base de <code>ProductoCacheIT</code>) <strong>está permitido y se espera</strong>: es tu código. Debes poder explicar cada línea que conserves.</li>
+<li><strong>Las mediciones son evidencia</strong>: inventar o &quot;redondear a favor&quot; un número es tan grave como copiar código. Si tu caché no mejoró algo, repórtalo así.</li>
+<li>Tus commits son tu evidencia de proceso. Un repositorio con un solo commit al final, o con código que no puedes explicar, se califica en <strong>D</strong> en los criterios afectados, aunque funcione.</li>
+<li>Dos entregas con la misma estructura no trivial (nombres, comentarios, errores idénticos) se revisan en una sustentación ampliada. Se aplica el Reglamento de Estudios de la UPeU.</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+Una caché que a veces miente es peor que no tener caché: el cliente confía en lo que ve. Que tus pruebas y tus mediciones digan la verdad, aunque no sea la que esperabas.</p>
+</blockquote>
+<h2>🆘 ¿Te atascaste?</h2>
+<details>
+<summary><b>La pila de producción responde 500: <i>Cannot find cache named 'producto'</i></b></summary>
+<p><code>CacheConfig</code> tiene <code>disableCreateOnMissingCache()</code>: <code>RedisCacheManager</code> solo conoce las cachés que algún módulo declaró. Si pusiste <code>@Cacheable(&quot;producto&quot;)</code> pero no lo declaraste en <code>ProductoCacheConfig</code> (o escribiste otro nombre, como <code>productos</code>), la primera lectura falla y <code>GlobalExceptionHandler</code> responde <code>500</code> con <code>Error interno del servidor. Código de traza: …</code>. Lo engañoso: <strong><code>./mvnw verify</code> sigue en verde</strong>, porque el perfil <code>test</code> usa <code>spring.cache.type: simple</code>, que crea cualquier caché al vuelo. Solo lo detecta la pila real: por eso existe la prueba de humo. Usa constantes (<code>CACHE_POR_ID</code>) en las anotaciones <strong>y</strong> en la configuración.</p>
+</details>
+<details>
+<summary><b><code>CategoriaCacheTest</code> falla después de tocar <code>CategoriaServiceImpl</code></b></summary>
+<p>El contexto de la prueba crea <code>new ConcurrentMapCacheManager(&quot;categorias&quot;, &quot;categoria&quot;)</code>: con nombres fijos <strong>no</strong> crea cachés nuevas. Al agregar el evict de <code>producto</code> en <code>actualizar</code>, Spring busca esa caché y lanza <code>IllegalArgumentException: Cannot find cache named 'producto' ...</code>. Agrega <code>&quot;producto&quot;</code> y <code>&quot;stock-bajo&quot;</code> al <code>ConcurrentMapCacheManager</code> de la prueba. Es la misma regla de producción, en miniatura.</p>
+</details>
+<details>
+<summary><b><code>ModularityTests</code> falla: <i>depends on non-exposed type ... ProductoResponse</i></b></summary>
+<p>Es el error 1 de la semana 13: pusiste la configuración de la caché en el paquete raíz (<code>pe.edu.upeu.sales</code>) y referencia un DTO interno de <code>catalogo</code>. Cada módulo declara <strong>sus</strong> cachés: <code>ProductoCacheConfig</code> va en <code>catalogo/producto/service/</code>, junto a <code>ProductoServiceImpl</code>. El helper <code>json(...)</code> de <code>CategoriaCacheConfig</code> es de paquete; cópialo o muévelo a una clase del módulo <code>catalogo</code> que usen las dos.</p>
+</details>
+<details>
+<summary><b>Al leer de Redis: <i>ClassCastException ... LinkedHashMap cannot be cast to ... ProductoResponse</i></b></summary>
+<p>Es el error 2 de la semana 13: usaste un serializador genérico sin tipos y Jackson leyó un mapa. Con <code>enableUnsafeDefaultTyping()</code> falla de otra forma (<code>Unexpected token (START_OBJECT), expected VALUE_STRING</code>) y además es inseguro. Usa <code>JacksonJsonRedisSerializer</code> con el <code>JavaType</code> exacto: <code>constructType(ProductoResponse.class)</code> para <code>producto</code> y <code>constructCollectionType(List.class, ProductoResponse.class)</code> para <code>stock-bajo</code>. <code>ProductoCacheSerializacionTest</code> existe para atrapar esto sin levantar la pila.</p>
+</details>
+<details>
+<summary><b>Edito el precio y el formulario sigue mostrando el viejo (pero la venta sí invalida)</b></summary>
+<p>Pusiste <code>@CacheEvict(CACHE_POR_ID)</code> sin <code>key</code> en <code>actualizar(Long id, ProductoRequest request)</code>. Sin <code>key</code>, Spring arma la clave con <strong>todos</strong> los parámetros: <code>SimpleKey [3, ProductoRequest[...]]</code>, que no coincide con la clave <code>3</code> que guardó <code>obtener(3)</code>. No se borra nada y no hay ningún error: solo un dato viejo durante 10 minutos. En <code>descontarStock(Long id, Integer cantidad)</code> pasa lo mismo. Usa <code>key = &quot;#id&quot;</code> en todos los evicts por id. Es lo que comprueba CA-14.</p>
+</details>
+<details>
+<summary><b>Mi <code>ProductoCacheIT</code> pasa incluso sin el evict</b></summary>
+<p>Tu prueba no <strong>calentó</strong> la caché: si el primer <code>GET</code> del producto ocurre después de la venta, es un fallo de caché y siempre trae el dato fresco. El orden correcto es leer → escribir → leer. Lo mismo le pasa a <code>FlujoVentaIT</code> con <code>descontarStock</code>. Otro motivo posible: corriste <code>./mvnw test</code>, que excluye las <code>*IT</code>; usa <code>./mvnw verify -Dit.test=ProductoCacheIT</code>.</p>
+</details>
+<details>
+<summary><b>La venta con 409 de CA-04 borró la clave del producto 1</b></summary>
+<p>El evict solo espera al <code>COMMIT</code> si la caché es <em>transaction-aware</em>. Revisa que <code>ProductoCacheConfig</code> no cree su propio <code>RedisCacheManager</code> (debe ser un <code>RedisCacheManagerBuilderCustomizer</code>, para que se apliquen también las reglas comunes de <code>CacheConfig</code>) y que <code>descontarStock</code> corra dentro de la transacción de <code>VentaServiceImpl.crear</code> (propagación <code>REQUIRED</code>, la de siempre). En el perfil <code>test</code> la caché <code>simple</code> <strong>no</strong> es <em>transaction-aware</em>: allí el evict es inmediato, y por eso este criterio se comprueba con Redis.</p>
+</details>
+<details>
+<summary><b><code>redis-cli TTL</code> responde <code>-2</code> aunque la clave existe</b></summary>
+<p><code>-2</code> significa &quot;no existe&quot;. Copia la clave exacta de <code>redis-cli --scan --pattern 'sales::*'</code>: en la semana 13, la del reporte llevaba un <strong>espacio</strong> tras la coma (<code>SimpleKey [2026-11-01, 2026-11-30]</code>) y sin él respondía <code>-2</code>. Las de hoy son más simples (<code>sales::producto::1</code>, <code>sales::stock-bajo::50</code>), pero el prefijo <code>sales::</code> sí cuenta. <code>-1</code> significaría &quot;sin TTL&quot;: revisa <code>entryTtl</code>.</p>
+</details>
+<details>
+<summary><b>Cambié el código, pero la pila de producción se comporta igual</b></summary>
+<p><code>docker compose up -d</code> sin <code>--build</code> reutiliza la imagen anterior. Usa <code>docker compose up -d --build --wait</code>. Para comprobar qué versión corre, mira <code>build.time</code> en <code>/actuator/info</code> (como ADMIN, desde dentro de la red). Si cambiaste solo <code>application-prod.yml</code>, también hay que reconstruir: va dentro del jar.</p>
+</details>
+<details>
+<summary><b>El smoke dice <code>FALLA</code> en <code>cache.gets</code> aunque la clave está en Redis</b></summary>
+<p>Revisa tres cosas: el token es de <strong>ADMIN</strong> (con el del vendedor, <code>/actuator/**</code> responde 403); expusiste <code>metrics</code> en <code>application-prod.yml</code> y reconstruiste la imagen (si no, 404); y el filtro de la URL es <code>tag=name:producto</code>, no <code>tag=cache:producto</code>. Recuerda poner la URL entre comillas: el <code>&amp;</code> sin comillas manda el comando al fondo en <code>bash</code>.</p>
+</details>
+<details>
+<summary><b>Las E2E fallan en <i>strict mode violation</i> o no encuentran el campo</b></summary>
+<p>Es el error 8 de la semana 14. <code>getByLabel('Precio')</code> es único en el formulario de producto, pero <code>getByText('22.5')</code> no lo sería. Lee el valor con <code>await expect(page.getByLabel('Precio')).toHaveValue('23.5')</code>: un <code>input type=&quot;number&quot;</code> guarda <code>23.5</code>, no <code>23.50</code>. Espera la respuesta del <code>PUT</code> con <code>page.waitForResponse(...)</code> en lugar de un <code>waitForTimeout</code>.</p>
+</details>
+<details>
+<summary><b><code>ab</code> responde <i>Failed requests</i> o todos 401</b></summary>
+<p><code>ab</code> no hace login: pásale el token con <code>-H &quot;Authorization: Bearer $TOKEN&quot;</code>. El token dura 15 minutos; si la medición es larga, obtén uno nuevo antes de cada corrida. Usa <code>127.0.0.1</code> en vez de <code>localhost</code> si <code>ab</code> intenta IPv6 y no conecta. Las diferencias de longitud de respuesta cuentan como <em>Failed (Length)</em> en <code>ab</code>: con <code>stock-bajo</code> no debería pasar si nadie vende durante la medición.</p>
+</details>
+<h2>👩‍🏫 Para el docente: solución de referencia y bugs sembrables</h2>
+<details>
+<summary><b>Estructura de la solución, invalidaciones, pruebas y bugs para el diagnóstico en vivo (resumen, sin código completo)</b></summary>
+<p><strong>Backend</strong> (bajo <code>sales-backend/src/main/java/pe/edu/upeu/sales/catalogo/</code>):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">producto/service/ProductoServiceImpl.java
+  static final String CACHE_POR_ID = "producto";  static final String CACHE_STOCK_BAJO = "stock-bajo";
+  obtener(id)               @Cacheable(CACHE_POR_ID)            log "Obteniendo producto id={} - consulta real a la base"
+  listarStockBajo(umbral)   @Cacheable(CACHE_STOCK_BAJO)        log "Listando stock bajo umbral={} - consulta real a la base"
+  crear                     @CacheEvict(CACHE_STOCK_BAJO, allEntries = true)
+  actualizar / eliminar     @Caching(evict = { @CacheEvict(value = CACHE_POR_ID, key = "#id"),
+  descontarStock / reponer                     @CacheEvict(value = CACHE_STOCK_BAJO, allEntries = true) })
+producto/service/ProductoCacheConfig.java
+  RedisCacheManagerBuilderCustomizer cachesDeProducto(
+      @Value("${sales.cache.ttl.producto:${sales.cache.ttl-por-defecto:10m}}") Duration,
+      @Value("${sales.cache.ttl.stock-bajo:${sales.cache.ttl-por-defecto:10m}}") Duration)
+  JavaType ProductoResponse y List&lt;ProductoResponse&gt;; prefijo sales::; disableCachingNullValues
+categoria/service/CategoriaServiceImpl.java
+  actualizar: + @CacheEvict(value = "producto", allEntries = true) + @CacheEvict(value = "stock-bajo", allEntries = true)
+</code></pre></div></div>
+<blockquote>
+<p>Se acepta (y suma en el criterio 1) una clase <code>CachesDeCatalogo</code> con las cuatro constantes y el helper <code>json(...)</code>, usada por <code>CategoriaCacheConfig</code> y <code>ProductoCacheConfig</code>. <code>eliminar</code> de categoría no necesita invalidar productos: una categoría con productos no se puede eliminar (409).</p>
+</blockquote>
+<p><strong>Configuración:</strong> <code>application.yml</code> → <code>sales.cache.ttl.producto: 10m</code> y <code>stock-bajo: 1m</code>; <code>application-prod.yml</code> → <code>include: health,info,metrics</code>; <code>deploy/compose.yml</code> → <code>SALES_CACHE_TTL_PRODUCTO: ${SALES_CACHE_TTL_PRODUCTO:-10m}</code> y <code>SALES_CACHE_TTL_STOCKBAJO: ${SALES_CACHE_TTL_STOCKBAJO:-1m}</code> (enlace relajado de Spring Boot: <code>@Value</code> con el nombre canónico en kebab-case encuentra la variable sin guiones).</p>
+<p><strong>Prueba de humo</strong> (<code>deploy/smoke.sh</code>): en <code>[6]</code>, después del <code>POST</code> y antes del <code>PATCH</code>, <code>http GET /productos/$PRODUCTO_ID</code> y <code>[ &quot;$(campo stock)&quot; = $((stock_antes - 1)) ]</code>. Sección <code>[7]</code> dentro del bloque de <code>docker compose</code>: login de <code>SMOKE_ADMIN</code>, <code>GET</code> del producto, <code>redis-cli TTL &quot;sales::producto::$PRODUCTO_ID&quot;</code> mayor que 0, y <code>docker compose exec -T backend wget -qO- --header &quot;Authorization: Bearer $TOKEN_ADMIN&quot; &quot;http://localhost:8080/actuator/metrics/cache.gets?tag=name:producto&amp;tag=result:hit&quot;</code> con un <code>COUNT</code> mayor que 0. Total esperado: 14 + 1 + 2 = <strong>17 OK</strong>.</p>
+<p><strong>Secuencia de la prueba de humo ampliada</strong> (lo que debe hacer el script, en orden):</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    participant S as smoke.sh
+    participant N as nginx (8088)
+    participant B as backend
+    participant R as Redis
+    S-&gt;&gt;N: GET /api/v1/productos/1 (vendedor)
+    N-&gt;&gt;B: obtener(1)
+    B-&gt;&gt;R: SET sales::producto::1
+    N--&gt;&gt;S: 200 stock_antes
+    S-&gt;&gt;N: POST /api/v1/ventas (1 unidad)
+    N--&gt;&gt;S: 201 venta N
+    Note over B,R: tras el COMMIT, DEL sales::producto::1
+    S-&gt;&gt;N: GET /api/v1/productos/1
+    alt evict correcto
+        N--&gt;&gt;S: 200 stock_antes - 1 (OK)
+    else falta el evict
+        N--&gt;&gt;S: 200 stock_antes desde Redis
+        S-&gt;&gt;S: FALLA "stock no bajó tras la venta" (salida 1)
+    end
+    S-&gt;&gt;N: PATCH /api/v1/ventas/N/anular (supervisor)
+    N--&gt;&gt;S: 200 ANULADA
+    S-&gt;&gt;R: docker compose exec redis redis-cli TTL sales::producto::1
+    R--&gt;&gt;S: TTL mayor que 0 (OK)
+    S-&gt;&gt;B: docker compose exec backend wget cache.gets (token ADMIN)
+    B--&gt;&gt;S: COUNT mayor que 0 (OK)
+</code></pre></div></div>
+<p><strong>Pruebas de referencia</strong> (además de las 104 + 20 del backend, las 126 de Vitest y las 14 E2E):</p>
+<ul>
+<li><code>ProductoCacheTest</code> (5): <code>obtener</code> cachea por id; <code>listarStockBajo</code> cachea por umbral; <code>descontarStock</code> invalida el detalle y el stock bajo; <code>actualizar</code> invalida el detalle; <code>buscar</code> llama al repositorio cada vez.</li>
+<li><code>ProductoCacheSerializacionTest</code> (1) y <code>CategoriaCacheTest</code> (+1).</li>
+<li><code>ProductoCacheIT</code> (2): venta con caché caliente; renombrar la categoría.</li>
+<li><code>catalogo-cache.spec.ts</code> (2): precio y stock en el formulario. Total E2E: <strong>16</strong>.</li>
+</ul>
+<p><strong>Bugs sembrables para el diagnóstico en vivo</strong> (prepara un parche por bug; aplícalo en la rama del estudiante con <code>git apply</code> y pídele que lo encuentre con sus herramientas):</p>
+<table>
+<thead>
+<tr>
+<th>Bug</th>
+<th>Cambio que siembras</th>
+<th>Qué lo detecta</th>
+<th>Qué no lo detecta (y es parte de la pregunta)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B1 · Stock viejo tras vender</td>
+<td>Quitar el <code>@CacheEvict</code> de <code>descontarStock</code></td>
+<td><code>ProductoCacheIT</code>, el control nuevo de <code>[6]</code> del smoke y la E2E <code>ventas.spec.ts</code> (lee el stock antes y después por la API)</td>
+<td><code>FlujoVentaIT</code> (su primer <code>GET</code> es posterior a la venta) y el smoke de la semana 14</td>
+</tr>
+<tr>
+<td>B2 · Clave equivocada</td>
+<td><code>@CacheEvict(CACHE_POR_ID)</code> <strong>sin</strong> <code>key</code> en <code>actualizar</code></td>
+<td>La E2E del precio y CA-05</td>
+<td>Las pruebas que solo verifican que el método se llamó</td>
+</tr>
+<tr>
+<td>B3 · Caché sin declarar</td>
+<td>Quitar <code>producto</code> de <code>ProductoCacheConfig</code></td>
+<td>La prueba de humo (500 en <code>[6]</code> y <code>[7]</code>) y las E2E contra el 8088</td>
+<td><code>./mvnw verify</code> y el CI (el perfil <code>test</code> usa caché <code>simple</code>)</td>
+</tr>
+<tr>
+<td>B4 · Categoría vieja (opcional)</td>
+<td>Quitar el evict de <code>producto</code> en <code>CategoriaServiceImpl.actualizar</code></td>
+<td>El segundo caso de <code>ProductoCacheIT</code> y CA-06</td>
+<td>Todo lo demás: ninguna prueba previa renombra categorías</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Señales de alerta al corregir:</strong> <code>@CacheEvict</code> en <code>VentaServiceImpl</code> (acopla <code>ventas</code> con la caché de <code>catalogo</code>), un <code>RedisCacheManager</code> propio que pisa las reglas comunes, <code>GenericJacksonJsonRedisSerializer</code> con tipos por defecto, <code>buscar</code> cacheado sin invalidación, umbral de JaCoCo rebajado, <code>ports</code> publicados para el backend o Redis, mediciones sin script o con números imposibles (todas las filas iguales, p99 menor que p50), y E2E con <code>waitForTimeout</code>.</p>
+</details>
+<h2>🏁 Cierre</h2>
+<p><strong>Ya sé hacer…</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Cachear una lectura con Redis y declarar la caché en el módulo dueño del dato.</li>
+<li><input type="checkbox" disabled="" /> Encontrar <strong>todas</strong> las escrituras que vuelven viejo un dato cacheado, incluidas las que llegan desde otro módulo o desde otra entidad, e invalidarlas después del commit.</li>
+<li><input type="checkbox" disabled="" /> Medir una optimización con consultas, carga concurrente y métricas de aciertos, y decidir con esos números.</li>
+<li><input type="checkbox" disabled="" /> Configurar producción sin abrir lo que no debe verse y demostrar que la API sobrevive a la caída de Redis.</li>
+<li><input type="checkbox" disabled="" /> Escribir pruebas que fallan sin mi cambio en cada nivel: unitaria, integración, E2E y prueba de humo.</li>
+<li><input type="checkbox" disabled="" /> Llevar un cambio por un <em>pull request</em> con el CI en verde y documentarlo con evidencias reales.</li>
+</ul>
+<p><strong>Entrega final:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git add sales-backend sales-frontend deploy CHANGELOG.md EVIDENCIAS-evaluacion-u3.md
+git commit <span class="nt">-m</span> <span class="s2">"R10: README, CHANGELOG y evidencias de la evaluación U3"</span>
+git push <span class="nt">-u</span> origin evaluacion-u3-&lt;tu-codigo&gt;
+gh <span class="nb">pr </span>create <span class="nt">--title</span> <span class="s2">"Evaluación U3: caché de productos sin stock viejo"</span> <span class="nt">--body</span> <span class="s2">"Ver EVIDENCIAS-evaluacion-u3.md"</span>
+</code></pre></div></div>
+<p><strong>La próxima semana</strong> es la <a href="/271-LP2-corp-sales/curso/sesiones/semana-16-evaluacion-final.html">evaluación final individual</a>: sorteas un cambio pequeño de punta a punta sobre <strong>tu</strong> sistema y lo sustentas solo. Todo lo que hoy dejaste en verde (la pila, el smoke, las tres suites y el CI) es tu punto de partida: llega con él funcionando.</p>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-15-evaluacion-unidad-3.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

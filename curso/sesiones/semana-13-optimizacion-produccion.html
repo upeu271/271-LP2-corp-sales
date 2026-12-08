@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 13 · Optimización y preparación para producción · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Semana 13 · Optimización y preparación para producción</h1>
+<!-- gen:encabezado -->
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th align="center">Semana</th>
+<th>Fecha</th>
+<th>Rama de inicio</th>
+<th>Rama de llegada</th>
+<th>Tiempo total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3. Proyecto Integrador Full-Stack</td>
+<td align="center">13 de 16</td>
+<td>07-06-2027</td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-12"><code>semana-12</code></a></td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-13"><code>semana-13</code></a></td>
+<td>4 h (2 h teoría + 2 h práctica) + 1.5 h autónomas</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:encabezado -->
+<!-- gen:meditacion -->
+<h2>🙏 Meditación (3–5 min) · Aprovechar bien el tiempo</h2>
+<blockquote>
+<p><strong>Efesios 5:15-16 (RVR1960).</strong> «Mirad, pues, con diligencia cómo andéis, no como necios sino como sabios, aprovechando bien el tiempo, porque los días son malos.»</p>
+</blockquote>
+<p>Pablo invita a vivir con atención y sabiduría, y a &quot;aprovechar bien el tiempo&quot;, que también se ha entendido como redimir cada oportunidad. El tiempo es un recurso que no se recupera.</p>
+<p>Esta semana optimizas: carga diferida, caché del navegador, Redis, logs y monitoreo. Cada milisegundo ahorrado se multiplica por cada usuario y cada petición. Una aplicación lenta le roba tiempo a la gente; una optimizada se lo devuelve. Pero la sabiduría también evita optimizar por optimizar: primero se mide, luego se mejora lo que de verdad importa.</p>
+<p>Lo mismo vale para tu vida. Aprovechar el tiempo no es llenar cada minuto de actividad; es invertirlo en lo que tiene valor. El descanso, el sábado, la familia y la oración no son tiempo perdido: son la &quot;caché&quot; que nos permite servir mejor el resto de la semana.</p>
+<p><strong>Para dialogar:</strong> Si midieras tu semana como mides el rendimiento de una aplicación, ¿dónde estaría tu &quot;cuello de botella&quot;?</p>
+<p><strong>Para esta semana:</strong> Mide el tiempo de una consulta antes y después de activar la caché, y registra ambas cifras como evidencia.</p>
+<p><sub>Esta meditación forma parte de las <a href="/271-LP2-corp-sales/curso/meditaciones.html">16 meditaciones del curso</a>.</sub></p>
+<!-- /gen:meditacion -->
+<h2>🎯 Meta de hoy</h2>
+<p>Hasta la semana 12 el Sistema de Ventas funcionaba <strong>en tu laptop</strong>: <code>./mvnw spring-boot:run</code>, <code>npx ng serve</code>, Swagger abierto, logs con colores y la clave del JWT guardada en el repositorio. Esta semana lo preparas para vivir en un servidor: <strong>más rápido donde se nota, más cerrado donde importa y fácil de levantar con un solo comando</strong>.</p>
+<p>Al terminar vas a tener:</p>
+<ul>
+<li>Una <strong>caché con Redis</strong> en el backend: <code>@Cacheable</code> en la lista y el detalle de categorías y en el <strong>reporte de ventas</strong>, y <code>@CacheEvict</code> en cada escritura que podría dejar datos viejos. Cada módulo declara <strong>sus</strong> cachés (así lo exige Spring Modulith), con un <strong>TTL propio</strong> (30 min, 30 min y 2 min) y guardando <strong>JSON del tipo exacto</strong> con Jackson 3.</li>
+<li>Una API que <strong>sigue respondiendo con Redis caído</strong> (<code>CacheErrorHandler</code>) y unas pruebas que <strong>no necesitan Redis</strong> (perfil <code>test</code> con <code>spring.cache.type: simple</code>).</li>
+<li><strong>Mediciones reales</strong> del antes y el después: de <strong>10 a 1</strong> consulta a Oracle por cada 10 <code>GET /categorias</code>, de <strong>20 a 2</strong> en el reporte, y con carga (<code>ab</code>, 20 clientes a la vez) de <strong>2304 a 4249 peticiones por segundo</strong>, con el p99 de <strong>34 a 10 ms</strong>. También vas a entender por qué el tiempo de <strong>una</strong> petición casi no baja.</li>
+<li>Un <strong>perfil <code>prod</code></strong>: todo lo sensible llega por variables de entorno, Swagger apagado, Actuator mínimo, compresión gzip, pool Hikari dimensionado, cierre ordenado y <strong>logs JSON</strong> de una línea.</li>
+<li>Dos <strong>Dockerfile multi-etapa</strong>: backend (JDK → JRE en capas, usuario no root, <strong>468 MB</strong> frente a 1.27 GB de la etapa de build) y frontend (Node → nginx, <strong>77.4 MB</strong> frente a 1.06 GB).</li>
+<li>Un <strong>nginx</strong> que sirve la SPA (con <em>fallback</em> para <code>/ventas/10</code>), guarda en caché del navegador los archivos con hash y hace de <strong>proxy inverso</strong> de <code>/api</code>: SPA y API en el <strong>mismo origen</strong>, sin CORS.</li>
+<li>Un bundle inicial que baja de <strong>503 a 344 kB</strong> cargando el snackbar con <code>import()</code>, y la lección de un experimento que <strong>empeoró</strong> el tamaño (<code>@defer</code>).</li>
+<li><code>deploy/compose.yml</code>: <strong>Oracle + Redis + backend + frontend</strong> con healthchecks, orden de arranque, secretos del JWT fuera de la imagen y <strong>un solo puerto publicado</strong> (8088).</li>
+</ul>
+<p>Partes de la rama <code>semana-12</code> y llegas a la rama <code>semana-13</code>. Esta semana tocas los dos proyectos y creas una carpeta nueva, <code>deploy/</code>. <strong>No hay endpoints nuevos</strong>: lo nuevo es <strong>cómo</strong> responden (caché) y <strong>dónde</strong> corren (Docker).</p>
+<h2>🔥 Reto de arranque</h2>
+<p>Un compañero te muestra con orgullo tres &quot;logros&quot; de su pase a producción:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">1) "Puse caché y medí 10 GET /api/v1/categorias seguidos":
+   sin caché  -&gt; promedio 6.5 ms
+   con Redis  -&gt; promedio 5.5 ms          "solo 1 ms... la caché no sirve para nada"
+
+2) "Swagger sigue funcionando en producción, mira":
+   $ curl -s -o /dev/null -w '%{http_code}' http://mi-servidor:8088/swagger-ui.html
+   200
+
+3) "Como nginx sirve todo en el mismo origen, puse apiBaseUrl: '' y el interceptor sigue igual":
+   if (!req.url.startsWith(environment.apiBaseUrl)) return next(req);   // sin token a otros dominios
+</code></pre></div></div>
+<p>Piensa en parejas durante 3 minutos:</p>
+<ol>
+<li>¿Qué <strong>otro</strong> número deberías mirar antes de decir que la caché &quot;no sirve&quot;? ¿Y qué pasa con 20 usuarios a la vez?</li>
+<li>¿Ese <code>200</code> demuestra que Swagger está publicado? ¿Qué cabecera o qué parte del cuerpo revisarías?</li>
+<li>¿Qué devuelve <code>'https://cdn.otro.com/x.js'.startsWith('')</code>? ¿A dónde viajaría el token?</li>
+</ol>
+<blockquote>
+<p>[!NOTE]
+Las tres situaciones pasaron de verdad mientras se construía la rama <code>semana-13</code>. La 1 se responde en el Bloque D (consultas a Oracle y prueba de carga con <code>ab</code>). La 2 está en <a href="#-te-atascaste">¿Te atascaste?</a>: ese 200 es el <code>index.html</code> de la SPA. La 3 es la función <code>rutaDelBackend</code> del Bloque H.</p>
+</blockquote>
+<h2>🗺️ Ruta de la sesión</h2>
+<!-- gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th align="center">Duración</th>
+<th align="center">Reloj</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reto de arranque</td>
+<td align="center">10 min</td>
+<td align="center">0:00 – 0:10</td>
+</tr>
+<tr>
+<td>Teoría en corto + explicación interactiva</td>
+<td align="center">70 min</td>
+<td align="center">0:10 – 1:20</td>
+</tr>
+<tr>
+<td>Práctica guiada paso a paso</td>
+<td align="center">105 min</td>
+<td align="center">1:20 – 3:05</td>
+</tr>
+<tr>
+<td>Retos por niveles</td>
+<td align="center">35 min</td>
+<td align="center">3:05 – 3:40</td>
+</tr>
+<tr>
+<td>Autoevaluación y cierre</td>
+<td align="center">20 min</td>
+<td align="center">3:40 – 4:00</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:ruta -->
+<h2>📚 Teoría en corto</h2>
+<p><strong>Optimizar empieza por medir.</strong> Antes de tocar nada, decide qué número quieres mover y mídelo. En esta semana hay tres optimizaciones, y cada una tiene su evidencia:</p>
+<table>
+<thead>
+<tr>
+<th>Qué optimizas</th>
+<th>Cómo lo mides</th>
+<th>Antes → después (rama <code>semana-13</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lecturas repetidas a Oracle</td>
+<td>Líneas <code>Hibernate:</code> en el log por cada 10 GET</td>
+<td>Categorías: 10 → <strong>1</strong> · Reporte: 20 → <strong>2</strong></td>
+</tr>
+<tr>
+<td>Capacidad bajo carga</td>
+<td><code>ab -n 2000 -c 20</code></td>
+<td>2304 → <strong>4249</strong> req/s · p99 34 → <strong>10</strong> ms</td>
+</tr>
+<tr>
+<td>Descarga inicial de la SPA</td>
+<td><code>npx ng build</code> (Initial total)</td>
+<td>512.35 → <strong>352.75 kB</strong> (main 503.73 → 344.13 kB)</td>
+</tr>
+<tr>
+<td>Peso de lo que se despliega</td>
+<td><code>docker images</code></td>
+<td>backend 1.27 GB → <strong>468 MB</strong> · frontend 1.06 GB → <strong>77.4 MB</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Y una que <strong>no</strong> se aplicó porque la medición dijo que empeoraba: <code>@defer</code> en el reporte subió <code>main</code> de 344.07 a <strong>374.17 kB</strong>. Si no mides, no te enteras.</p>
+<h3>La caché: guardar una respuesta para no recalcularla</h3>
+<p>El patrón se llama <em><strong>cache-aside</strong></em>: antes de ejecutar el método, se busca el resultado en la caché. Si está (<strong>acierto</strong>, <em>hit</em>), se devuelve sin tocar Oracle. Si no está (<strong>fallo</strong>, <em>miss</em>), se ejecuta el método, se guarda el resultado y se devuelve. Spring lo implementa con un <strong>proxy</strong> alrededor del service: <code>@EnableCaching</code> lo activa y las anotaciones dicen qué hacer.</p>
+<table>
+<thead>
+<tr>
+<th>Anotación</th>
+<th>Qué hace</th>
+<th>Dónde se usa en la rama</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@Cacheable(&quot;categorias&quot;)</code></td>
+<td>Busca; si no está, ejecuta y guarda</td>
+<td><code>listar()</code>, <code>obtener(id)</code>, <code>reporte(desde, hasta)</code></td>
+</tr>
+<tr>
+<td><code>@CacheEvict(value = &quot;categorias&quot;, allEntries = true)</code></td>
+<td>Borra <strong>todas</strong> las entradas de esa caché</td>
+<td><code>crear</code> de categoría; <code>crear</code> y <code>anular</code> de venta</td>
+</tr>
+<tr>
+<td><code>@CacheEvict(value = &quot;categoria&quot;, key = &quot;#id&quot;)</code></td>
+<td>Borra <strong>una</strong> entrada</td>
+<td><code>actualizar</code>, <code>eliminar</code> de categoría</td>
+</tr>
+<tr>
+<td><code>@Caching(evict = {...})</code></td>
+<td>Agrupa varias en un mismo método</td>
+<td><code>actualizar</code> y <code>eliminar</code> (lista + por id)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>La clave sale de los parámetros.</strong> Sin parámetros, la clave es <code>SimpleKey []</code>. Con uno (<code>obtener(1)</code>), es el valor (<code>1</code>). Con dos (<code>reporte(desde, hasta)</code>), es <code>SimpleKey [2026-11-01, 2026-11-30]</code>. En Redis se ven así, con el prefijo <code>sales::</code> y el nombre de la caché:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">sales::categorias::SimpleKey []
+sales::categoria::1
+sales::reporte-ventas::SimpleKey [2026-11-01, 2026-11-30]
+</code></pre></div></div>
+<p><strong>Qué cachear (y qué no).</strong> Lo que se lee mucho, cambia poco y es igual para todos. Las <strong>categorías</strong> aparecen en cada filtro y formulario y casi nunca cambian: TTL de <strong>30 min</strong>. El <strong>reporte de ventas</strong> hace 2 consultas de agregación y el supervisor lo recarga con el mismo rango: TTL <strong>corto, 2 min</strong>, y además se vacía cuando se registra o anula una venta. Los <strong>productos no se cachean</strong>: su <code>stock</code> cambia con cada venta y una lista vieja haría que el vendedor viera stock que ya no existe.</p>
+<p><strong>El TTL (<em>time to live</em>) es la red de seguridad.</strong> La regla principal es invalidar en cada escritura. Pero si una invalidación falla (Redis no respondió justo en ese momento) o alguien cambia la tabla por fuera de la API, el TTL garantiza que el dato viejo <strong>muere solo</strong>.</p>
+<p><strong><code>transactionAware()</code>: invalidar después del commit.</strong> <code>actualizar()</code> corre dentro de una transacción. Si la entrada se borrara <strong>antes</strong> del commit, otro hilo podría leer de Oracle el valor viejo (todavía no confirmado) y volver a guardarlo en la caché. Con <code>transactionAware()</code>, los <code>put</code> y <code>evict</code> esperan al commit.</p>
+<p><strong>JSON del tipo exacto.</strong> Redis guarda bytes, así que hay que decidir cómo serializar. El serializador &quot;genérico&quot; de Spring Data Redis falla con los <code>record</code> y con las listas de <code>Stream.toList()</code> (lo verás en <a href="#-te-atascaste">¿Te atascaste?</a>). La rama usa <code>JacksonJsonRedisSerializer</code> con el <strong><code>JavaType</code> exacto</strong> de cada caché (<code>List&lt;CategoriaResponse&gt;</code>, <code>CategoriaResponse</code>, <code>VentaReporte</code>). Se lee igual de bien con <code>redis-cli</code> y nadie puede colar en Redis un JSON que instancie una clase arbitraria.</p>
+<p><strong>La caché es una copia, no la fuente de verdad.</strong> Si Redis se cae, la API debe seguir respondiendo desde Oracle, más lenta pero correcta. Eso lo hace un <code>CacheErrorHandler</code> que registra un <code>WARN</code> y deja continuar. Por la misma razón, Redis no tiene volumen ni persistencia en disco.</p>
+<blockquote>
+<p>[!WARNING]
+<code>@Cacheable</code> solo funciona cuando la llamada <strong>pasa por el proxy</strong>. Si dentro de <code>CategoriaServiceImpl</code> escribes <code>this.listar()</code>, la llamada no sale del objeto y la caché no interviene. Tampoco se cachea un <code>obtener(99)</code> que lanza <code>ResourceNotFoundException</code>: la excepción corta antes de guardar.</p>
+</blockquote>
+<h3>Producción: la misma imagen, otra configuración</h3>
+<p>La aplicación que corre en producción es <strong>el mismo código</strong> que en desarrollo. Lo que cambia es la configuración, y esa llega desde <strong>afuera</strong> (variables de entorno y secretos), nunca dentro del repositorio:</p>
+<table>
+<thead>
+<tr>
+<th>Tema</th>
+<th>Perfil <code>dev</code></th>
+<th>Perfil <code>prod</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Conexión a Oracle</td>
+<td><code>localhost:1521</code>, clave en el YAML</td>
+<td><code>${DB_HOST}</code>, <code>${DB_USERNAME}</code>, <code>${DB_PASSWORD}</code> (sin valor por defecto: si falta, no arranca)</td>
+</tr>
+<tr>
+<td>Pool Hikari</td>
+<td>Valores por defecto</td>
+<td><code>sales-pool</code>, máximo 10, mínimo 2, tiempos en <strong>milisegundos</strong></td>
+</tr>
+<tr>
+<td>Esquema</td>
+<td><code>ddl-auto: validate</code></td>
+<td><code>validate</code> (nunca <code>update</code> en producción)</td>
+</tr>
+<tr>
+<td>SQL en el log</td>
+<td><code>show-sql: true</code></td>
+<td><code>show-sql: false</code></td>
+</tr>
+<tr>
+<td>Swagger y <code>/v3/api-docs</code></td>
+<td>Abiertos</td>
+<td><strong>Deshabilitados</strong> (revelan toda la API)</td>
+</tr>
+<tr>
+<td>Actuator</td>
+<td><code>health,info,metrics</code>, <code>show-details: always</code></td>
+<td>Solo <code>health,info</code>, <code>show-details: never</code>, sondas <code>liveness</code>/<code>readiness</code></td>
+</tr>
+<tr>
+<td>Clave del JWT</td>
+<td><code>classpath:keys/dev-private.pem</code> (en el repo)</td>
+<td><code>file:/run/secrets/jwt-private.pem</code> (secreto de Docker)</td>
+</tr>
+<tr>
+<td>Logs</td>
+<td>Texto legible + <code>logs/sales.log</code></td>
+<td><strong>JSON (ECS)</strong>, una línea por evento, solo a la consola</td>
+</tr>
+<tr>
+<td>Respuestas</td>
+<td>Sin comprimir</td>
+<td><code>server.compression</code> (gzip desde 1 KB)</td>
+</tr>
+<tr>
+<td>Al detenerse</td>
+<td>Se corta</td>
+<td><code>shutdown: graceful</code> (termina lo que está en curso, máximo 20 s)</td>
+</tr>
+</tbody>
+</table>
+<h3>Docker: construir en una etapa, ejecutar en otra</h3>
+<p>Para compilar necesitas el JDK, Maven y el código fuente (o Node y <code>node_modules</code>). Para <strong>ejecutar</strong> solo necesitas el JRE y el jar (o nginx y los archivos de <code>dist/</code>). Un <strong>Dockerfile multi-etapa</strong> compila en una imagen grande (<code>AS build</code>) y copia <strong>solo el resultado</strong> a una imagen pequeña. Lo que no viaja tampoco se puede atacar.</p>
+<p>Dos detalles más del backend: el jar se &quot;desarma&quot; en <strong>capas</strong> (dependencias, que casi nunca cambian, y la aplicación, que cambia siempre), y el proceso corre como el usuario <strong><code>sales</code></strong>, no como <code>root</code>.</p>
+<h3>nginx: una sola puerta</h3>
+<p>En producción el navegador habla con <strong>un solo servidor</strong>, nginx en el puerto 8088:</p>
+<ul>
+<li><code>/</code> y las rutas de la SPA (<code>/ventas/10</code>) → <code>index.html</code> (<em>fallback</em>), que <strong>no</strong> se cachea.</li>
+<li><code>/main-J5APWYWE.js</code> y los demás archivos con hash → se cachean <strong>un año</strong> (<code>immutable</code>): si el contenido cambia, cambia el nombre.</li>
+<li><code>/api/**</code> → se reenvía a <code>http://backend:8080</code> (proxy inverso).</li>
+</ul>
+<p>Como la SPA y la API comparten origen (<code>http://localhost:8088</code>), <strong>CORS no interviene</strong> y el frontend se compila con <code>apiBaseUrl: ''</code>. Oracle, Redis y el backend quedan en la red interna de compose, <strong>sin puertos publicados</strong>.</p>
+<h3>Los diagramas de la semana</h3>
+<p><strong>Las clases de la caché.</strong> La raíz solo pone las reglas comunes; cada módulo registra sus cachés con su propio <code>RedisCacheManagerBuilderCustomizer</code>, y Spring Boot aplica todos al <code>RedisCacheManager</code> que autoconfigura:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+  direction LR
+  class CachingConfigurer {
+    &lt;&lt;interface&gt;&gt;
+    +errorHandler() CacheErrorHandler
+  }
+  class CacheConfig {
+    &lt;&lt;Configuration, EnableCaching&gt;&gt;
+    +reglasComunesDeCache() RedisCacheManagerBuilderCustomizer
+    +errorHandler() CacheErrorHandler
+  }
+  class CategoriaCacheConfig {
+    &lt;&lt;Configuration · módulo catalogo&gt;&gt;
+    +cachesDeCategoria(Duration ttlLista, Duration ttlPorId) RedisCacheManagerBuilderCustomizer
+    ~json(JsonMapper mapper, JavaType tipo, Duration ttl) RedisCacheConfiguration
+  }
+  class VentaCacheConfig {
+    &lt;&lt;Configuration · módulo ventas&gt;&gt;
+    +cacheDelReporte(Duration ttl) RedisCacheManagerBuilderCustomizer
+  }
+  class RedisCacheManager {
+    &lt;&lt;autoconfigurado por Spring Boot&gt;&gt;
+    disableCreateOnMissingCache
+    transactionAware
+    enableStatistics
+  }
+  class RedisCache {
+    String nombre
+    String prefijo sales::
+    Duration ttl
+    JacksonJsonRedisSerializer~T~ valores
+  }
+  class CategoriaService {
+    &lt;&lt;interface&gt;&gt;
+  }
+  class CategoriaServiceImpl {
+    +listar() List~CategoriaResponse~
+    +obtener(Long id) CategoriaResponse
+    +crear(CategoriaRequest request) CategoriaResponse
+    +actualizar(Long id, CategoriaRequest request) CategoriaResponse
+    +eliminar(Long id) void
+  }
+  class VentaServiceImpl {
+    +reporte(LocalDate desde, LocalDate hasta) VentaReporte
+    +crear(VentaRequest request, String vendedor) VentaResponse
+    +anular(Long id) VentaResponse
+  }
+  class CategoriaController
+  class CategoriaRepository {
+    &lt;&lt;interface&gt;&gt;
+  }
+  class VentaRepository {
+    &lt;&lt;interface&gt;&gt;
+  }
+  CacheConfig ..|&gt; CachingConfigurer
+  CacheConfig ..&gt; RedisCacheManager : reglas comunes
+  CategoriaCacheConfig ..&gt; RedisCacheManager : categorias, categoria
+  VentaCacheConfig ..&gt; RedisCacheManager : reporte-ventas
+  RedisCacheManager "1" *-- "3" RedisCache : administra
+  CategoriaController --&gt; CategoriaService : recibe el proxy
+  CategoriaServiceImpl ..|&gt; CategoriaService
+  CategoriaServiceImpl --&gt; "1" CategoriaRepository
+  VentaServiceImpl --&gt; "1" VentaRepository
+  CategoriaServiceImpl ..&gt; RedisCache : vía proxy
+  VentaServiceImpl ..&gt; RedisCache : vía proxy
+  note for CategoriaServiceImpl "listar: @Cacheable categorias\nobtener: @Cacheable categoria (clave = id)\ncrear: @CacheEvict categorias, allEntries\nactualizar, eliminar: @Caching con evict de\ncategorias (todas) y categoria (ese id)"
+  note for VentaServiceImpl "reporte: @Cacheable reporte-ventas\n(clave = desde, hasta · TTL 2 min)\ncrear, anular: @CacheEvict reporte-ventas, allEntries"
+</code></pre></div></div>
+<p><strong>Una lectura con caché: fallo, acierto, Redis caído e invalidación.</strong> Fíjate en que, en el acierto, <code>CategoriaServiceImpl</code> ni se entera:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+  autonumber
+  actor U as Navegador (SPA)
+  participant N as nginx (frontend)
+  participant C as CategoriaController
+  participant P as Proxy de caché
+  participant S as CategoriaServiceImpl
+  participant R as Redis
+  participant O as Oracle
+  U-&gt;&gt;N: GET /api/v1/categorias (Bearer)
+  N-&gt;&gt;C: proxy_pass a http://backend:8080
+  C-&gt;&gt;P: listar()
+  P-&gt;&gt;R: GET sales::categorias::SimpleKey []
+  alt Fallo (miss): la clave no existe o venció su TTL
+    R--&gt;&gt;P: nil
+    P-&gt;&gt;S: listar()
+    Note over S: log "Listando categorías - consulta real a la base"
+    S-&gt;&gt;O: select ... from categorias order by id
+    O--&gt;&gt;S: 4 filas
+    S--&gt;&gt;P: lista de CategoriaResponse
+    P-&gt;&gt;R: SET clave con el JSON y TTL 30 min (tras el commit)
+  else Acierto (hit)
+    R--&gt;&gt;P: JSON de la lista
+    Note over P,S: el método NO se ejecuta, 0 consultas SQL
+  else Redis no responde
+    R--xP: Redis command timed out (500 ms)
+    P-&gt;&gt;P: CacheErrorHandler registra WARN y sigue
+    P-&gt;&gt;S: listar()
+    S-&gt;&gt;O: select ... from categorias order by id
+    O--&gt;&gt;S: 4 filas
+    S--&gt;&gt;P: lista de CategoriaResponse
+  end
+  P--&gt;&gt;C: lista de CategoriaResponse
+  C--&gt;&gt;N: 200 + JSON
+  N--&gt;&gt;U: 200 + JSON
+  U-&gt;&gt;N: PUT /api/v1/categorias/4
+  N-&gt;&gt;C: proxy_pass
+  C-&gt;&gt;P: actualizar(4, request)
+  P-&gt;&gt;S: actualizar(4, request)
+  S-&gt;&gt;O: findById, existsByNombreIgnoreCaseAndIdNot y commit
+  S--&gt;&gt;P: CategoriaResponse
+  P-&gt;&gt;R: DEL todas las de categorias y sales::categoria::4 (después del commit)
+  P--&gt;&gt;C: CategoriaResponse
+  C--&gt;&gt;U: 200 (el siguiente GET será un fallo)
+</code></pre></div></div>
+<p><strong>El despliegue.</strong> Solo el frontend publica un puerto. Todo lo demás vive en la red interna que crea compose:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart LR
+  B["Navegador&lt;br/&gt;http://localhost:8088"]
+  subgraph HOST["Tu PC (host de Docker)"]
+    PUERTO(["puerto 8088 publicado"])
+    subgraph RED["Red interna de compose · proyecto sales-prod"]
+      F["frontend&lt;br/&gt;nginx:1.27-alpine · :80&lt;br/&gt;SPA estática + proxy /api/"]
+      K["backend&lt;br/&gt;sales-backend:semana-13 · :8080&lt;br/&gt;perfil prod · usuario sales"]
+      O[("oracle&lt;br/&gt;gvenzl/oracle-free:23-slim · :1521&lt;br/&gt;volumen oracle-data")]
+      R[("redis&lt;br/&gt;redis:7.4-alpine · :6379&lt;br/&gt;64 MB, LRU, sin disco")]
+      S[/"secretos&lt;br/&gt;/run/secrets/jwt-private.pem&lt;br/&gt;/run/secrets/jwt-public.pem"/]
+    end
+  end
+  B --&gt;|"GET /, /ventas/10, /main-J5APWYWE.js, /api/..."| PUERTO
+  PUERTO --&gt; F
+  F --&gt;|"/api/** hacia http://backend:8080"| K
+  K --&gt;|"JDBC · Hikari sales-pool (máx. 10)"| O
+  K --&gt;|"Lettuce · timeout 500 ms"| R
+  S -.-&gt;|"montados solo en el backend"| K
+  B -.-x|"8080, 1521 y 6379 no están publicados"| K
+</code></pre></div></div>
+<!-- gen:enlaces -->
+<blockquote>
+<p>[!TIP]
+<strong>Explicación interactiva de la semana 13:</strong> <a href="https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-13/">ábrela en GitHub Pages</a>
+o, si clonaste el repositorio, con doble clic en <a href="/271-LP2-corp-sales/interactivo/semana-13/index.html"><code>docs/interactivo/semana-13/index.html</code></a>.</p>
+</blockquote>
+<!-- /gen:enlaces -->
+<h2>🛠️ Práctica guiada</h2>
+<blockquote>
+<p>[!IMPORTANT]
+Requisitos: lo mismo que la semana 12 (<strong>Java 21</strong>, <strong>Node.js 22</strong>, Oracle de desarrollo <strong>healthy</strong> con <code>db/01..06</code>) y <strong>Docker con al menos 4 GB de memoria libres</strong> (solo Oracle ocupa unos 2 GB en la pila completa). Para la prueba de carga necesitas <code>ab</code> (Apache Bench): viene con macOS; en Ubuntu, <code>sudo apt install apache2-utils</code>. Es opcional.</p>
+</blockquote>
+<blockquote>
+<p>[!TIP]
+La <strong>primera</strong> construcción de las imágenes descarga mucho: en la rama, el backend tardó <strong>487.7 s</strong> (≈133 s la imagen del JDK y 315.6 s <code>dependency:go-offline</code>) y el frontend <strong>231.6 s</strong> (<code>npm ci</code> 130.8 s). Si la red del laboratorio es lenta, lanza <code>docker pull eclipse-temurin:21-jdk-alpine eclipse-temurin:21-jre-alpine node:22-alpine nginx:1.27-alpine redis:7.4-alpine</code> al empezar la sesión y sigue con los bloques A–C mientras tanto.</p>
+</blockquote>
+<p>Lo nuevo de la semana, de un vistazo:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">deploy/                                   (NUEVO) compose.yml, .env.example, generar-claves.sh, .gitignore
+sales-backend/
+├── Dockerfile, .dockerignore             (NUEVO)
+├── compose-dev.yml                       + servicio redis
+└── src/
+    ├── main/java/pe/edu/upeu/sales/
+    │   ├── CacheConfig.java              (NUEVO) reglas comunes + CacheErrorHandler
+    │   ├── catalogo/categoria/service/   CategoriaCacheConfig.java (NUEVO), CategoriaServiceImpl.java
+    │   └── ventas/venta/service/         VentaCacheConfig.java (NUEVO), VentaServiceImpl.java
+    ├── main/resources/                   application.yml, application-dev.yml, application-prod.yml (NUEVO), logback-spring.xml
+    └── test/resources/                   config/application.yml (NUEVO), application-test.yml (NUEVO)
+sales-frontend/
+├── Dockerfile, nginx.conf, .dockerignore (NUEVO)
+├── angular.json                          presupuesto 400 kB / 500 kB
+└── src/                                  environment.ts, auth-interceptor.ts, notificacion-service.ts
+</code></pre></div></div>
+<h3>Bloque A · Redis en desarrollo</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A1.</strong> Agrega Redis a <code>sales-backend/compose-dev.yml</code>, debajo del servicio <code>oracle</code>:</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml">  <span class="c1"># Semana 13: caché de categorías y del reporte (@Cacheable). Sin volumen: si se reinicia, la caché</span>
+  <span class="c1"># empieza vacía y se vuelve a llenar desde Oracle (es una copia, no la fuente de verdad).</span>
+  <span class="na">redis</span><span class="pi">:</span>
+    <span class="na">image</span><span class="pi">:</span> <span class="s">redis:7.4-alpine</span>
+    <span class="na">container_name</span><span class="pi">:</span> <span class="s">sales-redis</span>
+    <span class="na">restart</span><span class="pi">:</span> <span class="s">unless-stopped</span>
+    <span class="na">ports</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="s2">"</span><span class="s">6379:6379"</span>
+    <span class="na">healthcheck</span><span class="pi">:</span>
+      <span class="na">test</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">CMD"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">redis-cli"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">ping"</span><span class="pi">]</span>
+      <span class="na">interval</span><span class="pi">:</span> <span class="s">5s</span>
+      <span class="na">timeout</span><span class="pi">:</span> <span class="s">3s</span>
+      <span class="na">retries</span><span class="pi">:</span> <span class="m">5</span>
+</code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="nb">cd </span>sales-backend
+docker compose <span class="nt">-f</span> compose-dev.yml up <span class="nt">-d</span>
+docker <span class="nb">exec </span>sales-redis redis-cli ping        <span class="c"># PONG</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A2.</strong> Dependencias en el <code>pom.xml</code>. <code>starter-cache</code> trae la abstracción (<code>@Cacheable</code>, <code>@CacheEvict</code>) y <code>starter-data-redis</code>, el cliente Lettuce y el <code>RedisCacheManager</code>:</p>
+<div class="language-xml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="xml"><span class="nt">&lt;dependency&gt;</span>
+    <span class="nt">&lt;groupId&gt;</span>org.springframework.boot<span class="nt">&lt;/groupId&gt;</span>
+    <span class="nt">&lt;artifactId&gt;</span>spring-boot-starter-cache<span class="nt">&lt;/artifactId&gt;</span>
+<span class="nt">&lt;/dependency&gt;</span>
+<span class="nt">&lt;dependency&gt;</span>
+    <span class="nt">&lt;groupId&gt;</span>org.springframework.boot<span class="nt">&lt;/groupId&gt;</span>
+    <span class="nt">&lt;artifactId&gt;</span>spring-boot-starter-data-redis<span class="nt">&lt;/artifactId&gt;</span>
+<span class="nt">&lt;/dependency&gt;</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A3.</strong> En <code>application.yml</code> (lo común a todos los perfiles):</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml"><span class="na">spring</span><span class="pi">:</span>
+  <span class="na">data</span><span class="pi">:</span>
+    <span class="na">redis</span><span class="pi">:</span>
+      <span class="na">repositories</span><span class="pi">:</span>
+        <span class="c1"># Redis solo se usa como caché. Sin esto, Spring Data Redis revisa cada JpaRepository</span>
+        <span class="c1"># al arrancar ("Could not safely identify store assignment...").</span>
+        <span class="na">enabled</span><span class="pi">:</span> <span class="kc">false</span>
+  <span class="na">cache</span><span class="pi">:</span>
+    <span class="c1"># @Cacheable guarda en Redis (dev y prod). Las pruebas usan "simple" (application-test.yml).</span>
+    <span class="na">type</span><span class="pi">:</span> <span class="s">redis</span>
+
+<span class="na">sales</span><span class="pi">:</span>
+  <span class="na">cache</span><span class="pi">:</span>
+    <span class="c1"># Vida de cada entrada en Redis. Lo que no aparece en "ttl" usa el valor por defecto.</span>
+    <span class="na">ttl-por-defecto</span><span class="pi">:</span> <span class="s">10m</span>
+    <span class="na">ttl</span><span class="pi">:</span>
+      <span class="na">categorias</span><span class="pi">:</span> <span class="s">30m</span>       <span class="c1"># cambia poco</span>
+      <span class="na">categoria</span><span class="pi">:</span> <span class="s">30m</span>
+      <span class="na">reporte-ventas</span><span class="pi">:</span> <span class="s">2m</span>    <span class="c1"># cambia con cada venta (además se invalida al registrar/anular)</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!NOTE]
+<code>spring.data</code> ya existe (lo agregaste en la semana 5 para <code>web.pageable</code>). Pon <code>redis:</code> <strong>dentro</strong> del mismo <code>data:</code>. Dos claves <code>data:</code> en el mismo nivel son un YAML inválido, y Spring lo rechaza (te pasará con <code>health:</code> en el Bloque F).</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A4.</strong> En <code>application-dev.yml</code>, dentro de <code>spring:</code>:</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml">  <span class="na">data</span><span class="pi">:</span>
+    <span class="na">redis</span><span class="pi">:</span>
+      <span class="na">host</span><span class="pi">:</span> <span class="s">localhost</span>
+      <span class="na">port</span><span class="pi">:</span> <span class="m">6379</span>
+      <span class="c1"># Si Redis no responde, se espera poco y se consulta la base (CacheConfig.errorHandler).</span>
+      <span class="na">connect-timeout</span><span class="pi">:</span> <span class="s">1s</span>
+      <span class="na">timeout</span><span class="pi">:</span> <span class="s">500ms</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control A.</strong> <code>docker ps</code> muestra <code>sales-oracle</code> y <code>sales-redis</code> <strong>(healthy)</strong>, y <code>./mvnw -q compile</code> termina sin errores. Todavía no se cachea nada: falta <code>@EnableCaching</code>.</p>
+</blockquote>
+<h3>Bloque B · Las cachés de cada módulo</h3>
+<p>Primero lo común, en el paquete raíz. Después, cada módulo declara <strong>sus</strong> cachés.</p>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B1.</strong> <code>pe/edu/upeu/sales/CacheConfig.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Slf4j</span>
+<span class="nd">@Configuration</span>
+<span class="nd">@EnableCaching</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">CacheConfig</span> <span class="kd">implements</span> <span class="nc">CachingConfigurer</span> <span class="o">{</span>
+
+    <span class="nd">@Bean</span>
+    <span class="nc">RedisCacheManagerBuilderCustomizer</span> <span class="nf">reglasComunesDeCache</span><span class="o">()</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="n">builder</span> <span class="o">-&gt;</span> <span class="n">builder</span>
+                <span class="o">.</span><span class="na">disableCreateOnMissingCache</span><span class="o">()</span>  <span class="c1">// @Cacheable("x") sin declarar "x" en un módulo -&gt; error claro</span>
+                <span class="o">.</span><span class="na">transactionAware</span><span class="o">()</span>            <span class="c1">// put/evict se aplican DESPUÉS del commit de la transacción</span>
+                <span class="o">.</span><span class="na">enableStatistics</span><span class="o">();</span>           <span class="c1">// métricas cache.gets{result=hit|miss} en /actuator/metrics</span>
+    <span class="o">}</span>
+
+    <span class="cm">/**
+     * Si Redis se cae, la caché NO debe tumbar la API: se registra el problema y el método se ejecuta
+     * contra la base (más lento, pero responde). Sin esto, cada GET /categorias daría 500.
+     */</span>
+    <span class="nd">@Override</span>
+    <span class="kd">public</span> <span class="nc">CacheErrorHandler</span> <span class="nf">errorHandler</span><span class="o">()</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="k">new</span> <span class="nf">CacheErrorHandler</span><span class="o">()</span> <span class="o">{</span>
+            <span class="nd">@Override</span>
+            <span class="kd">public</span> <span class="kt">void</span> <span class="nf">handleCacheGetError</span><span class="o">(</span><span class="nc">RuntimeException</span> <span class="n">e</span><span class="o">,</span> <span class="nc">Cache</span> <span class="n">cache</span><span class="o">,</span> <span class="nc">Object</span> <span class="n">key</span><span class="o">)</span> <span class="o">{</span>
+                <span class="n">log</span><span class="o">.</span><span class="na">warn</span><span class="o">(</span><span class="s">"Caché '{}' no disponible al leer {}: {}. Se consulta la base."</span><span class="o">,</span> <span class="n">cache</span><span class="o">.</span><span class="na">getName</span><span class="o">(),</span> <span class="n">key</span><span class="o">,</span> <span class="n">e</span><span class="o">.</span><span class="na">getMessage</span><span class="o">());</span>
+            <span class="o">}</span>
+
+            <span class="nd">@Override</span>
+            <span class="kd">public</span> <span class="kt">void</span> <span class="nf">handleCachePutError</span><span class="o">(</span><span class="nc">RuntimeException</span> <span class="n">e</span><span class="o">,</span> <span class="nc">Cache</span> <span class="n">cache</span><span class="o">,</span> <span class="nc">Object</span> <span class="n">key</span><span class="o">,</span> <span class="nc">Object</span> <span class="n">value</span><span class="o">)</span> <span class="o">{</span>
+                <span class="n">log</span><span class="o">.</span><span class="na">warn</span><span class="o">(</span><span class="s">"Caché '{}' no disponible al guardar {}: {}"</span><span class="o">,</span> <span class="n">cache</span><span class="o">.</span><span class="na">getName</span><span class="o">(),</span> <span class="n">key</span><span class="o">,</span> <span class="n">e</span><span class="o">.</span><span class="na">getMessage</span><span class="o">());</span>
+            <span class="o">}</span>
+
+            <span class="nd">@Override</span>
+            <span class="kd">public</span> <span class="kt">void</span> <span class="nf">handleCacheEvictError</span><span class="o">(</span><span class="nc">RuntimeException</span> <span class="n">e</span><span class="o">,</span> <span class="nc">Cache</span> <span class="n">cache</span><span class="o">,</span> <span class="nc">Object</span> <span class="n">key</span><span class="o">)</span> <span class="o">{</span>
+                <span class="n">log</span><span class="o">.</span><span class="na">warn</span><span class="o">(</span><span class="s">"Caché '{}' no disponible al invalidar {}: {}"</span><span class="o">,</span> <span class="n">cache</span><span class="o">.</span><span class="na">getName</span><span class="o">(),</span> <span class="n">key</span><span class="o">,</span> <span class="n">e</span><span class="o">.</span><span class="na">getMessage</span><span class="o">());</span>
+            <span class="o">}</span>
+
+            <span class="nd">@Override</span>
+            <span class="kd">public</span> <span class="kt">void</span> <span class="nf">handleCacheClearError</span><span class="o">(</span><span class="nc">RuntimeException</span> <span class="n">e</span><span class="o">,</span> <span class="nc">Cache</span> <span class="n">cache</span><span class="o">)</span> <span class="o">{</span>
+                <span class="n">log</span><span class="o">.</span><span class="na">warn</span><span class="o">(</span><span class="s">"Caché '{}' no disponible al vaciarla: {}"</span><span class="o">,</span> <span class="n">cache</span><span class="o">.</span><span class="na">getName</span><span class="o">(),</span> <span class="n">e</span><span class="o">.</span><span class="na">getMessage</span><span class="o">());</span>
+            <span class="o">}</span>
+        <span class="o">};</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!NOTE]
+En Spring Boot 4, <code>RedisCacheManagerBuilderCustomizer</code> se importa de <code>org.springframework.boot.cache.autoconfigure</code>.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B2.</strong> <code>catalogo/categoria/service/CategoriaCacheConfig.java</code>. Va en el <strong>mismo paquete</strong> que el service (puede ser <code>package-private</code>) y usa <strong>Jackson 3</strong> (<code>tools.jackson.databind</code>):</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Configuration</span>
+<span class="kd">class</span> <span class="nc">CategoriaCacheConfig</span> <span class="o">{</span>
+
+    <span class="nd">@Bean</span>
+    <span class="nc">RedisCacheManagerBuilderCustomizer</span> <span class="nf">cachesDeCategoria</span><span class="o">(</span>
+            <span class="nd">@Value</span><span class="o">(</span><span class="s">"${sales.cache.ttl.categorias:${sales.cache.ttl-por-defecto:10m}}"</span><span class="o">)</span> <span class="nc">Duration</span> <span class="n">ttlLista</span><span class="o">,</span>
+            <span class="nd">@Value</span><span class="o">(</span><span class="s">"${sales.cache.ttl.categoria:${sales.cache.ttl-por-defecto:10m}}"</span><span class="o">)</span> <span class="nc">Duration</span> <span class="n">ttlPorId</span><span class="o">)</span> <span class="o">{</span>
+        <span class="nc">JsonMapper</span> <span class="n">mapper</span> <span class="o">=</span> <span class="nc">JsonMapper</span><span class="o">.</span><span class="na">builder</span><span class="o">().</span><span class="na">build</span><span class="o">();</span>   <span class="c1">// Jackson 3: java.time ya viene incluido</span>
+        <span class="nc">JavaType</span> <span class="n">lista</span> <span class="o">=</span> <span class="n">mapper</span><span class="o">.</span><span class="na">getTypeFactory</span><span class="o">().</span><span class="na">constructCollectionType</span><span class="o">(</span><span class="nc">List</span><span class="o">.</span><span class="na">class</span><span class="o">,</span> <span class="nc">CategoriaResponse</span><span class="o">.</span><span class="na">class</span><span class="o">);</span>
+        <span class="nc">JavaType</span> <span class="n">una</span> <span class="o">=</span> <span class="n">mapper</span><span class="o">.</span><span class="na">getTypeFactory</span><span class="o">().</span><span class="na">constructType</span><span class="o">(</span><span class="nc">CategoriaResponse</span><span class="o">.</span><span class="na">class</span><span class="o">);</span>
+        <span class="k">return</span> <span class="n">builder</span> <span class="o">-&gt;</span> <span class="n">builder</span>
+                <span class="o">.</span><span class="na">withCacheConfiguration</span><span class="o">(</span><span class="no">CACHE_LISTA</span><span class="o">,</span> <span class="n">json</span><span class="o">(</span><span class="n">mapper</span><span class="o">,</span> <span class="n">lista</span><span class="o">,</span> <span class="n">ttlLista</span><span class="o">))</span>
+                <span class="o">.</span><span class="na">withCacheConfiguration</span><span class="o">(</span><span class="no">CACHE_POR_ID</span><span class="o">,</span> <span class="n">json</span><span class="o">(</span><span class="n">mapper</span><span class="o">,</span> <span class="n">una</span><span class="o">,</span> <span class="n">ttlPorId</span><span class="o">));</span>
+    <span class="o">}</span>
+
+    <span class="cm">/** Claves "sales::categorias::SimpleKey []", valores JSON del tipo indicado, sin cachear null. */</span>
+    <span class="kd">static</span> <span class="nc">RedisCacheConfiguration</span> <span class="nf">json</span><span class="o">(</span><span class="nc">JsonMapper</span> <span class="n">mapper</span><span class="o">,</span> <span class="nc">JavaType</span> <span class="n">tipo</span><span class="o">,</span> <span class="nc">Duration</span> <span class="n">ttl</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="nc">RedisCacheConfiguration</span><span class="o">.</span><span class="na">defaultCacheConfig</span><span class="o">()</span>
+                <span class="o">.</span><span class="na">prefixCacheNameWith</span><span class="o">(</span><span class="s">"sales::"</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">entryTtl</span><span class="o">(</span><span class="n">ttl</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">disableCachingNullValues</span><span class="o">()</span>
+                <span class="o">.</span><span class="na">serializeValuesWith</span><span class="o">(</span><span class="nc">SerializationPair</span><span class="o">.</span><span class="na">fromSerializer</span><span class="o">(</span><span class="k">new</span> <span class="nc">JacksonJsonRedisSerializer</span><span class="o">&lt;&gt;(</span><span class="n">mapper</span><span class="o">,</span> <span class="n">tipo</span><span class="o">)));</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p><code>CACHE_LISTA</code> y <code>CACHE_POR_ID</code> son constantes de <code>CategoriaServiceImpl</code> (paso C1), importadas con <code>import static</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B3.</strong> <code>ventas/venta/service/VentaCacheConfig.java</code>, igual pero con un solo tipo:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/** Caché "reporte-ventas" en Redis (semana 13): un VentaReporte por rango (desde, hasta), TTL corto. */</span>
+<span class="nd">@Configuration</span>
+<span class="kd">class</span> <span class="nc">VentaCacheConfig</span> <span class="o">{</span>
+
+    <span class="nd">@Bean</span>
+    <span class="nc">RedisCacheManagerBuilderCustomizer</span> <span class="nf">cacheDelReporte</span><span class="o">(</span>
+            <span class="nd">@Value</span><span class="o">(</span><span class="s">"${sales.cache.ttl.reporte-ventas:${sales.cache.ttl-por-defecto:10m}}"</span><span class="o">)</span> <span class="nc">Duration</span> <span class="n">ttl</span><span class="o">)</span> <span class="o">{</span>
+        <span class="nc">JsonMapper</span> <span class="n">mapper</span> <span class="o">=</span> <span class="nc">JsonMapper</span><span class="o">.</span><span class="na">builder</span><span class="o">().</span><span class="na">build</span><span class="o">();</span>
+        <span class="nc">RedisCacheConfiguration</span> <span class="n">config</span> <span class="o">=</span> <span class="nc">RedisCacheConfiguration</span><span class="o">.</span><span class="na">defaultCacheConfig</span><span class="o">()</span>
+                <span class="o">.</span><span class="na">prefixCacheNameWith</span><span class="o">(</span><span class="s">"sales::"</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">entryTtl</span><span class="o">(</span><span class="n">ttl</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">disableCachingNullValues</span><span class="o">()</span>
+                <span class="o">.</span><span class="na">serializeValuesWith</span><span class="o">(</span><span class="nc">SerializationPair</span><span class="o">.</span><span class="na">fromSerializer</span><span class="o">(</span>
+                        <span class="k">new</span> <span class="nc">JacksonJsonRedisSerializer</span><span class="o">&lt;&gt;(</span><span class="n">mapper</span><span class="o">,</span> <span class="nc">VentaReporte</span><span class="o">.</span><span class="na">class</span><span class="o">)));</span>
+        <span class="k">return</span> <span class="n">builder</span> <span class="o">-&gt;</span> <span class="n">builder</span><span class="o">.</span><span class="na">withCacheConfiguration</span><span class="o">(</span><span class="nc">VentaServiceImpl</span><span class="o">.</span><span class="na">REPORTE</span><span class="o">,</span> <span class="n">config</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!IMPORTANT]
+¿Por qué no un solo <code>CacheConfig</code> con las tres cachés? Porque la rama lo intentó y <strong><code>ModularityTests</code> falló</strong>: la raíz <code>pe.edu.upeu.sales</code> quedaba dependiendo de <code>CategoriaResponse</code> (módulo <code>catalogo</code>) y de <code>VentaReporte</code> (módulo <code>ventas</code>), que no son tipos expuestos. El mensaje completo está en <a href="#-te-atascaste">¿Te atascaste?</a>. Que cada módulo registre lo suyo es la misma idea de siempre: <strong>cada módulo es dueño de sus datos</strong>.</p>
+</blockquote>
+<h3>Bloque C · <code>@Cacheable</code> y <code>@CacheEvict</code> en los services</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C1.</strong> <code>CategoriaServiceImpl</code>. Agrega las constantes, las anotaciones y un log que <strong>solo</strong> aparece cuando el método se ejecuta de verdad:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">static</span> <span class="kd">final</span> <span class="nc">String</span> <span class="no">CACHE_LISTA</span> <span class="o">=</span> <span class="s">"categorias"</span><span class="o">;</span>
+<span class="kd">static</span> <span class="kd">final</span> <span class="nc">String</span> <span class="no">CACHE_POR_ID</span> <span class="o">=</span> <span class="s">"categoria"</span><span class="o">;</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@Cacheable</span><span class="o">(</span><span class="no">CACHE_LISTA</span><span class="o">)</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">CategoriaResponse</span><span class="o">&gt;</span> <span class="nf">listar</span><span class="o">()</span> <span class="o">{</span>
+    <span class="c1">// Si ves este mensaje, NO hubo acierto en la caché: la lista sale de Oracle.</span>
+    <span class="n">log</span><span class="o">.</span><span class="na">info</span><span class="o">(</span><span class="s">"Listando categorías - consulta real a la base"</span><span class="o">);</span>
+    <span class="k">return</span> <span class="n">categoriaRepository</span><span class="o">.</span><span class="na">findAll</span><span class="o">(</span><span class="nc">Sort</span><span class="o">.</span><span class="na">by</span><span class="o">(</span><span class="s">"id"</span><span class="o">)).</span><span class="na">stream</span><span class="o">().</span><span class="na">map</span><span class="o">(</span><span class="nl">categoriaMapper:</span><span class="o">:</span><span class="n">toResponse</span><span class="o">).</span><span class="na">toList</span><span class="o">();</span>
+<span class="o">}</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@Cacheable</span><span class="o">(</span><span class="no">CACHE_POR_ID</span><span class="o">)</span>   <span class="c1">// clave = id; un 404 lanza excepción y no se guarda nada</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">CategoriaResponse</span> <span class="nf">obtener</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span>
+    <span class="n">log</span><span class="o">.</span><span class="na">info</span><span class="o">(</span><span class="s">"Obteniendo categoría id={} - consulta real a la base"</span><span class="o">,</span> <span class="n">id</span><span class="o">);</span>
+    <span class="k">return</span> <span class="n">categoriaMapper</span><span class="o">.</span><span class="na">toResponse</span><span class="o">(</span><span class="n">buscarOFallar</span><span class="o">(</span><span class="n">id</span><span class="o">));</span>
+<span class="o">}</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@CacheEvict</span><span class="o">(</span><span class="n">value</span> <span class="o">=</span> <span class="no">CACHE_LISTA</span><span class="o">,</span> <span class="n">allEntries</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="nd">@Transactional</span>
+<span class="kd">public</span> <span class="nc">CategoriaResponse</span> <span class="nf">crear</span><span class="o">(</span><span class="nc">CategoriaRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span> <span class="cm">/* igual que antes */</span> <span class="o">}</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@Caching</span><span class="o">(</span><span class="n">evict</span> <span class="o">=</span> <span class="o">{</span>
+        <span class="nd">@CacheEvict</span><span class="o">(</span><span class="n">value</span> <span class="o">=</span> <span class="no">CACHE_LISTA</span><span class="o">,</span> <span class="n">allEntries</span> <span class="o">=</span> <span class="kc">true</span><span class="o">),</span>
+        <span class="nd">@CacheEvict</span><span class="o">(</span><span class="n">value</span> <span class="o">=</span> <span class="no">CACHE_POR_ID</span><span class="o">,</span> <span class="n">key</span> <span class="o">=</span> <span class="s">"#id"</span><span class="o">)})</span>
+<span class="nd">@Transactional</span>
+<span class="kd">public</span> <span class="nc">CategoriaResponse</span> <span class="nf">actualizar</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">CategoriaRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span> <span class="cm">/* igual que antes */</span> <span class="o">}</span>
+</code></pre></div></div>
+<p>Pon el mismo <code>@Caching(evict = {...})</code> en <code>eliminar(Long id)</code>. ¿Por qué <code>crear</code> no toca la caché <code>categoria</code>? Porque una categoría nueva no puede estar cacheada por id todavía.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C2.</strong> <code>VentaServiceImpl</code>. El reporte se cachea por <code>(desde, hasta)</code> y cualquier venta nueva o anulada lo vuelve viejo:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/** Caché del reporte: su TTL y su serializador están en VentaCacheConfig. */</span>
+<span class="kd">static</span> <span class="kd">final</span> <span class="nc">String</span> <span class="no">REPORTE</span> <span class="o">=</span> <span class="s">"reporte-ventas"</span><span class="o">;</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@Cacheable</span><span class="o">(</span><span class="no">REPORTE</span><span class="o">)</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">VentaReporte</span> <span class="nf">reporte</span><span class="o">(</span><span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">,</span> <span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">)</span> <span class="o">{</span>
+    <span class="n">validarRango</span><span class="o">(</span><span class="n">desde</span><span class="o">,</span> <span class="n">hasta</span><span class="o">);</span>
+    <span class="n">log</span><span class="o">.</span><span class="na">info</span><span class="o">(</span><span class="s">"Reporte de ventas {}..{} - consulta real a la base"</span><span class="o">,</span> <span class="n">desde</span><span class="o">,</span> <span class="n">hasta</span><span class="o">);</span>
+    <span class="c1">// ... igual que en la semana 5</span>
+<span class="o">}</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@CacheEvict</span><span class="o">(</span><span class="n">value</span> <span class="o">=</span> <span class="no">REPORTE</span><span class="o">,</span> <span class="n">allEntries</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="nd">@Transactional</span>
+<span class="kd">public</span> <span class="nc">VentaResponse</span> <span class="nf">crear</span><span class="o">(</span><span class="nc">VentaRequest</span> <span class="n">request</span><span class="o">,</span> <span class="nc">String</span> <span class="n">vendedor</span><span class="o">)</span> <span class="o">{</span> <span class="cm">/* igual */</span> <span class="o">}</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@CacheEvict</span><span class="o">(</span><span class="n">value</span> <span class="o">=</span> <span class="no">REPORTE</span><span class="o">,</span> <span class="n">allEntries</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="nd">@Transactional</span>
+<span class="kd">public</span> <span class="nc">VentaResponse</span> <span class="nf">anular</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">)</span> <span class="o">{</span> <span class="cm">/* igual */</span> <span class="o">}</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!NOTE]
+<code>allEntries = true</code> porque una venta del 20 de noviembre afecta <strong>cualquier</strong> rango que incluya ese día (<code>[11-01, 11-30]</code>, <code>[11-15, 11-20]</code>, …). Calcular cuáles exactamente no vale la pena con un TTL de 2 minutos.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C3.</strong> Arranca el backend y comprueba que no hay errores de arranque:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="nb">export </span><span class="nv">JAVA_HOME</span><span class="o">=</span><span class="si">$(</span>/usr/libexec/java_home <span class="nt">-v</span> 21<span class="si">)</span>   <span class="c"># macOS; en Windows/Linux, el JDK 21 en JAVA_HOME</span>
+./mvnw spring-boot:run
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control C.</strong> Con un token de <code>admin</code> (<code>POST /api/v1/auth/login</code>, como en la semana 10), pide dos veces la lista:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="nv">TOKEN</span><span class="o">=</span><span class="si">$(</span>curl <span class="nt">-s</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/auth/login <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"username":"admin","password":"admin123"}'</span> | python3 <span class="nt">-c</span> <span class="s1">'import sys,json;print(json.load(sys.stdin)["accessToken"])'</span><span class="si">)</span>
+curl <span class="nt">-s</span> <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span> http://localhost:8080/api/v1/categorias <span class="o">&gt;</span> /dev/null
+curl <span class="nt">-s</span> <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span> http://localhost:8080/api/v1/categorias <span class="o">&gt;</span> /dev/null
+</code></pre></div></div>
+<p>En el log, <code>Listando categorías - consulta real a la base</code> aparece <strong>una sola vez</strong>, seguido de un solo <code>Hibernate: select ...</code>.</p>
+</blockquote>
+<h3>Bloque D · Ver la caché por dentro y medir</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D1.</strong> Mira qué guardó Redis (salida real de la rama, después de pedir la lista, la categoría 1 y el reporte de noviembre):</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker <span class="nb">exec </span>sales-redis redis-cli <span class="nt">--scan</span> <span class="nt">--pattern</span> <span class="s2">"sales::*"</span>
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">sales::categoria::1
+sales::categorias::SimpleKey []
+sales::reporte-ventas::SimpleKey [2026-11-01, 2026-11-30]
+</code></pre></div></div>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker <span class="nb">exec </span>sales-redis redis-cli GET <span class="s2">"sales::categorias::SimpleKey []"</span>
+docker <span class="nb">exec </span>sales-redis redis-cli TTL <span class="s2">"sales::categorias::SimpleKey []"</span>
+docker <span class="nb">exec </span>sales-redis redis-cli TTL <span class="s2">"sales::reporte-ventas::SimpleKey [2026-11-01, 2026-11-30]"</span>
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">[{"id":1,"nombre":"Bebidas","descripcion":"Gaseosas, jugos y agua"},{"id":2,"nombre":"Abarrotes","descripcion":"Arroz, azúcar, aceite y menestras"},{"id":3,"nombre":"Limpieza","descripcion":"Detergentes y artículos de aseo"},{"id":4,"nombre":"Lácteos","descripcion":"Leche, yogurt y quesos"}]
+1788
+103
+</code></pre></div></div>
+<p>JSON limpio, sin <code>@class</code>, y los TTL en segundos: quedan 1788 de los 1800 (30 min) y 103 de los 120 (2 min).</p>
+<blockquote>
+<p>[!WARNING]
+La clave del reporte lleva un <strong>espacio</strong> después de la coma: <code>SimpleKey [2026-11-01, 2026-11-30]</code>. Si escribes <code>[2026-11-01,2026-11-30]</code>, <code>TTL</code> responde <code>-2</code> (la clave no existe). Le pasó a la rama.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D2.</strong> Invalidación. Actualiza la categoría 4 (con los mismos datos, para no cambiar nada) y vuelve a listar las claves:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-X</span> PUT http://localhost:8080/api/v1/categorias/4 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span> <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s2">"Content-Type: application/json"</span> <span class="nt">-d</span> <span class="s1">'{"nombre":"Lácteos","descripcion":"Leche, yogurt y quesos"}'</span>
+docker <span class="nb">exec </span>sales-redis redis-cli <span class="nt">--scan</span> <span class="nt">--pattern</span> <span class="s2">"sales::categ*"</span>
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">{"id":4,"nombre":"Lácteos","descripcion":"Leche, yogurt y quesos"}
+sales::categoria::1
+</code></pre></div></div>
+<p><code>categorias</code> desapareció (<code>allEntries</code>), pero <code>categoria::1</code> sigue: actualizaste la 4. El siguiente <code>GET /categorias</code> vuelve a Oracle (<code>Listando categorías - consulta real a la base</code>) y la clave reaparece.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D3.</strong> Las métricas de aciertos y fallos (gracias a <code>enableStatistics()</code>). Ojo: el <em>tag</em> se llama <code>name</code>, no <code>cache</code>:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span> <span class="s2">"http://localhost:8080/actuator/metrics/cache.gets?tag=name:categorias&amp;tag=result:hit"</span>
+</code></pre></div></div>
+<p>Tras los 10 GET de la medición del paso D4, la rama obtuvo <code>&quot;measurements&quot;:[{&quot;statistic&quot;:&quot;COUNT&quot;,&quot;value&quot;:9.0}]</code> con <code>result:hit</code> y <code>1.0</code> con <code>result:miss</code>: <strong>9 aciertos y 1 fallo</strong>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D4.</strong> Mide el antes y el después <strong>con el mismo jar</strong>. Con <code>--spring.cache.type=none</code> las anotaciones se ignoran: es el &quot;antes&quot;.</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">./mvnw <span class="nt">-q</span> <span class="nt">-DskipTests</span> package
+java <span class="nt">-jar</span> target/sales-backend-0.0.1-SNAPSHOT.jar <span class="nt">--spring</span>.cache.type<span class="o">=</span>none <span class="o">&gt;</span> sin-cache.log   <span class="c"># en otra terminal</span>
+</code></pre></div></div>
+<p>Guarda este script como <code>medir.sh</code> (cuenta las líneas <code>Hibernate:</code> del log, una por sentencia SQL):</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c">#!/bin/bash</span>
+<span class="c"># uso: ./medir.sh &lt;log&gt; &lt;etiqueta&gt;</span>
+<span class="nv">LOG</span><span class="o">=</span><span class="nv">$1</span><span class="p">;</span> <span class="nv">ET</span><span class="o">=</span><span class="nv">$2</span>
+<span class="nv">TOKEN</span><span class="o">=</span><span class="si">$(</span>curl <span class="nt">-s</span> <span class="nt">-X</span> POST http://localhost:8080/api/v1/auth/login <span class="nt">-H</span> <span class="s1">'Content-Type: application/json'</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"username":"admin","password":"admin123"}'</span> | python3 <span class="nt">-c</span> <span class="s1">'import sys,json;print(json.load(sys.stdin)["accessToken"])'</span><span class="si">)</span>
+medir<span class="o">()</span> <span class="o">{</span>
+  <span class="nb">local </span><span class="nv">url</span><span class="o">=</span><span class="nv">$1</span> <span class="nv">antes</span><span class="o">=</span><span class="si">$(</span><span class="nb">grep</span> <span class="nt">-c</span> <span class="s2">"Hibernate:"</span> <span class="nv">$LOG</span><span class="si">)</span>
+  <span class="k">for </span>i <span class="k">in</span> <span class="si">$(</span><span class="nb">seq </span>1 10<span class="si">)</span><span class="p">;</span> <span class="k">do
+    </span>curl <span class="nt">-s</span> <span class="nt">-o</span> /dev/null <span class="nt">-w</span> <span class="s1">'%{time_total}\n'</span> <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span> <span class="s2">"http://localhost:8080</span><span class="nv">$url</span><span class="s2">"</span>
+  <span class="k">done
+  </span><span class="nb">sleep </span>0.5
+  <span class="nb">echo</span> <span class="s2">"[</span><span class="nv">$ET</span><span class="s2">] GET </span><span class="nv">$url</span><span class="s2"> x10 -&gt; sentencias SQL: </span><span class="k">$((</span> <span class="si">$(</span><span class="nb">grep</span> <span class="nt">-c</span> <span class="s2">"Hibernate:"</span> <span class="nv">$LOG</span><span class="si">)</span> <span class="o">-</span> antes <span class="k">))</span><span class="s2">"</span>
+<span class="o">}</span>
+medir /api/v1/categorias
+medir /api/v1/categorias/1
+medir <span class="s2">"/api/v1/ventas/reporte?desde=2026-11-01&amp;hasta=2026-11-30"</span>
+</code></pre></div></div>
+<p>Ejecútalo, detén el jar, vuelve a arrancarlo <strong>sin</strong> el argumento (<code>&gt; con-cache.log</code>) y repite. Resultado real de la rama (los tiempos se resumieron):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">[sin caché] GET /api/v1/categorias x10 -&gt; sentencias SQL: 10 | primera: 22.0 ms | promedio(2..10): 6.5 ms
+[sin caché] GET /api/v1/categorias/1 x10 -&gt; sentencias SQL: 10 | primera: 16.9 ms | promedio(2..10): 5.5 ms
+[sin caché] GET /api/v1/ventas/reporte?desde=2026-11-01&amp;hasta=2026-11-30 x10 -&gt; sentencias SQL: 20 | primera: 23.9 ms | promedio(2..10): 7.3 ms
+
+[con Redis] GET /api/v1/categorias x10 -&gt; sentencias SQL: 1 | primera: 47.1 ms | promedio(2..10): 5.5 ms
+[con Redis] GET /api/v1/categorias/1 x10 -&gt; sentencias SQL: 1 | primera: 14.9 ms | promedio(2..10): 4.1 ms
+[con Redis] GET /api/v1/ventas/reporte?desde=2026-11-01&amp;hasta=2026-11-30 x10 -&gt; sentencias SQL: 2 | primera: 28.2 ms | promedio(2..10): 5.4 ms
+</code></pre></div></div>
+<p><strong>Léelo con honestidad.</strong> Las consultas a Oracle bajan de <strong>10 a 1</strong> (y de <strong>20 a 2</strong> en el reporte, que hace 2 consultas por llamada). El tiempo de <strong>una</strong> petición casi no cambia (≈6.5 → 5.5 ms) porque Oracle está en tu misma máquina y la tabla tiene 4 filas: ir a Redis también cuesta un viaje por la red. La primera llamada con Redis es incluso <strong>más lenta</strong> (47 ms): abre la conexión a Redis y además guarda el valor. El beneficio aparece cuando la base está <strong>lejos u ocupada</strong>, y con <strong>carga</strong>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D5.</strong> (Opcional, con <code>ab</code>) La carga. 2000 peticiones, 20 a la vez:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">ab <span class="nt">-n</span> 2000 <span class="nt">-c</span> 20 <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span> http://127.0.0.1:8080/api/v1/categorias
+</code></pre></div></div>
+<table>
+<thead>
+<tr>
+<th></th>
+<th align="right">Requests per second</th>
+<th align="right">Time per request</th>
+<th align="right">p50</th>
+<th align="right">p95</th>
+<th align="right">p99</th>
+<th align="right">Failed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sin caché</td>
+<td align="right">2304.27</td>
+<td align="right">8.680 ms</td>
+<td align="right">7 ms</td>
+<td align="right">17 ms</td>
+<td align="right"><strong>34 ms</strong></td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>Con Redis</td>
+<td align="right"><strong>4249.32</strong></td>
+<td align="right">4.707 ms</td>
+<td align="right">4 ms</td>
+<td align="right">7 ms</td>
+<td align="right"><strong>10 ms</strong></td>
+<td align="right">0</td>
+</tr>
+</tbody>
+</table>
+<p>Con 20 clientes a la vez, sin caché cada petición compite por una de las <strong>10 conexiones</strong> del pool de Hikari y algunas esperan en cola. Con la caché, casi no se usa el pool: el throughput <strong>casi se duplica</strong> y la cola larga (p99) se recorta a menos de un tercio.</p>
+<blockquote>
+<p>[!TIP]
+El accessToken dura 15 minutos (semana 10). Si <code>ab</code> empieza a contar <code>Non-2xx responses</code>, vuelve a pedir el token.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D6.</strong> ¿Y si Redis se cae? Detenlo y pide la lista dos veces:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker stop sales-redis
+curl <span class="nt">-s</span> <span class="nt">-o</span> /dev/null <span class="nt">-w</span> <span class="s2">"%{http_code} %{time_total}s</span><span class="se">\n</span><span class="s2">"</span> <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span> http://localhost:8080/api/v1/categorias
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">200 0.533350s
+200 0.528219s
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">WARN  pe.edu.upeu.sales.CacheConfig - Caché 'categorias' no disponible al leer SimpleKey []: Redis command timed out. Se consulta la base.
+INFO  p.e.u.s.c.c.s.CategoriaServiceImpl - Listando categorías - consulta real a la base
+WARN  o.s.b.d.r.h.DataRedisReactiveHealthIndicator - Redis health check failed
+</code></pre></div></div>
+<p>La API <strong>sigue respondiendo 200</strong>, pero cada petición paga el <code>timeout: 500ms</code> de Lettuce (por eso tarda 0.53 s). Sin ese <code>timeout</code>, Lettuce esperaría <strong>60 s</strong>. <code>/actuator/health</code> muestra <code>&quot;redis&quot;:{&quot;details&quot;:{&quot;error&quot;:&quot;org.springframework.dao.QueryTimeoutException: Redis command timed out&quot;},&quot;status&quot;:&quot;DOWN&quot;}</code> y <code>&quot;db&quot;</code> sigue <code>UP</code>. Vuelve a encenderlo: <code>docker start sales-redis</code> (la rama midió <code>200 0.008717s</code> después).</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control D.</strong> Tienes las tres claves en Redis, viste desaparecer <code>categorias</code> con un PUT y tu tabla de medición muestra <strong>10 → 1</strong> y <strong>20 → 2</strong> consultas. Con Redis detenido, la API respondió 200.</p>
+</blockquote>
+<h3>Bloque E · Pruebas que no necesitan Redis</h3>
+<p>Si las pruebas dependieran de Redis, cualquiera que clone el repo sin Docker vería fallar el build. La solución tiene dos partes.</p>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E1.</strong> Un perfil <code>test</code> que cambia Redis por un mapa en memoria. <code>src/test/resources/application-test.yml</code>:</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml"><span class="na">spring</span><span class="pi">:</span>
+  <span class="na">cache</span><span class="pi">:</span>
+    <span class="c1"># ConcurrentMapCacheManager: @Cacheable/@CacheEvict funcionan igual, pero en un mapa en memoria.</span>
+    <span class="na">type</span><span class="pi">:</span> <span class="s">simple</span>
+<span class="na">management</span><span class="pi">:</span>
+  <span class="na">health</span><span class="pi">:</span>
+    <span class="na">redis</span><span class="pi">:</span>
+      <span class="na">enabled</span><span class="pi">:</span> <span class="kc">false</span>   <span class="c1"># sin Redis en las pruebas: /actuator/health no debe quedar DOWN por él</span>
+</code></pre></div></div>
+<p>Y <code>src/test/resources/config/application.yml</code>, que activa <code>dev</code> + <code>test</code> <strong>solo en las pruebas</strong> (lo que está en <code>config/</code> gana a la raíz del classpath):</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml"><span class="na">spring</span><span class="pi">:</span>
+  <span class="na">profiles</span><span class="pi">:</span>
+    <span class="na">active</span><span class="pi">:</span> <span class="s">dev,test</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E2.</strong> <code>CategoriaCacheTest</code>: demuestra que la caché funciona <strong>sin Redis ni Oracle</strong>. Lo que importa es el <strong>proxy</strong>, no dónde se guarda:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@SpringJUnitConfig</span><span class="o">(</span><span class="nc">CategoriaCacheTest</span><span class="o">.</span><span class="na">Config</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+<span class="kd">class</span> <span class="nc">CategoriaCacheTest</span> <span class="o">{</span>
+
+    <span class="nd">@Configuration</span>
+    <span class="nd">@EnableCaching</span>
+    <span class="kd">static</span> <span class="kd">class</span> <span class="nc">Config</span> <span class="o">{</span>
+        <span class="nd">@Bean</span> <span class="nc">CategoriaRepository</span> <span class="nf">categoriaRepository</span><span class="o">()</span> <span class="o">{</span> <span class="k">return</span> <span class="n">mock</span><span class="o">(</span><span class="nc">CategoriaRepository</span><span class="o">.</span><span class="na">class</span><span class="o">);</span> <span class="o">}</span>
+        <span class="nd">@Bean</span> <span class="nc">ProductoRepository</span> <span class="nf">productoRepository</span><span class="o">()</span> <span class="o">{</span> <span class="k">return</span> <span class="n">mock</span><span class="o">(</span><span class="nc">ProductoRepository</span><span class="o">.</span><span class="na">class</span><span class="o">);</span> <span class="o">}</span>
+        <span class="nd">@Bean</span> <span class="nc">CacheManager</span> <span class="nf">cacheManager</span><span class="o">()</span> <span class="o">{</span> <span class="k">return</span> <span class="k">new</span> <span class="nc">ConcurrentMapCacheManager</span><span class="o">(</span><span class="s">"categorias"</span><span class="o">,</span> <span class="s">"categoria"</span><span class="o">);</span> <span class="o">}</span>
+
+        <span class="nd">@Bean</span>
+        <span class="nc">CategoriaService</span> <span class="nf">categoriaService</span><span class="o">(</span><span class="nc">CategoriaRepository</span> <span class="n">categorias</span><span class="o">,</span> <span class="nc">ProductoRepository</span> <span class="n">productos</span><span class="o">)</span> <span class="o">{</span>
+            <span class="k">return</span> <span class="k">new</span> <span class="nf">CategoriaServiceImpl</span><span class="o">(</span><span class="n">categorias</span><span class="o">,</span> <span class="n">productos</span><span class="o">,</span> <span class="k">new</span> <span class="nc">CategoriaMapperImpl</span><span class="o">());</span>
+        <span class="o">}</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Autowired</span> <span class="kd">private</span> <span class="nc">CategoriaService</span> <span class="n">service</span><span class="o">;</span>          <span class="c1">// es el proxy con la caché</span>
+    <span class="nd">@Autowired</span> <span class="kd">private</span> <span class="nc">CategoriaRepository</span> <span class="n">categoriaRepository</span><span class="o">;</span>
+
+    <span class="nd">@Test</span>
+    <span class="kt">void</span> <span class="nf">listar_laSegundaLlamadaNoConsultaElRepositorio</span><span class="o">()</span> <span class="o">{</span>
+        <span class="nc">List</span><span class="o">&lt;</span><span class="nc">CategoriaResponse</span><span class="o">&gt;</span> <span class="n">primera</span> <span class="o">=</span> <span class="n">service</span><span class="o">.</span><span class="na">listar</span><span class="o">();</span>    <span class="c1">// fallo (miss): va a la base</span>
+        <span class="nc">List</span><span class="o">&lt;</span><span class="nc">CategoriaResponse</span><span class="o">&gt;</span> <span class="n">segunda</span> <span class="o">=</span> <span class="n">service</span><span class="o">.</span><span class="na">listar</span><span class="o">();</span>    <span class="c1">// acierto (hit): sale de la caché</span>
+
+        <span class="n">verify</span><span class="o">(</span><span class="n">categoriaRepository</span><span class="o">,</span> <span class="n">times</span><span class="o">(</span><span class="mi">1</span><span class="o">)).</span><span class="na">findAll</span><span class="o">(</span><span class="n">any</span><span class="o">(</span><span class="nc">Sort</span><span class="o">.</span><span class="na">class</span><span class="o">));</span>
+        <span class="n">assertThat</span><span class="o">(</span><span class="n">segunda</span><span class="o">).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="n">primera</span><span class="o">).</span><span class="na">extracting</span><span class="o">(</span><span class="nl">CategoriaResponse:</span><span class="o">:</span><span class="n">nombre</span><span class="o">).</span><span class="na">containsExactly</span><span class="o">(</span><span class="s">"Bebidas"</span><span class="o">);</span>
+    <span class="o">}</span>
+    <span class="c1">// + obtener_cacheaPorId, crear_vaciaLaListaYLaSiguienteLecturaVuelveALaBase,</span>
+    <span class="c1">//   actualizar_quitaLaCategoriaDeLaCacheYTambienLaLista (en la rama)</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Copia la clase completa de la <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/semana-13/sales-backend/src/test/java/pe/edu/upeu/sales/catalogo/categoria/service/CategoriaCacheTest.java">rama <code>semana-13</code></a>: el <code>@BeforeEach</code> limpia las cachés y prepara los mocks.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E3.</strong> <code>CategoriaCacheSerializacionTest</code> y <code>VentaCacheSerializacionTest</code>: escriben y leen con la <strong>misma</strong> configuración que usa Redis y comprueban que vuelve el mismo <code>record</code> (no un <code>LinkedHashMap</code>). El núcleo de la primera:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nc">RedisCacheConfiguration</span> <span class="n">config</span> <span class="o">=</span> <span class="nc">CategoriaCacheConfig</span><span class="o">.</span><span class="na">json</span><span class="o">(</span><span class="n">mapper</span><span class="o">,</span>
+        <span class="n">mapper</span><span class="o">.</span><span class="na">getTypeFactory</span><span class="o">().</span><span class="na">constructCollectionType</span><span class="o">(</span><span class="nc">List</span><span class="o">.</span><span class="na">class</span><span class="o">,</span> <span class="nc">CategoriaResponse</span><span class="o">.</span><span class="na">class</span><span class="o">),</span>
+        <span class="nc">Duration</span><span class="o">.</span><span class="na">ofMinutes</span><span class="o">(</span><span class="mi">30</span><span class="o">));</span>
+<span class="c1">// Stream.toList() devuelve una lista inmutable interna de Java: el caso que rompe al serializador genérico.</span>
+<span class="nc">List</span><span class="o">&lt;</span><span class="nc">CategoriaResponse</span><span class="o">&gt;</span> <span class="n">lista</span> <span class="o">=</span> <span class="nc">Stream</span><span class="o">.</span><span class="na">of</span><span class="o">(</span><span class="k">new</span> <span class="nc">CategoriaResponse</span><span class="o">(</span><span class="mi">1L</span><span class="o">,</span> <span class="s">"Bebidas"</span><span class="o">,</span> <span class="s">"Gaseosas, jugos y agua"</span><span class="o">)).</span><span class="na">toList</span><span class="o">();</span>
+
+<span class="nc">ByteBuffer</span> <span class="n">bytes</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="na">getValueSerializationPair</span><span class="o">().</span><span class="na">write</span><span class="o">(</span><span class="n">lista</span><span class="o">);</span>
+<span class="nc">String</span> <span class="n">json</span> <span class="o">=</span> <span class="nc">StandardCharsets</span><span class="o">.</span><span class="na">UTF_8</span><span class="o">.</span><span class="na">decode</span><span class="o">(</span><span class="n">bytes</span><span class="o">.</span><span class="na">duplicate</span><span class="o">()).</span><span class="na">toString</span><span class="o">();</span>
+<span class="nc">Object</span> <span class="n">leida</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="na">getValueSerializationPair</span><span class="o">().</span><span class="na">read</span><span class="o">(</span><span class="n">bytes</span><span class="o">);</span>
+
+<span class="n">assertThat</span><span class="o">(</span><span class="n">json</span><span class="o">).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="s">"[{\"id\":1,\"nombre\":\"Bebidas\",\"descripcion\":\"Gaseosas, jugos y agua\"}]"</span><span class="o">);</span>
+<span class="n">assertThat</span><span class="o">(((</span><span class="nc">List</span><span class="o">&lt;?&gt;)</span> <span class="n">leida</span><span class="o">).</span><span class="na">getFirst</span><span class="o">()).</span><span class="na">isInstanceOf</span><span class="o">(</span><span class="nc">CategoriaResponse</span><span class="o">.</span><span class="na">class</span><span class="o">);</span>   <span class="c1">// no un LinkedHashMap</span>
+<span class="n">assertThat</span><span class="o">(</span><span class="n">config</span><span class="o">.</span><span class="na">getKeyPrefixFor</span><span class="o">(</span><span class="s">"categorias"</span><span class="o">)).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="s">"sales::categorias::"</span><span class="o">);</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E4.</strong> Corre todo <strong>con Redis detenido</strong>, para demostrar que no hace falta:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker stop sales-redis
+./mvnw <span class="nt">-q</span> clean verify
+docker start sales-redis
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control E.</strong> <code>BUILD SUCCESS</code> con <strong>113 pruebas en 19 clases</strong> (107 de las semanas anteriores + 6 nuevas: <code>CategoriaCacheTest</code> 4, <code>CategoriaCacheSerializacionTest</code> 1, <code>VentaCacheSerializacionTest</code> 1), <code>ModularityTests</code> incluida. En el log: <code>The following 2 profiles are active: &quot;dev&quot;, &quot;test&quot;</code>. Las pruebas de contexto completo <strong>siguen necesitando Oracle</strong>.</p>
+</blockquote>
+<h3>Bloque F · El perfil <code>prod</code></h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F1.</strong> Crea <code>src/main/resources/application-prod.yml</code>. Copia el <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/semana-13/sales-backend/src/main/resources/application-prod.yml">archivo completo de la rama</a>; estas son sus partes clave:</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml"><span class="c1"># Regla: aquí NO hay contraseñas ni hosts reales; todo llega por variables de entorno. Si falta una</span>
+<span class="c1"># obligatoria (DB_USERNAME, DB_PASSWORD) la aplicación NO arranca: mejor fallar al inicio que a medias.</span>
+<span class="na">spring</span><span class="pi">:</span>
+  <span class="na">datasource</span><span class="pi">:</span>
+    <span class="na">url</span><span class="pi">:</span> <span class="s">jdbc:oracle:thin:@${DB_HOST:oracle}:${DB_PORT:1521}/${DB_NAME:FREEPDB1}</span>
+    <span class="na">username</span><span class="pi">:</span> <span class="s">${DB_USERNAME}</span>
+    <span class="na">password</span><span class="pi">:</span> <span class="s">${DB_PASSWORD}</span>
+    <span class="na">hikari</span><span class="pi">:</span>
+      <span class="na">pool-name</span><span class="pi">:</span> <span class="s">sales-pool</span>
+      <span class="na">maximum-pool-size</span><span class="pi">:</span> <span class="s">${DB_POOL_MAX:10}</span>
+      <span class="na">minimum-idle</span><span class="pi">:</span> <span class="s">${DB_POOL_MIN:2}</span>
+      <span class="c1"># Hikari recibe MILISEGUNDOS (long): "5s" aquí no arranca (NumberFormatException).</span>
+      <span class="na">connection-timeout</span><span class="pi">:</span> <span class="m">5000</span>   <span class="c1"># si no hay conexión libre en 5 s, error (no colgar la petición)</span>
+      <span class="na">idle-timeout</span><span class="pi">:</span> <span class="m">300000</span>       <span class="c1"># 5 min</span>
+      <span class="na">max-lifetime</span><span class="pi">:</span> <span class="m">1500000</span>      <span class="c1"># 25 min</span>
+  <span class="na">jpa</span><span class="pi">:</span>
+    <span class="na">open-in-view</span><span class="pi">:</span> <span class="kc">false</span>
+    <span class="na">show-sql</span><span class="pi">:</span> <span class="kc">false</span>
+    <span class="na">hibernate</span><span class="pi">:</span>
+      <span class="na">ddl-auto</span><span class="pi">:</span> <span class="s">validate</span>
+  <span class="na">data</span><span class="pi">:</span>
+    <span class="na">redis</span><span class="pi">:</span>
+      <span class="na">host</span><span class="pi">:</span> <span class="s">${REDIS_HOST:redis}</span>
+      <span class="na">port</span><span class="pi">:</span> <span class="s">${REDIS_PORT:6379}</span>
+      <span class="na">password</span><span class="pi">:</span> <span class="s">${REDIS_PASSWORD:}</span>
+      <span class="na">connect-timeout</span><span class="pi">:</span> <span class="s">1s</span>
+      <span class="na">timeout</span><span class="pi">:</span> <span class="s">500ms</span>
+  <span class="na">lifecycle</span><span class="pi">:</span>
+    <span class="na">timeout-per-shutdown-phase</span><span class="pi">:</span> <span class="s">20s</span>
+
+<span class="na">server</span><span class="pi">:</span>
+  <span class="na">compression</span><span class="pi">:</span>
+    <span class="na">enabled</span><span class="pi">:</span> <span class="kc">true</span>
+    <span class="na">mime-types</span><span class="pi">:</span> <span class="s">application/json,application/problem+json,text/plain</span>
+    <span class="na">min-response-size</span><span class="pi">:</span> <span class="s">1KB</span>
+  <span class="na">forward-headers-strategy</span><span class="pi">:</span> <span class="s">framework</span>   <span class="c1"># detrás de nginx: respeta X-Forwarded-*</span>
+  <span class="na">shutdown</span><span class="pi">:</span> <span class="s">graceful</span>
+  <span class="na">error</span><span class="pi">:</span>
+    <span class="na">include-stacktrace</span><span class="pi">:</span> <span class="s">never</span>
+
+<span class="na">springdoc</span><span class="pi">:</span>
+  <span class="na">api-docs</span><span class="pi">:</span>
+    <span class="na">enabled</span><span class="pi">:</span> <span class="kc">false</span>
+  <span class="na">swagger-ui</span><span class="pi">:</span>
+    <span class="na">enabled</span><span class="pi">:</span> <span class="kc">false</span>
+
+<span class="na">management</span><span class="pi">:</span>
+  <span class="na">endpoints</span><span class="pi">:</span>
+    <span class="na">web</span><span class="pi">:</span>
+      <span class="na">exposure</span><span class="pi">:</span>
+        <span class="na">include</span><span class="pi">:</span> <span class="s">health,info</span>
+  <span class="na">endpoint</span><span class="pi">:</span>
+    <span class="na">health</span><span class="pi">:</span>
+      <span class="na">show-details</span><span class="pi">:</span> <span class="s">never</span>
+      <span class="na">probes</span><span class="pi">:</span>
+        <span class="na">enabled</span><span class="pi">:</span> <span class="kc">true</span>
+      <span class="na">group</span><span class="pi">:</span>
+        <span class="na">readiness</span><span class="pi">:</span>
+          <span class="c1"># "Listo" = la app arrancó y Oracle responde. Redis NO está: si cae, la API sigue (más lenta).</span>
+          <span class="na">include</span><span class="pi">:</span> <span class="s">readinessState,db</span>
+
+<span class="na">logging</span><span class="pi">:</span>
+  <span class="na">structured</span><span class="pi">:</span>
+    <span class="na">format</span><span class="pi">:</span>
+      <span class="na">console</span><span class="pi">:</span> <span class="s">ecs</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!WARNING]
+<code>endpoint:</code> → <code>health:</code> aparece <strong>una sola vez</strong>. Si agregas el <code>group.readiness</code> en un segundo bloque <code>health:</code>, el contenedor no arranca (<code>found duplicate key health</code>). Le pasó a la rama; está en <a href="#-te-atascaste">¿Te atascaste?</a>.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F2.</strong> <code>logback-spring.xml</code>: en <code>prod</code>, <strong>solo</strong> consola y en JSON. Con un <code>logback-spring.xml</code> propio, <code>logging.structured.format.console: ecs</code> no se aplica sola: hay que incluir el <em>appender</em> estructurado de Spring Boot.</p>
+<div class="language-xml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="xml"><span class="nt">&lt;configuration&gt;</span>
+    <span class="nt">&lt;include</span> <span class="na">resource=</span><span class="s">"org/springframework/boot/logging/logback/defaults.xml"</span><span class="nt">/&gt;</span>
+
+    <span class="c">&lt;!-- PRODUCCIÓN: una línea JSON por evento en la consola. En un contenedor los logs van a stdout. --&gt;</span>
+    <span class="nt">&lt;springProfile</span> <span class="na">name=</span><span class="s">"prod"</span><span class="nt">&gt;</span>
+        <span class="nt">&lt;include</span> <span class="na">resource=</span><span class="s">"org/springframework/boot/logging/logback/structured-console-appender.xml"</span><span class="nt">/&gt;</span>
+        <span class="nt">&lt;root</span> <span class="na">level=</span><span class="s">"INFO"</span><span class="nt">&gt;</span>
+            <span class="nt">&lt;appender-ref</span> <span class="na">ref=</span><span class="s">"CONSOLE"</span><span class="nt">/&gt;</span>
+        <span class="nt">&lt;/root&gt;</span>
+    <span class="nt">&lt;/springProfile&gt;</span>
+
+    <span class="c">&lt;!-- Desarrollo y pruebas: lo de siempre (consola legible + logs/sales.log de la semana 5). --&gt;</span>
+    <span class="nt">&lt;springProfile</span> <span class="na">name=</span><span class="s">"!prod"</span><span class="nt">&gt;</span>
+        <span class="c">&lt;!-- ... el contenido anterior, sin cambios ... --&gt;</span>
+    <span class="nt">&lt;/springProfile&gt;</span>
+<span class="nt">&lt;/configuration&gt;</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F3.</strong> Versión y fecha de build en <code>/actuator/info</code>: en el <code>pom.xml</code>, dentro del <code>spring-boot-maven-plugin</code>:</p>
+<div class="language-xml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="xml"><span class="nt">&lt;executions&gt;</span>
+    <span class="nt">&lt;execution&gt;</span>
+        <span class="nt">&lt;goals&gt;</span>
+            <span class="nt">&lt;goal&gt;</span>build-info<span class="nt">&lt;/goal&gt;</span>
+        <span class="nt">&lt;/goals&gt;</span>
+    <span class="nt">&lt;/execution&gt;</span>
+<span class="nt">&lt;/executions&gt;</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control F.</strong> <code>./mvnw -q -DskipTests package</code> termina bien y el jar trae <code>META-INF/build-info.properties</code>. El perfil <code>prod</code> lo vas a probar dentro de Docker en el Bloque J.</p>
+</blockquote>
+<h3>Bloque G · La imagen del backend</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G1.</strong> <code>sales-backend/.dockerignore</code>, para no enviar a <code>docker build</code> basura ni secretos:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">target/
+logs/
+db/
+.idea/
+.vscode/
+*.iml
+.git
+compose-dev.yml
+Dockerfile
+README.md
+HELP.md
+.mvn/wrapper/maven-wrapper.jar
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G2.</strong> <code>sales-backend/Dockerfile</code>:</p>
+<div class="language-dockerfile highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="dockerfile"><span class="c"># syntax=docker/dockerfile:1</span>
+<span class="c">############################ 1) build ############################</span>
+<span class="k">FROM</span><span class="w"> </span><span class="s">eclipse-temurin:21-jdk-alpine</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="s">build</span>
+<span class="k">WORKDIR</span><span class="s"> /workspace</span>
+
+<span class="c"># Primero solo lo que define las dependencias: si cambia el código pero no el pom.xml, Docker reutiliza</span>
+<span class="c"># esta capa y no vuelve a descargar medio internet.</span>
+<span class="k">COPY</span><span class="s"> mvnw pom.xml ./</span>
+<span class="k">COPY</span><span class="s"> .mvn .mvn</span>
+<span class="k">RUN </span><span class="nb">chmod</span> +x mvnw <span class="o">&amp;&amp;</span> ./mvnw <span class="nt">-B</span> <span class="nt">-q</span> dependency:go-offline
+
+<span class="k">COPY</span><span class="s"> src src</span>
+<span class="k">RUN </span>./mvnw <span class="nt">-B</span> <span class="nt">-q</span> package <span class="nt">-DskipTests</span> <span class="se">\
+</span> <span class="o">&amp;&amp;</span> <span class="nb">mkdir </span>extraido <span class="se">\
+</span> <span class="o">&amp;&amp;</span> java <span class="nt">-Djarmode</span><span class="o">=</span>tools <span class="nt">-jar</span> target/sales-backend-<span class="k">*</span>.jar extract <span class="nt">--layers</span> <span class="nt">--launcher</span> <span class="nt">--destination</span> extraido
+
+<span class="c">############################ 2) runtime ############################</span>
+<span class="k">FROM</span><span class="s"> eclipse-temurin:21-jre-alpine</span>
+<span class="k">WORKDIR</span><span class="s"> /app</span>
+
+<span class="c"># Nunca como root.</span>
+<span class="k">RUN </span>addgroup <span class="nt">-S</span> sales <span class="o">&amp;&amp;</span> adduser <span class="nt">-S</span> <span class="nt">-G</span> sales sales
+
+<span class="c"># Una capa por grupo, de la que menos cambia a la que más cambia.</span>
+<span class="k">COPY</span><span class="s"> --from=build /workspace/extraido/dependencies/ ./</span>
+<span class="k">COPY</span><span class="s"> --from=build /workspace/extraido/spring-boot-loader/ ./</span>
+<span class="k">COPY</span><span class="s"> --from=build /workspace/extraido/snapshot-dependencies/ ./</span>
+<span class="k">COPY</span><span class="s"> --from=build /workspace/extraido/application/ ./</span>
+
+<span class="k">USER</span><span class="s"> sales</span>
+<span class="k">EXPOSE</span><span class="s"> 8080</span>
+<span class="k">ENV</span><span class="s"> SPRING_PROFILES_ACTIVE=prod \</span>
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+
+# wget viene en Alpine (curl no). readiness = la app arrancó y Oracle responde.
+<span class="k">HEALTHCHECK</span><span class="s"> --interval=10s --timeout=3s --start-period=60s --retries=5 \</span>
+  CMD wget -qO- http://localhost:8080/actuator/health/readiness || exit 1
+
+<span class="k">ENTRYPOINT</span><span class="s"> ["java", "org.springframework.boot.loader.launch.JarLauncher"]</span>
+</code></pre></div></div>
+<p>¿Por qué <code>-DskipTests</code>? Las pruebas necesitan Oracle, que no existe dentro de <code>docker build</code>. Las corres <strong>antes</strong>, en el Bloque E (o en el CI).</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G3.</strong> Constrúyela (la primera vez tarda varios minutos):</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker build <span class="nt">-t</span> sales-backend:semana-13 <span class="nb">.</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control G.</strong> <code>docker images</code> muestra <code>sales-backend:semana-13</code> con unos <strong>468 MB</strong> (JRE 21 Alpine + capas: dependencias 90.2 MB, <code>spring-boot-loader</code> 696 kB, <code>snapshot-dependencies</code> 4 kB, <code>application</code> 680 kB). La etapa de build, medida aparte con <code>--target build</code>, pesaba <strong>1.27 GB</strong>: eso es lo que <strong>no</strong> viaja. Si cambias una línea de Java y reconstruyes, solo se rehace la última capa.</p>
+</blockquote>
+<h3>Bloque H · El frontend listo para producción</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H1.</strong> Mide el punto de partida con <code>npx ng build</code> (rama <code>semana-12</code>):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Initial chunk files | Names         |  Raw size | Estimated transfer size
+main-KYTAIKEC.js    | main          | 503.73 kB |               123.63 kB
+styles-T666RWVS.css | styles        |   8.62 kB |                 1.41 kB
+                    | Initial total | 512.35 kB |               125.04 kB
+</code></pre></div></div>
+<p>¿Qué hay en esos 503 kB? Con <code>npx ng build --stats-json</code> y <code>dist/sales-frontend/browser-stats.json</code> la rama encontró <code>@angular/core</code> 187.5 kB, <strong><code>@angular/cdk</code> 116.0 kB</strong>, <strong><code>@angular/material</code> 95.7 kB</strong>, router 95.5 kB… Las rutas ya eran todas <em>lazy</em> (<code>loadComponent</code>), así que ¿por qué CDK y Material en el bundle <strong>inicial</strong>? La cadena: <code>authInterceptor</code>/<code>errorInterceptor</code> → <code>NotificacionService</code> → <code>MatSnackBar</code> (overlay de CDK, portal, a11y…). Los interceptores se registran en <code>app.config.ts</code>, así que todo lo que importan se descarga <strong>antes de mostrar incluso el login</strong>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H2.</strong> <code>shared/notificacion/notificacion-service.ts</code>: el snackbar se carga con <code>import()</code> <strong>la primera vez que hay algo que avisar</strong>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">import</span> <span class="p">{</span> <span class="nx">Injectable</span><span class="p">,</span> <span class="nx">Injector</span><span class="p">,</span> <span class="nx">inject</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="kd">type</span> <span class="p">{</span> <span class="nx">MatSnackBar</span><span class="p">,</span> <span class="nx">MatSnackBarConfig</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/material/snack-bar</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="p">@</span><span class="nd">Injectable</span><span class="p">({</span> <span class="na">providedIn</span><span class="p">:</span> <span class="dl">'</span><span class="s1">root</span><span class="dl">'</span> <span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">NotificacionService</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">injector</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">Injector</span><span class="p">);</span>
+  <span class="k">private</span> <span class="nx">snackBar</span><span class="p">?:</span> <span class="nb">Promise</span><span class="o">&lt;</span><span class="nx">MatSnackBar</span><span class="o">&gt;</span><span class="p">;</span>
+
+  <span class="nf">exito</span><span class="p">(</span><span class="nx">mensaje</span><span class="p">:</span> <span class="kr">string</span><span class="p">):</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nf">abrir</span><span class="p">(</span><span class="nx">mensaje</span><span class="p">,</span> <span class="dl">'</span><span class="s1">OK</span><span class="dl">'</span><span class="p">,</span> <span class="p">{</span> <span class="na">duration</span><span class="p">:</span> <span class="mi">3000</span> <span class="p">});</span>
+  <span class="p">}</span>
+
+  <span class="nf">error</span><span class="p">(</span><span class="nx">mensaje</span><span class="p">:</span> <span class="kr">string</span><span class="p">):</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nf">abrir</span><span class="p">(</span><span class="nx">mensaje</span><span class="p">,</span> <span class="dl">'</span><span class="s1">Cerrar</span><span class="dl">'</span><span class="p">,</span> <span class="p">{</span> <span class="na">duration</span><span class="p">:</span> <span class="mi">8000</span><span class="p">,</span> <span class="na">panelClass</span><span class="p">:</span> <span class="dl">'</span><span class="s1">snack-error</span><span class="dl">'</span> <span class="p">});</span>
+  <span class="p">}</span>
+
+  <span class="k">private</span> <span class="nf">abrir</span><span class="p">(</span><span class="nx">mensaje</span><span class="p">:</span> <span class="kr">string</span><span class="p">,</span> <span class="nx">accion</span><span class="p">:</span> <span class="kr">string</span><span class="p">,</span> <span class="nx">config</span><span class="p">:</span> <span class="nx">MatSnackBarConfig</span><span class="p">):</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">snackBar</span> <span class="o">??=</span> <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">@angular/material/snack-bar</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span>
+      <span class="k">this</span><span class="p">.</span><span class="nx">injector</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="nx">m</span><span class="p">.</span><span class="nx">MatSnackBar</span><span class="p">),</span>
+    <span class="p">);</span>
+    <span class="k">void</span> <span class="k">this</span><span class="p">.</span><span class="nx">snackBar</span><span class="p">.</span><span class="nf">then</span><span class="p">((</span><span class="nx">snackBar</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">snackBar</span><span class="p">.</span><span class="nf">open</span><span class="p">(</span><span class="nx">mensaje</span><span class="p">,</span> <span class="nx">accion</span><span class="p">,</span> <span class="nx">config</span><span class="p">));</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p><code>import type</code> solo trae los <strong>tipos</strong> (se borra al compilar). <code>??=</code> hace que el <code>import()</code> ocurra <strong>una vez</strong>: las siguientes llamadas reutilizan la misma promesa. La API pública (<code>exito</code>, <code>error</code>) no cambia, así que ningún componente se entera.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H3.</strong> Baja el presupuesto en <code>angular.json</code> para que <strong>nadie</strong> vuelva a engordar el bundle sin darse cuenta:</p>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"initial"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"maximumWarning"</span><span class="p">:</span><span class="w"> </span><span class="s2">"400kB"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"maximumError"</span><span class="p">:</span><span class="w"> </span><span class="s2">"500kB"</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H4.</strong> <code>src/environments/environment.ts</code> (producción): mismo origen.</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="c1">// Semana 13: apiBaseUrl vacía = MISMO origen que la SPA. nginx sirve la SPA en http://localhost:8088</span>
+<span class="c1">// y reenvía /api/** al backend, así que el navegador llama a "/api/v1/..." sin CORS.</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">environment</span> <span class="o">=</span> <span class="p">{</span>
+  <span class="na">production</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
+  <span class="na">apiBaseUrl</span><span class="p">:</span> <span class="dl">''</span><span class="p">,</span>
+<span class="p">};</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H5.</strong> <strong>Cuidado con el interceptor.</strong> El <code>necesitaToken</code> de la semana 11 hacía <code>req.url.startsWith(environment.apiBaseUrl)</code>. Con <code>apiBaseUrl: ''</code>, <code>startsWith('')</code> es <strong>siempre <code>true</code></strong>: el Bearer viajaría a <strong>cualquier</strong> dominio (un CDN, una API de terceros). La rama lo arregló con una función pura y probada, en <code>core/interceptors/auth-interceptor.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/**
+ * Ruta de la petición dentro de NUESTRO backend, o null si va a otro sitio.
+ * - apiBaseUrl = 'http://localhost:8080' (desarrollo): la URL debe empezar con esa base.
+ * - apiBaseUrl = '' (producción): solo rutas relativas '/api/...' ('//cdn...' tampoco es relativa).
+ */</span>
+<span class="k">export</span> <span class="kd">function</span> <span class="nf">rutaDelBackend</span><span class="p">(</span><span class="nx">url</span><span class="p">:</span> <span class="kr">string</span><span class="p">,</span> <span class="nx">base</span> <span class="o">=</span> <span class="nx">environment</span><span class="p">.</span><span class="nx">apiBaseUrl</span><span class="p">):</span> <span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span> <span class="p">{</span>
+  <span class="k">if </span><span class="p">(</span><span class="nx">base</span><span class="p">)</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="nx">url</span><span class="p">.</span><span class="nf">startsWith</span><span class="p">(</span><span class="nx">base</span><span class="p">)</span> <span class="p">?</span> <span class="nx">url</span><span class="p">.</span><span class="nf">slice</span><span class="p">(</span><span class="nx">base</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span> <span class="p">:</span> <span class="kc">null</span><span class="p">;</span>
+  <span class="p">}</span>
+  <span class="k">return</span> <span class="nx">url</span><span class="p">.</span><span class="nf">startsWith</span><span class="p">(</span><span class="dl">'</span><span class="s1">/</span><span class="dl">'</span><span class="p">)</span> <span class="o">&amp;&amp;</span> <span class="o">!</span><span class="nx">url</span><span class="p">.</span><span class="nf">startsWith</span><span class="p">(</span><span class="dl">'</span><span class="s1">//</span><span class="dl">'</span><span class="p">)</span> <span class="p">?</span> <span class="nx">url</span> <span class="p">:</span> <span class="kc">null</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kd">function</span> <span class="nf">necesitaToken</span><span class="p">(</span><span class="nx">req</span><span class="p">:</span> <span class="nx">HttpRequest</span><span class="o">&lt;</span><span class="nx">unknown</span><span class="o">&gt;</span><span class="p">):</span> <span class="nx">boolean</span> <span class="p">{</span>
+  <span class="c1">// Solo a NUESTRO backend: el token no debe viajar a otros dominios (CDN, APIs de terceros).</span>
+  <span class="kd">const</span> <span class="nx">ruta</span> <span class="o">=</span> <span class="nf">rutaDelBackend</span><span class="p">(</span><span class="nx">req</span><span class="p">.</span><span class="nx">url</span><span class="p">)?.</span><span class="nf">split</span><span class="p">(</span><span class="dl">'</span><span class="s1">?</span><span class="dl">'</span><span class="p">)[</span><span class="mi">0</span><span class="p">];</span>
+  <span class="k">return</span> <span class="nx">ruta</span> <span class="o">!==</span> <span class="kc">undefined</span> <span class="o">&amp;&amp;</span> <span class="o">!</span><span class="nx">SIN_TOKEN</span><span class="p">.</span><span class="nf">includes</span><span class="p">(</span><span class="nx">ruta</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p>Y sus pruebas en <code>auth-interceptor.spec.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="nf">describe</span><span class="p">(</span><span class="dl">'</span><span class="s1">rutaDelBackend (semana 13)</span><span class="dl">'</span><span class="p">,</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="nf">it</span><span class="p">(</span><span class="dl">'</span><span class="s1">con apiBaseUrl absoluta (desarrollo) solo reconoce URLs de esa base</span><span class="dl">'</span><span class="p">,</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="nx">base</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">http://localhost:8080</span><span class="dl">'</span><span class="p">;</span>
+    <span class="nf">expect</span><span class="p">(</span><span class="nf">rutaDelBackend</span><span class="p">(</span><span class="dl">'</span><span class="s1">http://localhost:8080/api/v1/productos?page=0</span><span class="dl">'</span><span class="p">,</span> <span class="nx">base</span><span class="p">)).</span><span class="nf">toBe</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/v1/productos?page=0</span><span class="dl">'</span><span class="p">);</span>
+    <span class="nf">expect</span><span class="p">(</span><span class="nf">rutaDelBackend</span><span class="p">(</span><span class="dl">'</span><span class="s1">https://cdn.ejemplo.com/x.json</span><span class="dl">'</span><span class="p">,</span> <span class="nx">base</span><span class="p">)).</span><span class="nf">toBeNull</span><span class="p">();</span>
+  <span class="p">});</span>
+
+  <span class="nf">it</span><span class="p">(</span><span class="dl">'</span><span class="s1">con apiBaseUrl vacía (producción detrás de nginx) solo reconoce rutas relativas</span><span class="dl">'</span><span class="p">,</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+    <span class="nf">expect</span><span class="p">(</span><span class="nf">rutaDelBackend</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/v1/productos</span><span class="dl">'</span><span class="p">,</span> <span class="dl">''</span><span class="p">)).</span><span class="nf">toBe</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/v1/productos</span><span class="dl">'</span><span class="p">);</span>
+    <span class="nf">expect</span><span class="p">(</span><span class="nf">rutaDelBackend</span><span class="p">(</span><span class="dl">'</span><span class="s1">https://cdn.ejemplo.com/x.json</span><span class="dl">'</span><span class="p">,</span> <span class="dl">''</span><span class="p">)).</span><span class="nf">toBeNull</span><span class="p">();</span>
+    <span class="nf">expect</span><span class="p">(</span><span class="nf">rutaDelBackend</span><span class="p">(</span><span class="dl">'</span><span class="s1">//cdn.ejemplo.com/x.json</span><span class="dl">'</span><span class="p">,</span> <span class="dl">''</span><span class="p">)).</span><span class="nf">toBeNull</span><span class="p">();</span>
+  <span class="p">});</span>
+<span class="p">});</span>
+</code></pre></div></div>
+<p>¿<code>//cdn.ejemplo.com/x.json</code>? Es una URL <strong>relativa al protocolo</strong>: el navegador la convierte en <code>https://cdn.ejemplo.com/x.json</code>. Empieza con <code>/</code>, pero no es tuya.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H6.</strong> Agrega <code>notificacion-service.spec.ts</code> (en la rama): comprueba que <code>open</code> <strong>no</strong> se llama de inmediato (el <code>import()</code> todavía no termina) y que después se llama con <code>'OK', { duration: 3000 }</code>. Luego mide otra vez:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">npx ng <span class="nb">test</span> <span class="nt">--watch</span><span class="o">=</span><span class="nb">false
+</span>npx ng build
+</code></pre></div></div>
+</li>
+</ul>
+<p>Así queda el frontend de esta semana:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+  direction LR
+  class authInterceptor {
+    &lt;&lt;HttpInterceptorFn&gt;&gt;
+    -necesitaToken(HttpRequest req) boolean
+  }
+  class rutaDelBackend {
+    &lt;&lt;función pura&gt;&gt;
+    +rutaDelBackend(string url, string base) string o null
+  }
+  class environment {
+    production = true
+    apiBaseUrl = ''
+  }
+  class NotificacionService {
+    -Injector injector
+    -Promise~MatSnackBar~ snackBar
+    +exito(string mensaje) void
+    +error(string mensaje) void
+    -abrir(string mensaje, string accion, MatSnackBarConfig config) void
+  }
+  class MatSnackBar {
+    &lt;&lt;chunk snack-bar, carga diferida&gt;&gt;
+    +open(string mensaje, string accion, MatSnackBarConfig config)
+  }
+  class errorInterceptor {
+    &lt;&lt;HttpInterceptorFn&gt;&gt;
+  }
+  authInterceptor --&gt; rutaDelBackend : decide si va el Bearer
+  rutaDelBackend ..&gt; environment : base por defecto
+  authInterceptor --&gt; NotificacionService : 401 y 403
+  errorInterceptor --&gt; NotificacionService
+  NotificacionService ..&gt; MatSnackBar : import() la primera vez
+</code></pre></div></div>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control H.</strong> <strong>117 pruebas</strong> en verde (114 de la semana 11 + <code>rutaDelBackend</code> ×2 + <code>NotificacionService</code> ×1) y el build sin avisos con el presupuesto nuevo:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Initial chunk files | Names         |  Raw size | Estimated transfer size
+main-J5APWYWE.js    | main          | 344.13 kB |                93.46 kB
+styles-T666RWVS.css | styles        |   8.62 kB |                 1.41 kB
+                    | Initial total | 352.75 kB |                94.87 kB
+</code></pre></div></div>
+<p><strong>−160 kB</strong> de <code>main</code>. Después del cambio, CDK quedó en 2.9 kB y Material en 15.1 kB dentro de <code>main</code> (lo que queda es el token <code>MAT_ICON_DEFAULT_OPTIONS</code> de <code>app.config.ts</code>). El snackbar aparece como un chunk aparte.</p>
+</blockquote>
+<blockquote>
+<p>[!CAUTION]
+<strong>Mide antes de &quot;optimizar&quot;.</strong> La rama probó también <code>@defer (on idle)</code> alrededor de las tablas del reporte (<code>venta-reporte.html</code>). Resultado: <code>main</code> <strong>subió</strong> de 344.07 kB a <strong>374.17 kB</strong> por el runtime de <code>@defer</code>, y el chunk <code>venta-reporte</code> quedó igual (9.11 kB) porque <code>MatTable</code> ya vivía en un chunk compartido con las otras listas. No aportaba nada: se revirtió.</p>
+</blockquote>
+<h3>Bloque I · La imagen del frontend con nginx</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>I1.</strong> <code>sales-frontend/.dockerignore</code>:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">node_modules/
+dist/
+.angular/
+coverage/
+.git
+.vscode/
+.idea/
+Dockerfile
+README.md
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>I2.</strong> <code>sales-frontend/Dockerfile</code>:</p>
+<div class="language-dockerfile highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="dockerfile"><span class="c"># syntax=docker/dockerfile:1</span>
+<span class="c">############################ 1) build ############################</span>
+<span class="k">FROM</span><span class="w"> </span><span class="s">node:22-alpine</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="s">build</span>
+<span class="k">WORKDIR</span><span class="s"> /app</span>
+
+<span class="c"># Primero solo package*.json: si no cambian las dependencias, Docker reutiliza la capa de npm ci.</span>
+<span class="k">COPY</span><span class="s"> package.json package-lock.json ./</span>
+<span class="k">RUN </span>npm ci <span class="nt">--no-audit</span> <span class="nt">--no-fund</span>
+
+<span class="k">COPY</span><span class="s"> . .</span>
+<span class="k">RUN </span>npx ng build <span class="nt">--configuration</span> production
+
+<span class="c">############################ 2) runtime ############################</span>
+<span class="k">FROM</span><span class="s"> nginx:1.27-alpine</span>
+
+<span class="c"># La imagen oficial procesa /etc/nginx/templates/*.template con envsubst al arrancar:</span>
+<span class="c"># ${BACKEND_URL} se reemplaza por el valor de la variable de entorno (las variables de nginx como $uri no).</span>
+<span class="k">COPY</span><span class="s"> nginx.conf /etc/nginx/templates/default.conf.template</span>
+<span class="k">COPY</span><span class="s"> --from=build /app/dist/sales-frontend/browser /usr/share/nginx/html</span>
+
+<span class="k">ENV</span><span class="s"> BACKEND_URL=http://backend:8080</span>
+<span class="k">EXPOSE</span><span class="s"> 80</span>
+
+<span class="k">HEALTHCHECK</span><span class="s"> --interval=10s --timeout=3s --retries=3 \</span>
+  CMD wget -qO /dev/null http://127.0.0.1/ || exit 1
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>I3.</strong> <code>sales-frontend/nginx.conf</code> (completo en la <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/semana-13/sales-frontend/nginx.conf">rama</a>). Las cuatro decisiones importantes:</p>
+<div class="language-nginx highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="nginx"><span class="k">server</span> <span class="p">{</span>
+    <span class="kn">listen</span> <span class="mi">80</span><span class="p">;</span>
+    <span class="kn">root</span> <span class="n">/usr/share/nginx/html</span><span class="p">;</span>
+    <span class="kn">server_tokens</span> <span class="no">off</span><span class="p">;</span>
+
+    <span class="kn">add_header</span> <span class="s">X-Content-Type-Options</span> <span class="s">"nosniff"</span> <span class="s">always</span><span class="p">;</span>
+    <span class="kn">add_header</span> <span class="s">X-Frame-Options</span> <span class="s">"DENY"</span> <span class="s">always</span><span class="p">;</span>
+    <span class="kn">add_header</span> <span class="s">Referrer-Policy</span> <span class="s">"strict-origin-when-cross-origin"</span> <span class="s">always</span><span class="p">;</span>
+
+    <span class="kn">gzip</span> <span class="no">on</span><span class="p">;</span>
+    <span class="kn">gzip_vary</span> <span class="no">on</span><span class="p">;</span>
+    <span class="kn">gzip_comp_level</span> <span class="mi">6</span><span class="p">;</span>
+    <span class="kn">gzip_min_length</span> <span class="mi">1024</span><span class="p">;</span>
+    <span class="kn">gzip_proxied</span> <span class="s">any</span><span class="p">;</span>   <span class="c1"># también comprime las respuestas que vienen del backend</span>
+    <span class="kn">gzip_types</span> <span class="nc">text/plain</span> <span class="nc">text/css</span> <span class="nc">application/javascript</span> <span class="nc">application/json</span> <span class="nc">application/problem</span><span class="s">+json</span> <span class="nc">image/svg</span><span class="s">+xml</span><span class="p">;</span>
+
+    <span class="c1"># 1) Proxy inverso. Con proxy_pass a una VARIABLE, nginx vuelve a resolver "backend" cada 10 s</span>
+    <span class="c1">#    con el DNS interno de Docker; con la URL fija la resolvería UNA vez al arrancar.</span>
+    <span class="kn">resolver</span> <span class="mf">127.0</span><span class="s">.0.11</span> <span class="s">valid=10s</span> <span class="s">ipv6=off</span><span class="p">;</span>
+    <span class="kn">location</span> <span class="n">/api/</span> <span class="p">{</span>
+        <span class="kn">set</span> <span class="nv">$backend</span> $<span class="p">{</span><span class="kn">BACKEND_URL</span><span class="err">}</span><span class="p">;</span>
+        <span class="kn">proxy_pass</span> <span class="nv">$backend</span><span class="p">;</span>   <span class="c1"># sin ruta al final: se reenvía la URI original (/api/v1/...)</span>
+        <span class="kn">proxy_set_header</span> <span class="s">Host</span> <span class="nv">$host</span><span class="p">;</span>
+        <span class="kn">proxy_set_header</span> <span class="s">X-Real-IP</span> <span class="nv">$remote_addr</span><span class="p">;</span>
+        <span class="kn">proxy_set_header</span> <span class="s">X-Forwarded-For</span> <span class="nv">$proxy_add_x_forwarded_for</span><span class="p">;</span>
+        <span class="kn">proxy_set_header</span> <span class="s">X-Forwarded-Proto</span> <span class="nv">$scheme</span><span class="p">;</span>
+        <span class="kn">proxy_connect_timeout</span> <span class="s">5s</span><span class="p">;</span>
+        <span class="kn">proxy_read_timeout</span> <span class="s">30s</span><span class="p">;</span>
+        <span class="kn">client_max_body_size</span> <span class="mi">1m</span><span class="p">;</span>
+    <span class="p">}</span>
+
+    <span class="c1"># 2) Archivos con hash: un año en la caché del navegador. Si no existen, 404 (no index.html).</span>
+    <span class="kn">location</span> <span class="p">~</span><span class="sr">*</span> <span class="s">"-[A-Za-z0-9_-]</span><span class="p">{</span><span class="kn">8</span><span class="err">}\</span><span class="s">.(js|css)</span>$<span class="s">"</span> <span class="p">{</span>
+        <span class="kn">add_header</span> <span class="s">Cache-Control</span> <span class="s">"public,</span> <span class="s">max-age=31536000,</span> <span class="s">immutable"</span><span class="p">;</span>
+        <span class="kn">add_header</span> <span class="s">X-Content-Type-Options</span> <span class="s">"nosniff"</span> <span class="s">always</span><span class="p">;</span>
+        <span class="kn">try_files</span> <span class="nv">$uri</span> <span class="p">=</span><span class="mi">404</span><span class="p">;</span>
+    <span class="p">}</span>
+
+    <span class="c1"># 3) index.html NUNCA se cachea: siempre se pide de nuevo para descubrir los hash de la versión nueva.</span>
+    <span class="kn">location</span> <span class="p">=</span> <span class="n">/index.html</span> <span class="p">{</span>
+        <span class="kn">add_header</span> <span class="s">Cache-Control</span> <span class="s">"no-cache"</span><span class="p">;</span>
+        <span class="kn">add_header</span> <span class="s">X-Content-Type-Options</span> <span class="s">"nosniff"</span> <span class="s">always</span><span class="p">;</span>
+        <span class="kn">add_header</span> <span class="s">X-Frame-Options</span> <span class="s">"DENY"</span> <span class="s">always</span><span class="p">;</span>
+    <span class="p">}</span>
+
+    <span class="c1"># 4) Fallback de la SPA: /ventas/7 no es un archivo; responde index.html y Angular resuelve la ruta.</span>
+    <span class="kn">location</span> <span class="n">/</span> <span class="p">{</span>
+        <span class="kn">try_files</span> <span class="nv">$uri</span> <span class="nv">$uri</span><span class="n">/</span> <span class="n">/index.html</span><span class="p">;</span>
+    <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!WARNING]
+Un <code>add_header</code> dentro de un <code>location</code> <strong>anula todos</strong> los <code>add_header</code> del <code>server</code>. Por eso <code>X-Content-Type-Options</code> y <code>X-Frame-Options</code> se repiten en los <code>location</code> que agregan su propio <code>Cache-Control</code>.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>I4.</strong> Constrúyela: <code>docker build -t sales-frontend:semana-13 .</code></p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control I.</strong> <code>sales-frontend:semana-13</code> pesa <strong>77.4 MB</strong>: nginx Alpine + <strong>1.24 MB</strong> de la SPA + 20 kB de <code>nginx.conf</code>. La etapa de build (Node + <code>node_modules</code> + fuentes) pesaba <strong>1.06 GB</strong>.</p>
+</blockquote>
+<h3>Bloque J · Toda la pila con <code>docker compose</code></h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>J1.</strong> Crea la carpeta <code>deploy/</code> en la raíz del repositorio con su <code>.gitignore</code> (los secretos <strong>nunca</strong> van al repo):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">.env
+secrets/
+</code></pre></div></div>
+<p><code>deploy/.env.example</code> (este sí va al repo, como plantilla):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text"># Copia este archivo como .env (git lo ignora) y cambia los valores.
+ORACLE_PASSWORD=CambiaEstaClave_2026
+DB_PASSWORD=CambiaEstaClave_2026
+# Opcional: TTL de la caché de categorías (30m por defecto)
+# SALES_CACHE_TTL_CATEGORIAS=1h
+</code></pre></div></div>
+<p><code>deploy/generar-claves.sh</code> (el par RSA del JWT de <strong>este</strong> servidor):</p>
+<div class="language-sh highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="sh"><span class="c">#!/bin/sh</span>
+<span class="nb">set</span> <span class="nt">-e</span>
+<span class="nb">cd</span> <span class="s2">"</span><span class="si">$(</span><span class="nb">dirname</span> <span class="s2">"</span><span class="nv">$0</span><span class="s2">"</span><span class="si">)</span><span class="s2">"</span>
+<span class="nb">mkdir</span> <span class="nt">-p</span> secrets
+<span class="k">if</span> <span class="o">[</span> <span class="nt">-f</span> secrets/jwt-private.pem <span class="o">]</span><span class="p">;</span> <span class="k">then
+  </span><span class="nb">echo</span> <span class="s2">"secrets/jwt-private.pem ya existe: no se sobrescribe (borrarlo invalida todas las sesiones)."</span>
+  <span class="nb">exit </span>0
+<span class="k">fi
+</span>openssl genpkey <span class="nt">-algorithm</span> RSA <span class="nt">-pkeyopt</span> rsa_keygen_bits:2048 <span class="nt">-out</span> secrets/jwt-private.pem   <span class="c"># PKCS#8</span>
+openssl pkey <span class="nt">-in</span> secrets/jwt-private.pem <span class="nt">-pubout</span> <span class="nt">-out</span> secrets/jwt-public.pem                 <span class="c"># X.509</span>
+<span class="nb">chmod </span>644 secrets/jwt-private.pem secrets/jwt-public.pem   <span class="c"># el usuario "sales" del contenedor debe leerlas</span>
+<span class="nb">echo</span> <span class="s2">"Listo: secrets/jwt-private.pem y secrets/jwt-public.pem"</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!NOTE]
+<code>chmod 644</code> es para que el usuario <code>sales</code> del contenedor pueda leer la clave en Docker Desktop. En un servidor real se ajustaría el dueño o el grupo, o se usaría un gestor de secretos.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>J2.</strong> <code>deploy/compose.yml</code>. Copia el <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/semana-13/deploy/compose.yml">archivo completo</a>; estas son las partes que importan:</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml"><span class="na">name</span><span class="pi">:</span> <span class="s">sales-prod</span>
+
+<span class="na">services</span><span class="pi">:</span>
+  <span class="na">oracle</span><span class="pi">:</span>
+    <span class="na">image</span><span class="pi">:</span> <span class="s">gvenzl/oracle-free:23-slim</span>
+    <span class="na">restart</span><span class="pi">:</span> <span class="s">unless-stopped</span>
+    <span class="na">environment</span><span class="pi">:</span>
+      <span class="na">ORACLE_PASSWORD</span><span class="pi">:</span> <span class="s">${ORACLE_PASSWORD:?Define ORACLE_PASSWORD en deploy/.env}</span>
+      <span class="na">APP_USER</span><span class="pi">:</span> <span class="s">SALES_APP</span>
+      <span class="na">APP_USER_PASSWORD</span><span class="pi">:</span> <span class="s">${DB_PASSWORD:?Define DB_PASSWORD en deploy/.env}</span>
+      <span class="na">TZ</span><span class="pi">:</span> <span class="s">America/Lima</span>
+    <span class="na">volumes</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="s">oracle-data:/opt/oracle/oradata</span>
+      <span class="pi">-</span> <span class="s">../sales-backend/db:/container-entrypoint-initdb.d:ro</span>   <span class="c1"># mismos scripts de desarrollo</span>
+    <span class="na">healthcheck</span><span class="pi">:</span>
+      <span class="na">test</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">CMD"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">healthcheck.sh"</span><span class="pi">]</span>
+      <span class="na">interval</span><span class="pi">:</span> <span class="s">10s</span>
+      <span class="na">timeout</span><span class="pi">:</span> <span class="s">5s</span>
+      <span class="na">retries</span><span class="pi">:</span> <span class="m">30</span>
+      <span class="na">start_period</span><span class="pi">:</span> <span class="s">90s</span>
+
+  <span class="na">redis</span><span class="pi">:</span>
+    <span class="na">image</span><span class="pi">:</span> <span class="s">redis:7.4-alpine</span>
+    <span class="na">restart</span><span class="pi">:</span> <span class="s">unless-stopped</span>
+    <span class="c1"># Es solo una caché: sin persistencia en disco y con tope de memoria; al llenarse descarta lo menos usado.</span>
+    <span class="na">command</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">redis-server"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">--save"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">--appendonly"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">no"</span><span class="pi">,</span>
+              <span class="s2">"</span><span class="s">--maxmemory"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">64mb"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">--maxmemory-policy"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">allkeys-lru"</span><span class="pi">]</span>
+    <span class="na">healthcheck</span><span class="pi">:</span>
+      <span class="na">test</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">CMD"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">redis-cli"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">ping"</span><span class="pi">]</span>
+      <span class="na">interval</span><span class="pi">:</span> <span class="s">5s</span>
+      <span class="na">timeout</span><span class="pi">:</span> <span class="s">3s</span>
+      <span class="na">retries</span><span class="pi">:</span> <span class="m">5</span>
+
+  <span class="na">backend</span><span class="pi">:</span>
+    <span class="na">build</span><span class="pi">:</span> <span class="s">../sales-backend</span>
+    <span class="na">image</span><span class="pi">:</span> <span class="s">sales-backend:semana-13</span>
+    <span class="na">restart</span><span class="pi">:</span> <span class="s">unless-stopped</span>
+    <span class="na">depends_on</span><span class="pi">:</span>
+      <span class="na">oracle</span><span class="pi">:</span>
+        <span class="na">condition</span><span class="pi">:</span> <span class="s">service_healthy</span>
+      <span class="na">redis</span><span class="pi">:</span>
+        <span class="na">condition</span><span class="pi">:</span> <span class="s">service_healthy</span>
+    <span class="na">environment</span><span class="pi">:</span>
+      <span class="na">SPRING_PROFILES_ACTIVE</span><span class="pi">:</span> <span class="s">prod</span>
+      <span class="na">TZ</span><span class="pi">:</span> <span class="s">America/Lima</span>
+      <span class="na">DB_HOST</span><span class="pi">:</span> <span class="s">oracle</span>
+      <span class="na">DB_USERNAME</span><span class="pi">:</span> <span class="s">SALES_APP</span>
+      <span class="na">DB_PASSWORD</span><span class="pi">:</span> <span class="s">${DB_PASSWORD}</span>
+      <span class="na">REDIS_HOST</span><span class="pi">:</span> <span class="s">redis</span>
+      <span class="na">SALES_CORS_ALLOWED_ORIGINS</span><span class="pi">:</span> <span class="s">http://localhost:8088</span>
+      <span class="na">SALES_JWT_CLAVEPRIVADA</span><span class="pi">:</span> <span class="s">file:/run/secrets/jwt-private.pem</span>
+      <span class="na">SALES_JWT_CLAVEPUBLICA</span><span class="pi">:</span> <span class="s">file:/run/secrets/jwt-public.pem</span>
+      <span class="na">SALES_CACHE_TTL_CATEGORIAS</span><span class="pi">:</span> <span class="s">${SALES_CACHE_TTL_CATEGORIAS:-30m}</span>
+    <span class="na">secrets</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="s">jwt-private.pem</span>
+      <span class="pi">-</span> <span class="s">jwt-public.pem</span>
+    <span class="c1"># Sin "ports": el backend solo es accesible dentro de la red de compose (desde nginx).</span>
+    <span class="na">deploy</span><span class="pi">:</span>
+      <span class="na">resources</span><span class="pi">:</span>
+        <span class="na">limits</span><span class="pi">:</span>
+          <span class="na">memory</span><span class="pi">:</span> <span class="s">768m</span>
+    <span class="na">healthcheck</span><span class="pi">:</span>
+      <span class="na">test</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">CMD-SHELL"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">wget</span><span class="nv"> </span><span class="s">-qO-</span><span class="nv"> </span><span class="s">http://localhost:8080/actuator/health/readiness</span><span class="nv"> </span><span class="s">||</span><span class="nv"> </span><span class="s">exit</span><span class="nv"> </span><span class="s">1"</span><span class="pi">]</span>
+      <span class="na">interval</span><span class="pi">:</span> <span class="s">10s</span>
+      <span class="na">timeout</span><span class="pi">:</span> <span class="s">3s</span>
+      <span class="na">retries</span><span class="pi">:</span> <span class="m">10</span>
+      <span class="na">start_period</span><span class="pi">:</span> <span class="s">60s</span>
+
+  <span class="na">frontend</span><span class="pi">:</span>
+    <span class="na">build</span><span class="pi">:</span> <span class="s">../sales-frontend</span>
+    <span class="na">image</span><span class="pi">:</span> <span class="s">sales-frontend:semana-13</span>
+    <span class="na">restart</span><span class="pi">:</span> <span class="s">unless-stopped</span>
+    <span class="na">depends_on</span><span class="pi">:</span>
+      <span class="na">backend</span><span class="pi">:</span>
+        <span class="na">condition</span><span class="pi">:</span> <span class="s">service_healthy</span>
+    <span class="na">environment</span><span class="pi">:</span>
+      <span class="na">BACKEND_URL</span><span class="pi">:</span> <span class="s">http://backend:8080</span>
+    <span class="na">ports</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="s2">"</span><span class="s">8088:80"</span>
+
+<span class="na">secrets</span><span class="pi">:</span>
+  <span class="na">jwt-private.pem</span><span class="pi">:</span>
+    <span class="na">file</span><span class="pi">:</span> <span class="s">./secrets/jwt-private.pem</span>
+  <span class="na">jwt-public.pem</span><span class="pi">:</span>
+    <span class="na">file</span><span class="pi">:</span> <span class="s">./secrets/jwt-public.pem</span>
+
+<span class="na">volumes</span><span class="pi">:</span>
+  <span class="na">oracle-data</span><span class="pi">:</span>
+</code></pre></div></div>
+<p>El orden de arranque <strong>no</strong> lo decide el orden del archivo: lo deciden los <code>depends_on</code> con <code>condition: service_healthy</code>, y cada <code>healthcheck</code> dice qué significa &quot;sano&quot;:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart LR
+  O["oracle&lt;br/&gt;healthcheck.sh"] --&gt;|"service_healthy"| K["backend&lt;br/&gt;wget /actuator/health/readiness&lt;br/&gt;(app arrancó + Oracle responde)"]
+  R["redis&lt;br/&gt;redis-cli ping"] --&gt;|"service_healthy"| K
+  K --&gt;|"service_healthy"| F["frontend&lt;br/&gt;wget http://127.0.0.1/"]
+  F --&gt; U(["http://localhost:8088"])
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>J3.</strong> Levanta todo:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="nb">cd </span>deploy
+<span class="nb">cp</span> .env.example .env          <span class="c"># y cambia las contraseñas</span>
+./generar-claves.sh
+docker compose up <span class="nt">-d</span> <span class="nt">--build</span>
+docker compose ps
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">NAME                    IMAGE                        SERVICE    STATUS                     PORTS
+sales-prod-backend-1    sales-backend:semana-13      backend    Up 10 seconds (healthy)    8080/tcp
+sales-prod-frontend-1   sales-frontend:semana-13     frontend   Up (health: starting)      0.0.0.0:8088-&gt;80/tcp
+sales-prod-oracle-1     gvenzl/oracle-free:23-slim   oracle     Up 4 minutes (healthy)
+sales-prod-redis-1      redis:7.4-alpine             redis      Up 4 minutes (healthy)     6379/tcp
+</code></pre></div></div>
+<p>Fíjate en la columna <strong>PORTS</strong>: solo el frontend tiene <code>0.0.0.0:8088-&gt;80</code>. <code>8080/tcp</code> y <code>6379/tcp</code> son puertos <strong>internos</strong>. En la rama, el backend arrancó en el contenedor en <code>Started SalesBackendApplication in 4.901 seconds</code>, y con la pila detenida y el volumen de Oracle ya creado, <code>time docker compose up -d --wait</code> tardó <strong>27.25 s</strong> hasta tener todo <code>healthy</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>J4.</strong> Prueba por <strong>nginx</strong> (puerto 8088), como lo haría el navegador:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-X</span> POST http://localhost:8088/api/v1/auth/login <span class="nt">-H</span> <span class="s2">"Content-Type: application/json"</span> <span class="se">\</span>
+  <span class="nt">-d</span> <span class="s1">'{"username":"vendedor","password":"vende123"}'</span>
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">{"accessToken": "eyJraWQiOiItU3Rqampr…", "tokenType": "Bearer", "expiresIn": 900, "refreshToken": "eyJraWQiOiItU3Rqampr…", "usuario": {"id": 3, "username": "vendedor", "email": "vendedor@minimarket.pe", "nombre": "Valeria Vendedora", "activo": true, "roles": ["VENDEDOR"]}}
+</code></pre></div></div>
+<p>Una venta y un error de stock (salidas reales):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">POST /api/v1/ventas {"detalles":[{"productoId":1,"cantidad":2},{"productoId":3,"cantidad":1}]}
+HTTP 201 {"id":8,"fecha":"2026-12-07T18:54:24.546650969","estado":"REGISTRADA","total":25.5,"vendedor":"vendedor",...}
+
+POST /api/v1/ventas {"detalles":[{"productoId":3,"cantidad":999}]}
+HTTP 409 {"status":409,"error":"Conflict","message":"Stock insuficiente para Arroz extra 5 kg: disponible 38, solicitado 999","path":"/api/v1/ventas"}
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>J5.</strong> Abre <a href="http://localhost:8088/ventas">http://localhost:8088/ventas</a> <strong>sin sesión</strong>: el guard te lleva a <code>/login?returnUrl=%2Fventas</code>. Inicia sesión como <code>vendedor</code> y registra una venta. Así se ve la SPA servida por nginx en la rama:</p>
+<blockquote>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-13/01-ventas-tras-login.png" alt="Lista de ventas de Valeria Vendedora en la SPA servida por nginx: ventas 9, 8 y 7 del 07/12/2026 a las 18:55, 18:54 y 18:52, todas REGISTRADAS, y más abajo la venta 3 ANULADA" /></p>
+</blockquote>
+<blockquote>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-13/03-nueva-venta.png" alt="Formulario Nueva venta con Gaseosa 1.5 L, precio S/ 6.90, cantidad 2, subtotal S/ 13.80 y total S/ 13.80" /></p>
+</blockquote>
+<blockquote>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-13/04-venta-registrada.png" alt="Detalle de la Venta N.º 10, 07/12/2026 18:56, REGISTRADA, Gaseosa 1.5 L por 2 a S/ 13.80, con el snackbar &quot;Venta N.º 10 registrada.&quot; abajo" /></p>
+</blockquote>
+<p>Ese snackbar <strong>ya no venía en <code>main</code></strong>: se descargó como chunk aparte en el momento de mostrarlo. Abre DevTools → Network: todas las peticiones son <code>http://localhost:8088/api/...</code>, mismo origen que la SPA, <strong>sin preflight</strong> <code>OPTIONS</code>. Y la consola, vacía.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>J6.</strong> La caché en producción y los logs JSON:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker compose <span class="nb">exec </span>redis redis-cli <span class="nt">--scan</span> <span class="nt">--pattern</span> <span class="s2">"sales::*"</span>
+docker compose logs backend | <span class="nb">grep</span> <span class="s2">"consulta real"</span>
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">sales::categorias::SimpleKey []
+sales::reporte-ventas::SimpleKey [2026-12-07, 2026-12-07]
+{"@timestamp":"2026-12-07T23:55:25.601354553Z","log":{"level":"INFO","logger":"pe.edu.upeu.sales.catalogo.categoria.service.CategoriaServiceImpl"},"process":{"pid":1,"thread":{"name":"http-nio-8080-exec-2"}},"service":{"name":"sales-backend","version":"0.0.1-SNAPSHOT","node":{}},"message":"Listando categorías - consulta real a la base","traceId":"16eb91c2-d2b8-44ac-b493-ffbf043a4d75","ecs":{"version":"8.11"}}
+</code></pre></div></div>
+<p>Una línea JSON por evento, con el <code>traceId</code> de la semana 5 como un campo más: fácil de filtrar con <code>jq</code>. Después de registrar una venta, la clave <code>reporte-ventas</code> desaparece de Redis.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>J7.</strong> Comprueba qué <strong>no</strong> se publica. Desde tu PC y desde dentro de la red de compose:</p>
+<table>
+<thead>
+<tr>
+<th>Petición</th>
+<th>Resultado real</th>
+<th>Por qué</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>curl localhost:8088/swagger-ui.html</code></td>
+<td><code>200</code>, pero <code>Content-Type: text/html</code> y <code>&lt;title&gt;Sistema de Ventas&lt;/title&gt;</code></td>
+<td>Es el <code>index.html</code> de la SPA (fallback de nginx), <strong>no</strong> Swagger</td>
+</tr>
+<tr>
+<td><code>curl localhost:8088/actuator/health</code></td>
+<td><code>200</code> con <code>Server: nginx</code> (otra vez <code>index.html</code>)</td>
+<td>nginx solo reenvía <code>/api/</code></td>
+</tr>
+<tr>
+<td><code>curl -m 2 localhost:8082/actuator/health</code></td>
+<td>Sin respuesta (exit 7)</td>
+<td>El backend no tiene puerto publicado</td>
+</tr>
+<tr>
+<td><code>docker compose exec backend wget -qO- http://localhost:8080/actuator/health</code></td>
+<td><code>{&quot;groups&quot;:[&quot;liveness&quot;,&quot;readiness&quot;],&quot;status&quot;:&quot;UP&quot;}</code></td>
+<td><code>show-details: never</code></td>
+</tr>
+<tr>
+<td><code>.../actuator/info</code> sin token / con ADMIN</td>
+<td><code>401</code> / <code>{&quot;app&quot;:{&quot;nombre&quot;:&quot;Sistema de Ventas&quot;,&quot;ambiente&quot;:&quot;produccion&quot;},&quot;build&quot;:{...,&quot;version&quot;:&quot;0.0.1-SNAPSHOT&quot;,...}}</code></td>
+<td><code>build-info</code> del pom</td>
+</tr>
+<tr>
+<td><code>.../actuator/metrics</code> o <code>/actuator/env</code> con ADMIN</td>
+<td><code>404</code></td>
+<td>No están en <code>exposure.include</code></td>
+</tr>
+<tr>
+<td><code>.../swagger-ui.html</code> y <code>.../v3/api-docs</code> en el backend</td>
+<td><code>404</code></td>
+<td><code>springdoc</code> deshabilitado</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>J8.</strong> Las cabeceras de nginx:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-I</span> http://localhost:8088/
+curl <span class="nt">-s</span> <span class="nt">-I</span> <span class="nt">-H</span> <span class="s1">'Accept-Encoding: gzip'</span> http://localhost:8088/main-J5APWYWE.js   <span class="c"># usa el nombre de TU build</span>
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">HTTP/1.1 200 OK | Content-Type: text/html | Cache-Control: no-cache | X-Content-Type-Options: nosniff | X-Frame-Options: DENY
+HTTP/1.1 200 OK | Cache-Control: public, max-age=31536000, immutable | Content-Encoding: gzip
+</code></pre></div></div>
+<p><code>main-J5APWYWE.js</code> pesa <strong>344128 bytes</strong> sin comprimir y <strong>106943</strong> con gzip. <code>/ventas/8</code> responde <code>200</code> con <code>index.html</code> (fallback), pero <code>/main-NOEXISTE.js</code> responde <code>404</code>: un archivo con hash que no existe <strong>no</strong> debe caer en <code>index.html</code>. El JSON de <code>/api/v1/productos?size=50</code> baja de 909 a 354 bytes con gzip.</p>
+<blockquote>
+<p>[!NOTE]
+¿Por qué 107 kB y no los 93 kB que estimó <code>ng build</code>? Angular estima con la compresión máxima; nginx usa <code>gzip_comp_level 6</code>, que gasta menos CPU por petición.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>J9.</strong> Apaga la pila <strong>sin</strong> borrar la base: <code>docker compose down</code>. Con <code>down -v</code> también borrarías el volumen <code>sales-prod_oracle-data</code> y todas las ventas de &quot;producción&quot;. En la rama, tras reiniciar la pila, las ventas seguían: <code>ventas tras reiniciar la pila: 10 [10, 9, 8, 7, 6]</code>.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control J.</strong> <code>docker compose ps</code> muestra los 4 servicios <code>(healthy)</code>, la SPA funciona en <a href="http://localhost:8088">http://localhost:8088</a> con los tres usuarios, <code>docker stats</code> muestra el backend dentro de su límite (en la rama, <code>440.3MiB / 768MiB</code>), y <code>docker exec sales-prod-backend-1 id</code> responde <code>uid=100(sales) gid=101(sales) groups=101(sales)</code>: no es root.</p>
+</blockquote>
+<h2>🆘 ¿Te atascaste?</h2>
+<details>
+<summary><b><code>ModularityTests</code>: <i>Module 'root:pe.edu.upeu.sales' depends on non-exposed type ...CategoriaResponse within module 'catalogo'!</i></b></summary>
+<p>Es el primer error de la rama. La primera versión tenía <strong>un solo</strong> <code>CacheConfig</code> en el paquete raíz, con los <code>JavaType</code> de <code>CategoriaResponse</code> y <code>VentaReporte</code>:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">- Module 'root:pe.edu.upeu.sales' depends on non-exposed type pe.edu.upeu.sales.catalogo.categoria.dto.CategoriaResponse within module 'catalogo'!
+Method &lt;pe.edu.upeu.sales.CacheConfig.cachesSales(...)&gt; references class object &lt;...CategoriaResponse&gt; in (CacheConfig.java:60)
+- Module 'root:pe.edu.upeu.sales' depends on non-exposed type pe.edu.upeu.sales.ventas.venta.dto.VentaReporte within module 'ventas'!
+</code></pre></div></div>
+<p>Solución: cada módulo registra <strong>sus</strong> cachés con su propio <code>RedisCacheManagerBuilderCustomizer</code> (<code>CategoriaCacheConfig</code>, <code>VentaCacheConfig</code>) y la raíz solo deja las reglas comunes. Spring Boot aplica <strong>todos</strong> los customizers que encuentre.</p>
+</details>
+<details>
+<summary><b><code>SerializationException: Could not read JSON: Unexpected token (START_OBJECT), expected VALUE_STRING</code>, o <code>ClassCastException</code> con <code>LinkedHashMap</code></b></summary>
+<p>Estás usando el serializador &quot;genérico&quot; (<code>GenericJacksonJsonRedisSerializer</code>). La rama lo probó de dos formas con Jackson 3:</p>
+<ul>
+<li><strong>Con</strong> <code>enableUnsafeDefaultTyping()</code>: guarda <code>[{&quot;@class&quot;:&quot;pe.edu.upeu.sales.catalogo.categoria.dto.CategoriaResponse&quot;,...}]</code> y al leer falla con <code>Unexpected token (START_OBJECT), expected VALUE_STRING: need String, Number of Boolean value that contains type id (for subtype of java.lang.Object)</code>. La lista raíz que crea <code>Stream.toList()</code> no lleva tipo.</li>
+<li><strong>Sin</strong> tipos: lee <code>[{id=1, nombre=Bebidas, ...}]</code> como <code>LinkedHashMap</code>, y el controller fallaría con <code>ClassCastException</code>.</li>
+</ul>
+<p>Solución: <code>JacksonJsonRedisSerializer</code> con el <code>JavaType</code> exacto de cada caché (Bloque B). Además es más seguro: el JSON de Redis no decide qué clase se instancia.</p>
+</details>
+<details>
+<summary><b>Al arrancar: <code>Spring Data Redis - Could not safely identify store assignment for repository candidate interface ...CategoriaRepository</code> (varias veces)</b></summary>
+<p>Con dos módulos de Spring Data en el classpath (JPA y Redis), Spring entra en modo estricto y revisa cada repositorio para saber de cuál es. En la rama salió ×5. No es un error, pero ensucia el log. Como Redis solo se usa como caché, apaga sus repositorios: <code>spring.data.redis.repositories.enabled: false</code> (Bloque A3).</p>
+</details>
+<details>
+<summary><b>El contenedor del backend se reinicia en bucle: <code>found duplicate key health</code></b></summary>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">ERROR org.springframework.boot.SpringApplication -- Application run failed
+while constructing a mapping in 'reader', line 67, column 5:  health:
+found duplicate key health  in 'reader', line 71, column 5:  health:
+</code></pre></div></div>
+<p>En <code>application-prod.yml</code> se había agregado <code>management.endpoint.health.group.readiness</code> en un <strong>segundo</strong> bloque <code>health:</code>. Dato curioso: un validador de YAML en Python (PyYAML) lo aceptó en silencio y se quedó con el último; SnakeYAML, el de Spring, lo rechaza. Solución: un solo <code>health:</code> con <code>show-details</code>, <code>probes</code> y <code>group</code> adentro. Para ver el error: <code>docker compose logs backend</code>.</p>
+</details>
+<details>
+<summary><b><code>Failed to create parent directories for [/app/logs/sales.log]</code> en el contenedor</b></summary>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">ERROR in ch.qos.logback.core.rolling.RollingFileAppender[FILE] - Failed to create parent directories for [/app/logs/sales.log]
+... openFile(logs/sales.log,true) call failed. java.io.FileNotFoundException: logs/sales.log (No such file or directory)
+</code></pre></div></div>
+<p>El <code>logback-spring.xml</code> de la semana 5 escribe <code>logs/sales.log</code>, pero en la imagen el proceso corre como <code>sales</code>, sin permiso de escritura en <code>/app</code>. Además, en un contenedor los logs <strong>no</strong> van a archivos: van a stdout y Docker los guarda (<code>docker compose logs</code>). Y hay un segundo problema escondido: con un <code>logback-spring.xml</code> propio, <code>logging.structured.format.console: ecs</code> <strong>no se aplica</strong>. Solución: <code>&lt;springProfile name=&quot;prod&quot;&gt;</code> con <code>structured-console-appender.xml</code> y <code>&lt;springProfile name=&quot;!prod&quot;&gt;</code> con lo de siempre (Bloque F2).</p>
+</details>
+<details>
+<summary><b><code>Failed to bind properties under 'spring.datasource.hikari.connection-timeout' to long: Value: "5s"</code></b></summary>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Failed to bind properties under 'spring.datasource.hikari.connection-timeout' to long:
+    Value: "5s"   Origin: class path resource [application-prod.yml] - 16:27
+    Reason: failed to convert java.lang.String to long (caused by java.lang.NumberFormatException: For input string: "5s")
+</code></pre></div></div>
+<p>Las propiedades de Hikari se enlazan directo a los <em>setters</em> de <code>HikariDataSource</code>, que reciben <strong>milisegundos</strong> (<code>long</code>), no un <code>Duration</code> como las de Spring (<code>timeout: 500ms</code> de Redis sí funciona). Solución: <code>5000</code>, <code>300000</code>, <code>1500000</code>.</p>
+</details>
+<details>
+<summary><b>Las ventas de Docker salen con 5 horas de más y el reporte "de hoy" no las muestra</b></summary>
+<p>La primera venta en Docker se guardó con <code>&quot;fecha&quot;:&quot;2026-12-07T23:52:41&quot;</code> cuando en Lima eran las 18:52. El contenedor corre en <strong>UTC</strong> y <code>LocalDateTime.now()</code> usa la zona de la JVM, que la toma del sistema. Solución: <code>TZ: America/Lima</code> en <code>backend</code> (y en <code>oracle</code>) de <code>deploy/compose.yml</code>. La rama corrigió la venta afectada con <code>UPDATE ... SET FECHA = FECHA - INTERVAL '5' HOUR WHERE ID = 7</code>.</p>
+</details>
+<details>
+<summary><b>Los <code>.js</code> salen con dos cabeceras <code>Cache-Control</code></b></summary>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Expires: Tue, 07 Dec 2027 23:54:53 GMT
+Cache-Control: max-age=31536000
+Cache-Control: public, max-age=31536000, immutable
+</code></pre></div></div>
+<p>Se había usado <code>expires 1y;</code> <strong>y</strong> <code>add_header Cache-Control ...</code> en el mismo <code>location</code>. <code>expires</code> genera su propio <code>Cache-Control</code>. Solución: solo <code>add_header</code>. Y recuerda que un <code>add_header</code> dentro de un <code>location</code> anula los del <code>server</code>.</p>
+</details>
+<details>
+<summary><b><code>/swagger-ui.html</code> "responde 200" en producción</b></summary>
+<p>Mira el <code>Content-Type</code> (<code>text/html</code>) y el <code>&lt;title&gt;Sistema de Ventas&lt;/title&gt;</code>: es el <code>index.html</code> de la SPA. nginx solo reenvía <code>/api/</code>; cualquier otra ruta que no sea un archivo cae en el fallback. Para saber la verdad, pregúntale al backend desde dentro de la red: <code>docker compose exec backend wget -qO- http://localhost:8080/swagger-ui.html</code> → <code>404</code>.</p>
+</details>
+<details>
+<summary><b>Con <code>apiBaseUrl: ''</code>, ¿el token viaja a otros dominios?</b></summary>
+<p>Con el <code>necesitaToken</code> de la semana 11, <strong>sí</strong>: <code>req.url.startsWith('')</code> es siempre <code>true</code>. Lo detectó la rama al revisar el interceptor después de cambiar el <code>environment</code>. Solución: <code>rutaDelBackend</code> (Bloque H5): con base vacía solo acepta rutas que empiezan con <code>/</code> y no con <code>//</code>. Las dos pruebas nuevas lo dejan fijo.</p>
+</details>
+<details>
+<summary><b>La primera <code>docker compose up --build</code> tarda muchísimo</b></summary>
+<p>Es normal la primera vez: en la rama, el backend tardó 487.7 s (casi todo <code>dependency:go-offline</code>) y el frontend 231.6 s (<code>npm ci</code>). Las siguientes son rápidas porque esas capas quedan en caché: con cambios solo de código o configuración, <code>docker compose up -d --build</code> completo tardó entre 15.5 y 20.3 s. Si cada build vuelve a descargar todo, revisa que en el Dockerfile copies <code>pom.xml</code> (o <code>package*.json</code>) <strong>antes</strong> que <code>src/</code>.</p>
+</details>
+<details>
+<summary><b>nginx responde <code>502 Bad Gateway</code> en <code>/api</code></b></summary>
+<p>nginx no puede hablar con el backend. Revisa en este orden: <code>docker compose ps</code> (¿el backend está <code>healthy</code>?), <code>docker compose logs backend</code> (¿arrancó?) y que <code>BACKEND_URL</code> sea <code>http://backend:8080</code>. Si <code>proxy_pass</code> tuviera la URL fija, nginx resolvería <code>backend</code> <strong>una sola vez</strong> al arrancar, y si el contenedor del backend se recreara con otra IP respondería 502 hasta reiniciar nginx. Por eso la rama usa <code>resolver 127.0.0.11</code> + una variable. (En la rama no se llegó a reproducir: al recrear el backend, Docker le volvió a dar la misma IP.)</p>
+</details>
+<h2>🏆 Retos por niveles</h2>
+<h3>🥉 Básico · El TTL se configura desde afuera</h3>
+<p>Haz que en producción las categorías duren <strong>1 hora</strong> en Redis <strong>sin recompilar</strong> y demuéstralo con <code>redis-cli TTL</code>.</p>
+<details>
+<summary>Pista</summary>
+<p><code>deploy/compose.yml</code> ya pasa <code>SALES_CACHE_TTL_CATEGORIAS</code> al backend, y Spring traduce esa variable de entorno a <code>sales.cache.ttl.categorias</code> (<em>relaxed binding</em>). Mira <code>deploy/.env.example</code>.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p>En <code>deploy/.env</code>, descomenta <code>SALES_CACHE_TTL_CATEGORIAS=1h</code>. Luego:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker compose up <span class="nt">-d</span>                      <span class="c"># recrea solo el backend (cambió su entorno)</span>
+<span class="c"># inicia sesión y pide GET /api/v1/categorias por http://localhost:8088</span>
+docker compose <span class="nb">exec </span>redis redis-cli TTL <span class="s2">"sales::categorias::SimpleKey []"</span>
+</code></pre></div></div>
+<p>Debe responder un número cercano a <strong>3600</strong> en vez de 1800. La imagen es la misma: solo cambió la configuración. (Este reto no se ejecutó en la rama; si ves 1800, revisa que la variable llegue con <code>docker compose exec backend env | grep SALES_CACHE</code>.)</p>
+</details>
+<h3>🥈 Intermedio · Redis con contraseña</h3>
+<p>En la pila de producción, cualquier contenedor de la red interna puede leer y borrar la caché. Ponle contraseña a Redis.</p>
+<details>
+<summary>Pista</summary>
+<p><code>application-prod.yml</code> ya lee <code>password: ${REDIS_PASSWORD:}</code>. Faltan tres cosas: que <code>redis-server</code> exija la clave, que el backend la reciba y que el <strong>healthcheck</strong> de Redis también la use.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p>En <code>deploy/.env</code>: <code>REDIS_PASSWORD=OtraClave_2026</code>. En <code>deploy/compose.yml</code>:</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml">  <span class="na">redis</span><span class="pi">:</span>
+    <span class="na">command</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">redis-server"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">--save"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">--appendonly"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">no"</span><span class="pi">,</span>
+              <span class="s2">"</span><span class="s">--maxmemory"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">64mb"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">--maxmemory-policy"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">allkeys-lru"</span><span class="pi">,</span>
+              <span class="s2">"</span><span class="s">--requirepass"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">${REDIS_PASSWORD:?Define</span><span class="nv"> </span><span class="s">REDIS_PASSWORD</span><span class="nv"> </span><span class="s">en</span><span class="nv"> </span><span class="s">deploy/.env}"</span><span class="pi">]</span>
+    <span class="na">healthcheck</span><span class="pi">:</span>
+      <span class="na">test</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">CMD-SHELL"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">redis-cli</span><span class="nv"> </span><span class="s">-a</span><span class="nv"> </span><span class="se">\"</span><span class="s">$$REDIS_PASSWORD</span><span class="se">\"</span><span class="nv"> </span><span class="s">--no-auth-warning</span><span class="nv"> </span><span class="s">ping</span><span class="nv"> </span><span class="s">|</span><span class="nv"> </span><span class="s">grep</span><span class="nv"> </span><span class="s">PONG"</span><span class="pi">]</span>
+    <span class="na">environment</span><span class="pi">:</span>
+      <span class="na">REDIS_PASSWORD</span><span class="pi">:</span> <span class="s">${REDIS_PASSWORD}</span>
+
+  <span class="na">backend</span><span class="pi">:</span>
+    <span class="na">environment</span><span class="pi">:</span>
+      <span class="na">REDIS_PASSWORD</span><span class="pi">:</span> <span class="s">${REDIS_PASSWORD}</span>
+</code></pre></div></div>
+<p><code>$$</code> escapa el <code>$</code> para que lo expanda el shell del contenedor y no compose. Comprueba que <code>docker compose exec redis redis-cli --scan</code> ahora responde <code>NOAUTH Authentication required.</code> y que la caché sigue funcionando desde el backend (<code>Listando categorías - consulta real a la base</code> una sola vez). Si el backend no tuviera la clave, la API <strong>seguiría respondiendo</strong> gracias al <code>CacheErrorHandler</code>, pero sin caché: revisa los <code>WARN</code>. (No está en la rama; valida cada paso.)</p>
+</details>
+<h3>🥇 Avanzado · Cachear el stock bajo sin mostrar datos viejos</h3>
+<p><code>GET /api/v1/productos/stock-bajo</code> se pide en cada pantalla de productos. Cachéalo, pero con una condición: <strong>ninguna</strong> venta, anulación o edición de producto puede dejar visible un stock viejo.</p>
+<details>
+<summary>Pista</summary>
+<p>¿Quién cambia el stock? <code>ProductoServiceImpl.crear/actualizar/eliminar</code> y también <code>descontarStock</code>/<code>reponerStock</code>, que llama el módulo <strong>ventas</strong>. Si pones el <code>@CacheEvict</code> en esos dos métodos (módulo <code>catalogo</code>), la invalidación queda dentro del módulo dueño del dato y no hace falta que <code>ventas</code> conozca la caché. Declara la caché en un <code>ProductoCacheConfig</code> (recuerda <code>disableCreateOnMissingCache</code>).</p>
+</details>
+<details>
+<summary>Solución</summary>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="c1">// catalogo/producto/service/ProductoServiceImpl.java</span>
+<span class="kd">static</span> <span class="kd">final</span> <span class="nc">String</span> <span class="no">STOCK_BAJO</span> <span class="o">=</span> <span class="s">"stock-bajo"</span><span class="o">;</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@Cacheable</span><span class="o">(</span><span class="no">STOCK_BAJO</span><span class="o">)</span>                     <span class="c1">// clave = umbral</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">ProductoResponse</span><span class="o">&gt;</span> <span class="nf">listarStockBajo</span><span class="o">(</span><span class="kt">int</span> <span class="n">umbral</span><span class="o">)</span> <span class="o">{</span> <span class="o">...</span> <span class="o">}</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@CacheEvict</span><span class="o">(</span><span class="n">value</span> <span class="o">=</span> <span class="no">STOCK_BAJO</span><span class="o">,</span> <span class="n">allEntries</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="nd">@Transactional</span>
+<span class="kd">public</span> <span class="kt">void</span> <span class="nf">descontarStock</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">Integer</span> <span class="n">cantidad</span><span class="o">)</span> <span class="o">{</span> <span class="o">...</span> <span class="o">}</span>
+<span class="c1">// lo mismo en reponerStock, crear, actualizar y eliminar</span>
+</code></pre></div></div>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="c1">// catalogo/producto/service/ProductoCacheConfig.java</span>
+<span class="nd">@Configuration</span>
+<span class="kd">class</span> <span class="nc">ProductoCacheConfig</span> <span class="o">{</span>
+    <span class="nd">@Bean</span>
+    <span class="nc">RedisCacheManagerBuilderCustomizer</span> <span class="nf">cacheDeStockBajo</span><span class="o">(</span>
+            <span class="nd">@Value</span><span class="o">(</span><span class="s">"${sales.cache.ttl.stock-bajo:1m}"</span><span class="o">)</span> <span class="nc">Duration</span> <span class="n">ttl</span><span class="o">)</span> <span class="o">{</span>
+        <span class="nc">JsonMapper</span> <span class="n">mapper</span> <span class="o">=</span> <span class="nc">JsonMapper</span><span class="o">.</span><span class="na">builder</span><span class="o">().</span><span class="na">build</span><span class="o">();</span>
+        <span class="nc">JavaType</span> <span class="n">lista</span> <span class="o">=</span> <span class="n">mapper</span><span class="o">.</span><span class="na">getTypeFactory</span><span class="o">().</span><span class="na">constructCollectionType</span><span class="o">(</span><span class="nc">List</span><span class="o">.</span><span class="na">class</span><span class="o">,</span> <span class="nc">ProductoResponse</span><span class="o">.</span><span class="na">class</span><span class="o">);</span>
+        <span class="nc">RedisCacheConfiguration</span> <span class="n">config</span> <span class="o">=</span> <span class="nc">RedisCacheConfiguration</span><span class="o">.</span><span class="na">defaultCacheConfig</span><span class="o">()</span>
+                <span class="o">.</span><span class="na">prefixCacheNameWith</span><span class="o">(</span><span class="s">"sales::"</span><span class="o">).</span><span class="na">entryTtl</span><span class="o">(</span><span class="n">ttl</span><span class="o">).</span><span class="na">disableCachingNullValues</span><span class="o">()</span>
+                <span class="o">.</span><span class="na">serializeValuesWith</span><span class="o">(</span><span class="nc">SerializationPair</span><span class="o">.</span><span class="na">fromSerializer</span><span class="o">(</span><span class="k">new</span> <span class="nc">JacksonJsonRedisSerializer</span><span class="o">&lt;&gt;(</span><span class="n">mapper</span><span class="o">,</span> <span class="n">lista</span><span class="o">)));</span>
+        <span class="k">return</span> <span class="n">builder</span> <span class="o">-&gt;</span> <span class="n">builder</span><span class="o">.</span><span class="na">withCacheConfiguration</span><span class="o">(</span><span class="nc">ProductoServiceImpl</span><span class="o">.</span><span class="na">STOCK_BAJO</span><span class="o">,</span> <span class="n">config</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p><code>descontarStock</code> corre dentro de la transacción de <code>VentaServiceImpl.crear</code> (se une a ella). Gracias a <code>transactionAware()</code>, el evict se aplica <strong>después del commit de la venta</strong>: si la venta falla con 409 y se hace <em>rollback</em>, la caché no se toca. Agrega una prueba al estilo de <code>CategoriaCacheTest</code>: <code>listarStockBajo(10)</code> dos veces → 1 consulta; <code>descontarStock</code> → la siguiente vuelve al repositorio. Discute en tu evidencia: ¿vale la pena cachear algo que se invalida <strong>en cada venta</strong>? (Mídelo con la técnica del Bloque D. No está en la rama.)</p>
+</details>
+<h2>✅ Autoevaluación</h2>
+<details>
+<summary><b>1. Con la caché, las consultas a Oracle bajaron de 10 a 1, pero el tiempo promedio solo pasó de 6.5 a 5.5 ms. ¿Valió la pena?</b></summary>
+<p>Sí, pero hay que mirar el número correcto. En tu laptop, Oracle está a centímetros y la tabla tiene 4 filas: una consulta cuesta casi lo mismo que un viaje a Redis. Lo que la caché quita es <strong>carga a la base</strong>, y eso se nota cuando hay concurrencia o la base está lejos u ocupada. Con 20 clientes a la vez (<code>ab</code>), el throughput pasó de 2304 a 4249 req/s y el p99 de 34 a 10 ms, porque las peticiones ya no hacen cola por las 10 conexiones del pool.</p>
+</details>
+<details>
+<summary><b>2. ¿Por qué <code>actualizar</code> borra <code>categorias</code> completa pero solo <code>categoria::{id}</code> de la otra caché? ¿Y qué aporta <code>transactionAware()</code>?</b></summary>
+<p>La lista contiene <strong>todas</strong> las categorías, así que cualquier cambio la deja vieja: se borra entera (<code>allEntries = true</code>). En la caché por id, solo la entrada de <strong>esa</strong> categoría cambió (<code>key = &quot;#id&quot;</code>); las demás siguen siendo correctas. <code>transactionAware()</code> retrasa el evict hasta <strong>después del commit</strong>: si se borrara antes, otro hilo podría leer de Oracle el valor viejo (aún sin confirmar) y volver a cachearlo, y quedaría viejo hasta que venza el TTL.</p>
+</details>
+<details>
+<summary><b>3. Redis se cae a media mañana. ¿Qué pasa con la API, con <code>/actuator/health/readiness</code> y con las pruebas?</b></summary>
+<p>La API sigue respondiendo <strong>200</strong> desde Oracle, porque el <code>CacheErrorHandler</code> registra un <code>WARN</code> y deja ejecutar el método. Cada petición paga el <code>timeout</code> de 500 ms (en la rama, 0.53 s). <code>readiness</code> sigue <code>UP</code> porque su grupo es <code>readinessState,db</code>, sin Redis: el backend sigue &quot;listo para recibir tráfico&quot; y Docker no lo marca como <code>unhealthy</code>. Las pruebas no se enteran: usan <code>spring.cache.type: simple</code> (un mapa en memoria) y <code>management.health.redis.enabled: false</code>.</p>
+</details>
+<details>
+<summary><b>4. ¿Qué gana el Dockerfile multi-etapa, por qué se copian primero <code>pom.xml</code>/<code>package*.json</code> y por qué <code>USER sales</code>?</b></summary>
+<p>El multi-etapa compila con el JDK (o Node) y copia <strong>solo</strong> el resultado a una imagen con el JRE (o nginx): 468 MB en lugar de 1.27 GB, y 77.4 MB en lugar de 1.06 GB. Lo que no viaja no ocupa espacio ni se puede atacar. Copiar primero lo que define las dependencias hace que Docker reutilice la capa de <code>dependency:go-offline</code> / <code>npm ci</code> mientras esos archivos no cambien. <code>USER sales</code> hace que, si alguien explota una falla de la aplicación, quede encerrado en un usuario sin privilegios (en la rama: <code>uid=100(sales)</code>).</p>
+</details>
+<details>
+<summary><b>5. ¿Por qué nginx cachea <code>main-J5APWYWE.js</code> un año pero <code>index.html</code> nunca? ¿Y qué se rompe si <code>/main-NOEXISTE.js</code> devolviera <code>index.html</code>?</b></summary>
+<p>El nombre del JS lleva un hash de su contenido: si el código cambia, cambia el nombre, así que una copia vieja nunca se confunde con la nueva (<code>immutable</code>). <code>index.html</code> es el que dice <strong>qué</strong> nombres cargar; si se cacheara, el navegador seguiría pidiendo los JS de la versión anterior después de un despliegue. Si un JS inexistente devolviera <code>index.html</code> (HTML con status 200), el navegador intentaría ejecutarlo como JavaScript y la SPA fallaría con un error confuso. Con <code>try_files $uri =404</code> se ve un 404 claro.</p>
+</details>
+<h2>🏠 Actividad autónoma (1.5 h)</h2>
+<p><strong>Demuestra con números que tu sistema está listo para producción.</strong></p>
+<p>Entrega en tu repositorio, en <code>deploy/EVIDENCIAS-semana-13.md</code>:</p>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>Medición de la caché:</strong> tu tabla <code>Endpoint | SQL sin caché | SQL con Redis | promedio sin | promedio con</code> para los tres GET del Bloque D, y (si tienes <code>ab</code>) los <code>Requests per second</code> y el p99 de ambos casos. Escribe <strong>un párrafo</strong> que explique tus números, no los de la rama.</li>
+<li><input type="checkbox" disabled="" /> <strong>Redis por dentro:</strong> la salida de <code>redis-cli --scan --pattern &quot;sales::*&quot;</code>, un <code>TTL</code> de cada clave y la secuencia &quot;GET → PUT → la clave desaparece → GET → reaparece&quot;.</li>
+<li><input type="checkbox" disabled="" /> <strong>Resiliencia:</strong> la salida de <code>curl</code> con Redis detenido (código y tiempo) y la línea <code>WARN</code> del log.</li>
+<li><input type="checkbox" disabled="" /> <strong>Bundle:</strong> las dos tablas <em>Initial chunk files</em> (antes y después) y una frase sobre qué se movió a un chunk aparte y por qué estaba en <code>main</code>.</li>
+<li><input type="checkbox" disabled="" /> <strong>Imágenes:</strong> <code>docker images</code> con tus dos imágenes y el tamaño de la etapa de build (<code>docker build --target build -t sales-backend:etapa-build .</code>). Bórrala después (<code>docker rmi sales-backend:etapa-build</code>).</li>
+<li><input type="checkbox" disabled="" /> <strong>Pila de producción:</strong> <code>docker compose ps</code> con los 4 servicios <code>(healthy)</code>, la tabla del paso J7 con <strong>tus</strong> resultados y una captura de la SPA en <code>http://localhost:8088</code> con una venta registrada.</li>
+<li><input type="checkbox" disabled="" /> <strong>Checklist de producción</strong> (marca y justifica cada punto): sin contraseñas en el repo · Swagger apagado · Actuator mínimo · solo un puerto publicado · secretos fuera de la imagen · usuario no root · zona horaria correcta · logs a stdout.</li>
+</ul>
+<h2>🏁 Cierre</h2>
+<p><strong>Ya sé hacer…</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Decidir qué cachear (y qué no) según cuánto se lee, cuánto cambia y quién lo ve.</li>
+<li><input type="checkbox" disabled="" /> Usar <code>@Cacheable</code>, <code>@CacheEvict</code> y <code>@Caching</code>, y explicar cómo se forma la clave.</li>
+<li><input type="checkbox" disabled="" /> Configurar cachés por módulo, con TTL propio y JSON del tipo exacto, respetando los límites de Spring Modulith.</li>
+<li><input type="checkbox" disabled="" /> Hacer que la API sobreviva a una caída de Redis y que las pruebas no lo necesiten.</li>
+<li><input type="checkbox" disabled="" /> Medir antes y después (consultas SQL, <code>ab</code>, <code>ng build</code>) y explicar por qué una mejora no siempre se ve en el tiempo de una sola petición.</li>
+<li><input type="checkbox" disabled="" /> Escribir un perfil <code>prod</code> que lee todo de variables de entorno y publica lo mínimo.</li>
+<li><input type="checkbox" disabled="" /> Construir imágenes Docker multi-etapa, en capas y sin root.</li>
+<li><input type="checkbox" disabled="" /> Configurar nginx como servidor de la SPA y proxy inverso de la API en el mismo origen.</li>
+<li><input type="checkbox" disabled="" /> Levantar una pila completa con <code>docker compose</code>, healthchecks, orden de arranque y secretos.</li>
+</ul>
+<p><strong>Guarda tu avance</strong> (<code>deploy/.env</code> y <code>deploy/secrets/</code> <strong>no</strong> se suben: revisa que <code>git status</code> no los muestre):</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git status
+git add deploy sales-backend sales-frontend
+git commit <span class="nt">-m</span> <span class="s2">"Semana 13: caché con Redis, perfil prod y despliegue con docker compose"</span>
+git push
+</code></pre></div></div>
+<p>Compara tu trabajo con la solución: <code>git fetch origin &amp;&amp; git diff origin/semana-13 -- sales-backend/src sales-frontend/src deploy</code>.</p>
+<p><strong>La próxima semana:</strong> <strong>integración y estabilización</strong>. Con todo el sistema corriendo como en producción, vas a cazar los errores que solo aparecen cuando las piezas trabajan juntas y a dejar el Proyecto Integrador estable para la evaluación final. Llega con tu pila levantando en un solo comando y tu <code>EVIDENCIAS-semana-13.md</code> terminado.</p>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-13-optimizacion-produccion.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 2 · CRUD REST de Producto · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Sigue un POST de Producto por validación, servicio, MapStruct y Oracle, provoca los errores 400 y 404 reales del backend y pon a prueba lo aprendido.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .flecha.error.activa { stroke: var(--error); }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 11px; font-family: var(--fuente); }
+    .lab select, .lab input[type="text"] { width: 100%; max-width: 100%; }
+    .lab input[type="text"] {
+      font: inherit; min-height: 40px; padding: .3rem .6rem;
+      border: 1px solid var(--borde); border-radius: 8px;
+      background: var(--superficie); color: var(--texto);
+    }
+    .lab input[type="text"]:focus-visible, .lab select:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+    .lab .ayuda { font-size: .82rem; color: var(--texto-suave); margin: 0; }
+    .subtitulo { margin-top: 1.75rem; }
+    pre.compacto { white-space: pre-wrap; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 1 · Semana 2 · <span data-dato="fecha"></span></span>
+      <h1>CRUD REST completo de Producto</h1>
+      <p>Sigue el viaje de <code>POST /api/v1/productos</code> por el filtro de traza, la validación, el servicio, MapStruct y Oracle, y mira qué pasa cuando los datos son inválidos o el producto no existe. Después ejecuta en el laboratorio las peticiones reales de la rama y comprueba lo que entendiste con el quiz.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-02</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. El viaje de un POST (y sus desvíos)</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. El círculo es tu petición: azul mientras es JSON de entrada, ámbar cuando es entidad, morado cuando es SQL, verde cuando es DTO de salida y rojo cuando se convierte en error.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama del flujo (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 900 330" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Flujo de un POST de producto</title>
+          <desc id="svg-desc">Arriba, de izquierda a derecha: Cliente, CorrelationIdFilter, ProductoController con Jackson y @Valid, ProductoServiceImpl, ProductoRepository y Oracle. Abajo: GlobalExceptionHandler bajo el controlador y ProductoMapper bajo el servicio. Los errores bajan al manejador y vuelven al cliente por la parte inferior.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <g data-flechas></g>
+          <g data-nodos></g>
+          <g class="paquete" data-paquete>
+            <circle r="17" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>POST</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Laboratorio ===================== -->
+    <section id="laboratorio" aria-labelledby="t-lab">
+      <h2 id="t-lab">2. Laboratorio: pide, crea, rompe</h2>
+      <p class="bajada">Primero, las peticiones reales: cada respuesta es la que dio el <code>sales-backend</code> de la rama <code>semana-02</code> con la base recién creada (productos 1 a 5). Después arma tu propio cuerpo y mira qué diría la validación.</p>
+
+      <h3 class="subtitulo" id="t-casos">2a. Peticiones reales</h3>
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-casos onsubmit="return false" aria-labelledby="t-casos">
+          <div class="campo">
+            <label for="caso">Petición</label>
+            <select id="caso" name="caso">
+              <optgroup label="Consultar">
+                <option value="listar">GET /api/v1/productos</option>
+                <option value="obtener1">GET /api/v1/productos/1</option>
+                <option value="obtener999">GET /api/v1/productos/999</option>
+                <option value="obtenerAbc">GET /api/v1/productos/abc</option>
+              </optgroup>
+              <optgroup label="Crear">
+                <option value="crear" selected>POST válido (Yogurt fresa 1 L)</option>
+                <option value="crearInvalido">POST con nombre vacío, precio -1 y stock null</option>
+                <option value="crearMalformado">POST con "precio":"abc"</option>
+              </optgroup>
+              <optgroup label="Actualizar">
+                <option value="actualizar">PUT /api/v1/productos/6 válido</option>
+                <option value="actualizar999">PUT /api/v1/productos/999 válido</option>
+                <option value="actualizarNegativo">PUT /api/v1/productos/6 con stock -5</option>
+              </optgroup>
+              <optgroup label="Eliminar">
+                <option value="eliminar">DELETE /api/v1/productos/6</option>
+                <option value="eliminarOtraVez">DELETE /api/v1/productos/6 (otra vez)</option>
+              </optgroup>
+              <optgroup label="Trazabilidad y contrato">
+                <option value="traceDemo">GET /1 con X-Trace-ID: demo-123</option>
+                <option value="traceGenerado">GET /1 sin X-Trace-ID</option>
+                <option value="apidocs">GET /v3/api-docs (rutas)</option>
+              </optgroup>
+            </select>
+          </div>
+          <p class="archivo">terminal</p>
+          <pre class="compacto"><code data-caso-curl></code></pre>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>Piezas que intervienen</h3>
+          <ul class="capas" data-caso-capas></ul>
+          <h3>Respuesta</h3>
+          <div class="http-linea" data-caso-estado></div>
+          <pre class="compacto" data-caso-cuerpo></pre>
+          <div data-caso-log></div>
+          <p class="bajada" style="margin-top:.75rem" data-caso-leccion></p>
+        </div>
+      </div>
+
+      <h3 class="subtitulo" id="t-validador">2b. Arma tu propio <code>ProductoRequest</code></h3>
+      <p class="bajada">Simulación con las reglas y mensajes reales de <code>ProductoRequest</code> y <code>GlobalExceptionHandler</code>. El <code>timestamp</code> es la hora de tu navegador.</p>
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-validador onsubmit="return false" aria-labelledby="t-validador">
+          <div class="campo">
+            <label for="v-ruta">Petición</label>
+            <select id="v-ruta" name="ruta">
+              <option value="post">POST /api/v1/productos</option>
+              <option value="put6">PUT /api/v1/productos/6 (existe)</option>
+              <option value="put999">PUT /api/v1/productos/999 (no existe)</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="v-nombre">nombre</label>
+            <input type="text" id="v-nombre" name="nombre" value="Yogurt fresa 1 L" autocomplete="off" aria-describedby="v-nombre-ayuda">
+            <p class="ayuda" id="v-nombre-ayuda">@NotBlank · @Size(max = 120)</p>
+          </div>
+          <div class="campo">
+            <label for="v-precio">precio</label>
+            <input type="text" id="v-precio" name="precio" value="7.20" inputmode="decimal" autocomplete="off" aria-describedby="v-precio-ayuda">
+            <p class="ayuda" id="v-precio-ayuda">@NotNull · @DecimalMin("0.0") · vacío = <code>null</code> · texto no numérico = se envía como cadena</p>
+          </div>
+          <div class="campo">
+            <label for="v-stock">stock</label>
+            <input type="text" id="v-stock" name="stock" value="30" inputmode="numeric" autocomplete="off" aria-describedby="v-stock-ayuda">
+            <p class="ayuda" id="v-stock-ayuda">@NotNull · @PositiveOrZero · entero · vacío = <code>null</code></p>
+          </div>
+          <p class="archivo">cuerpo enviado</p>
+          <pre class="compacto"><code data-v-enviado></code></pre>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <div data-v-resumen></div>
+          <h3>Respuesta</h3>
+          <div class="http-linea" data-v-estado></div>
+          <pre class="compacto" data-v-cuerpo></pre>
+          <p class="bajada" style="margin-top:.75rem" data-v-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">3. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 2;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    // ---------- Diagrama ----------
+    var ANCHO = 120, ALTO = 64, X0 = 15, PASO = 147, Y_ARRIBA = 50, Y_ABAJO = 220;
+    function xIzq(col) { return X0 + col * PASO; }
+    function cx(col) { return xIzq(col) + ANCHO / 2; }
+
+    var nodos = [
+      { id: 'cli', titulo: 'Cliente', sub: 'curl · Swagger', col: 0, fila: 0 },
+      { id: 'fil', titulo: 'CorrelationId', sub: 'Filter · MDC', col: 1, fila: 0 },
+      { id: 'ctl', titulo: 'Controller', sub: 'Jackson + @Valid', col: 2, fila: 0 },
+      { id: 'srv', titulo: 'ServiceImpl', sub: '@Transactional', col: 3, fila: 0 },
+      { id: 'rep', titulo: 'Repository', sub: 'JpaRepository', col: 4, fila: 0 },
+      { id: 'bd', titulo: 'Oracle', sub: 'PRODUCTOS', col: 5, fila: 0 },
+      { id: 'hdl', titulo: 'Handler global', sub: 'ControllerAdvice', col: 2, fila: 1 },
+      { id: 'map', titulo: 'ProductoMapper', sub: 'MapStruct', col: 3, fila: 1 }
+    ];
+    var porId = {};
+    nodos.forEach(function (n) { porId[n.id] = n; });
+    function yNodo(n) { return n.fila === 0 ? Y_ARRIBA : Y_ABAJO; }
+
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = {};
+    var refFlecha = {};
+
+    nodos.forEach(function (n) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo');
+      var y = yNodo(n);
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', xIzq(n.col)); r.setAttribute('y', y);
+      r.setAttribute('width', ANCHO); r.setAttribute('height', ALTO); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', cx(n.col)); t.setAttribute('y', y + 28); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', cx(n.col)); s.setAttribute('y', y + 47); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo[n.id] = g;
+    });
+
+    function flecha(id, d, dosPuntas) {
+      var p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', d);
+      p.setAttribute('class', 'flecha');
+      p.setAttribute('marker-end', 'url(#punta)');
+      if (dosPuntas) p.setAttribute('marker-start', 'url(#punta)');
+      gFlechas.appendChild(p);
+      refFlecha[id] = p;
+    }
+    var yMedio = Y_ARRIBA + ALTO / 2;
+    // fila superior: conectores de ida y vuelta
+    ['cli', 'fil', 'ctl', 'srv', 'rep'].forEach(function (id, i) {
+      var sig = ['fil', 'ctl', 'srv', 'rep', 'bd'][i];
+      flecha(id + '-' + sig, 'M' + (xIzq(i) + ANCHO + 4) + ',' + yMedio + ' L' + (xIzq(i + 1) - 4) + ',' + yMedio, true);
+    });
+    // verticales
+    flecha('ctl-hdl', 'M' + cx(2) + ',' + (Y_ARRIBA + ALTO + 4) + ' L' + cx(2) + ',' + (Y_ABAJO - 4), false);
+    flecha('srv-map', 'M' + cx(3) + ',' + (Y_ARRIBA + ALTO + 4) + ' L' + cx(3) + ',' + (Y_ABAJO - 4), true);
+    // del servicio al manejador (404)
+    flecha('srv-hdl', 'M' + (xIzq(3) + 12) + ',' + (Y_ARRIBA + ALTO + 4) + ' L' + (xIzq(2) + ANCHO - 12) + ',' + (Y_ABAJO - 4), false);
+    // del manejador al cliente (respuesta de error)
+    var yErr = Y_ABAJO + ALTO / 2;
+    flecha('hdl-cli', 'M' + (xIzq(2) - 4) + ',' + yErr + ' L' + cx(0) + ',' + yErr + ' L' + cx(0) + ',' + (Y_ARRIBA + ALTO + 4), false);
+
+    [['400 / 404 con JSON uniforme', 160, yErr - 8], ['arriba: petición ⇄ respuesta', 740, 170]].forEach(function (e) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', e[1]); t.setAttribute('y', e[2]); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('class', 'rotulo');
+      t.textContent = e[0];
+      gFlechas.appendChild(t);
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var colores = { peticion: 'var(--acento)', entidad: 'var(--aviso)', dto: 'var(--ok)', sql: '#7c3aed', error: 'var(--error)' };
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre><code>' + esc(texto) + '</code></pre>';
+    }
+
+    var IDA = ['cli-fil', 'fil-ctl'];
+    var pasos = [
+      { titulo: 'El cliente envía un POST con JSON', nodo: 'cli', carga: 'peticion', etiqueta: 'POST', ruta: ['cli'], activas: [],
+        html: '<p>Crear es escribir: el verbo es <code>POST</code> sobre la colección <code>/api/v1/productos</code>. El cuerpo no trae <code>id</code>, porque lo asignará Oracle.</p>' +
+          codigo('terminal', "curl -s -w '\\nHTTP %{http_code}\\n' -X POST http://localhost:8080/api/v1/productos \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"nombre\":\"Yogurt fresa 1 L\",\"precio\":7.20,\"stock\":30}'") },
+      { titulo: 'El filtro le pone un traceId', nodo: 'fil', carga: 'peticion', etiqueta: 'POST', ruta: ['cli', 'fil'], activas: ['cli-fil'],
+        html: '<p><code>CorrelationIdFilter</code> se ejecuta <strong>antes</strong> que cualquier controlador. Reutiliza el header <code>X-Trace-ID</code> si viene o genera un UUID, lo guarda en el MDC (para los logs) y lo copia en la respuesta.</p>' +
+          codigo('filter/CorrelationIdFilter.java', 'String traceId = request.getHeader(TRACE_ID_HEADER);\nif (traceId == null || traceId.isBlank()) {\n    traceId = UUID.randomUUID().toString();\n}\ntry {\n    MDC.put(MDC_KEY, traceId);\n    response.setHeader(TRACE_ID_HEADER, traceId);\n    filterChain.doFilter(request, response);\n} finally {\n    MDC.remove(MDC_KEY);   // Tomcat reutiliza los hilos\n}') },
+      { titulo: 'Jackson arma el ProductoRequest y @Valid lo revisa', nodo: 'ctl', carga: 'peticion', etiqueta: 'REQ', ruta: ['cli', 'fil', 'ctl'], activas: IDA,
+        html: '<p>Antes de ejecutar <code>crear</code>, Spring convierte el JSON en un <code>ProductoRequest</code> (Jackson) y, por el <code>@Valid</code>, revisa cada regla. Todo esto ocurre <strong>en la frontera</strong>: el servicio solo recibe datos que ya pasaron el control.</p>' +
+          codigo('catalogo/producto/dto/ProductoRequest.java', 'public record ProductoRequest(\n        @NotBlank(message = "El nombre es obligatorio")\n        @Size(max = 120, message = "El nombre no debe superar los 120 caracteres")\n        String nombre,\n        @NotNull(message = "El precio es obligatorio")\n        @DecimalMin(value = "0.0", inclusive = true, message = "El precio no puede ser negativo")\n        BigDecimal precio,\n        @NotNull(message = "El stock es obligatorio")\n        @PositiveOrZero(message = "El stock no puede ser negativo")\n        Integer stock) {\n}') },
+      { titulo: 'Desvío: si la validación falla, responde el manejador', nodo: 'hdl', carga: 'error', etiqueta: '400', ruta: ['cli', 'fil', 'ctl', 'hdl'], activas: IDA, errores: ['ctl-hdl'], error: true,
+        html: '<p>Con <code>{"nombre":"","precio":-1,"stock":null}</code> Spring lanza <code>MethodArgumentNotValidException</code>. <code>GlobalExceptionHandler</code> la atrapa y junta un mensaje por campo. <strong>El servicio nunca se llama.</strong></p>' +
+          codigo('exception/GlobalExceptionHandler.java', '@ExceptionHandler(MethodArgumentNotValidException.class)\npublic ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex,\n                                                            HttpServletRequest request) {\n    Map<String, String> errores = new LinkedHashMap<>();\n    ex.getBindingResult().getFieldErrors()\n            .forEach(error -> errores.putIfAbsent(error.getField(), error.getDefaultMessage()));\n    ResponseEntity<Map<String, Object>> respuesta =\n            construir(HttpStatus.BAD_REQUEST, "Error de validación en los datos enviados", request);\n    respuesta.getBody().put("errores", errores);\n    return respuesta;\n}') },
+      { titulo: 'El cliente recibe un 400 que sí puede usar', nodo: 'cli', carga: 'error', etiqueta: '400', ruta: ['cli', 'fil', 'ctl', 'hdl'], activas: IDA, errores: ['ctl-hdl', 'hdl-cli'], error: true,
+        html: '<p>Respuesta real. Sin <code>trace</code> y con un mensaje por campo: el frontend puede pintar en rojo cada caja de texto con su propio error.</p>' +
+          codigo('respuesta HTTP 400', '{"timestamp":"2026-12-07T21:28:03.298485Z","status":400,"error":"Bad Request",\n "message":"Error de validación en los datos enviados","path":"/api/v1/productos",\n "errores":{"nombre":"El nombre es obligatorio",\n           "precio":"El precio no puede ser negativo",\n           "stock":"El stock es obligatorio"}}') },
+      { titulo: 'Camino feliz: el controlador solo delega', nodo: 'ctl', carga: 'peticion', etiqueta: 'REQ', ruta: ['cli', 'fil', 'ctl'], activas: IDA,
+        html: '<p>Volvemos al JSON válido. El controlador no tiene lógica: delega en el servicio y fija el código de éxito con <code>@ResponseStatus(HttpStatus.CREATED)</code>.</p>' +
+          codigo('catalogo/producto/controller/ProductoController.java', '@Operation(summary = "Registra un producto nuevo")\n@ApiResponse(responseCode = "201", description = "Producto creado")\n@ApiResponse(responseCode = "400", description = "Datos inválidos")\n@PostMapping\n@ResponseStatus(HttpStatus.CREATED)\npublic ProductoResponse crear(@Valid @RequestBody ProductoRequest request) {\n    return productoService.crear(request);\n}') },
+      { titulo: 'El servicio abre una transacción de escritura', nodo: 'srv', carga: 'peticion', etiqueta: 'REQ', ruta: ['cli', 'fil', 'ctl', 'srv'], activas: IDA.concat(['ctl-srv']),
+        html: '<p>Esta vez es <code>@Transactional</code> <strong>sin</strong> <code>readOnly</code>: se va a escribir. Si algo falla dentro del método, la transacción hace <em>rollback</em>.</p>' +
+          codigo('catalogo/producto/service/ProductoServiceImpl.java', '@Override\n@Transactional\npublic ProductoResponse crear(ProductoRequest request) {\n    Producto producto = productoRepository.save(productoMapper.toEntity(request));\n    log.info("Producto creado id={} nombre={}", producto.getId(), producto.getNombre());\n    return productoMapper.toResponse(producto);\n}') },
+      { titulo: 'MapStruct convierte el request en entidad', nodo: 'map', carga: 'entidad', etiqueta: 'ENT', ruta: ['cli', 'fil', 'ctl', 'srv', 'map'], activas: IDA.concat(['ctl-srv', 'srv-map']),
+        html: '<p>No escribiste la conversión: MapStruct genera <code>ProductoMapperImpl</code> al compilar. <code>id</code> se ignora a propósito, así que la entidad sale con <code>id = null</code>.</p>' +
+          codigo('catalogo/producto/mapper/ProductoMapper.java', '@Mapper(componentModel = "spring")\npublic interface ProductoMapper {\n    @Mapping(target = "id", ignore = true)\n    Producto toEntity(ProductoRequest request);\n\n    ProductoResponse toResponse(Producto producto);\n\n    @Mapping(target = "id", ignore = true)\n    void actualizar(ProductoRequest request, @MappingTarget Producto producto);\n}') },
+      { titulo: 'save() inserta en Oracle y vuelve con id', nodo: 'bd', carga: 'sql', etiqueta: 'SQL', ruta: ['cli', 'fil', 'ctl', 'srv', 'map', 'rep', 'bd'], activas: IDA.concat(['ctl-srv', 'srv-map', 'srv-rep', 'rep-bd']),
+        html: '<p><code>productoRepository.save(...)</code> ve una entidad sin id y hace un <code>INSERT</code> en <code>PRODUCTOS</code>. La columna <code>ID</code> es <code>GENERATED BY DEFAULT AS IDENTITY</code>: con la base recién creada, el nuevo producto recibe el id <strong>6</strong>. Un id eliminado no se reutiliza.</p>' +
+          '<p>Oracle además vigila sus propias reglas: <code>CK_PRODUCTOS_PRECIO CHECK (PRECIO &gt;= 0)</code> y <code>CK_PRODUCTOS_STOCK CHECK (STOCK &gt;= 0)</code>, la última línea de defensa.</p>' },
+      { titulo: 'MapStruct arma el DTO de salida y se escribe el log', nodo: 'map', carga: 'dto', etiqueta: 'DTO', ruta: ['cli', 'fil', 'ctl', 'srv', 'map', 'rep', 'bd'], activas: IDA.concat(['ctl-srv', 'srv-map', 'srv-rep', 'rep-bd']),
+        html: '<p><code>toResponse</code> copia la entidad (ya con id) a <code>ProductoResponse</code>. El <code>log.info</code> del servicio sale con el traceId que puso el filtro. Línea real de <code>logs/sales.log</code>:</p>' +
+          codigo('logs/sales.log', '2026-12-07 16:28:03.284 [500a6012-9696-4509-9da0-80c1dbdcfdd5] INFO  p.e.u.s.c.p.s.ProductoServiceImpl - Producto creado id=6 nombre=Yogurt fresa 1 L') },
+      { titulo: 'El cliente recibe 201 Created', nodo: 'cli', carga: 'dto', etiqueta: '201', ruta: ['cli', 'fil', 'ctl', 'srv', 'map', 'rep', 'bd'], activas: IDA.concat(['ctl-srv', 'srv-map', 'srv-rep', 'rep-bd']),
+        html: '<p><code>201</code> significa "creé un recurso nuevo", no solo "todo bien". El cuerpo es el DTO, ya con su id. El precio conserva la escala del JSON que enviaste (<code>7.20</code>).</p>' +
+          codigo('respuesta real', '{"id":6,"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30}\nHTTP 201') },
+      { titulo: 'Otro desvío: GET /999 termina en 404', nodo: 'hdl', carga: 'error', etiqueta: '404', ruta: ['cli', 'fil', 'ctl', 'srv', 'rep', 'bd', 'hdl'], activas: IDA.concat(['ctl-srv', 'srv-rep', 'rep-bd']), errores: ['srv-hdl', 'hdl-cli'], error: true,
+        html: '<p>Para <code>GET</code>, <code>PUT</code> y <code>DELETE</code> con un id inexistente, <code>findById</code> devuelve un <code>Optional</code> vacío y <code>buscarOFallar</code> lanza <code>ResourceNotFoundException</code>. El servicio no sabe de HTTP: el manejador decide que es un <code>404</code>. 🎯</p>' +
+          codigo('ProductoServiceImpl.java', 'private Producto buscarOFallar(Long id) {\n    return productoRepository.findById(id)\n            .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado: " + id));\n}') +
+          codigo('respuesta real', '{"timestamp":"2026-12-07T21:28:03.212269Z","status":404,"error":"Not Found",\n "message":"Producto no encontrado: 999","path":"/api/v1/productos/999"}\nHTTP 404') }
+    ];
+
+    function mostrar(i, paso) {
+      var enRuta = {};
+      (paso.ruta || []).forEach(function (id) { enRuta[id] = true; });
+      nodos.forEach(function (n) {
+        var g = refNodo[n.id];
+        var activo = n.id === paso.nodo;
+        g.classList.toggle('activo', activo && !paso.error);
+        g.classList.toggle('error', activo && !!paso.error);
+        g.classList.toggle('visitado', !activo && !!enRuta[n.id]);
+      });
+      Object.keys(refFlecha).forEach(function (k) {
+        var f = refFlecha[k];
+        f.classList.remove('activa', 'ida', 'vuelta', 'error');
+        if ((paso.errores || []).indexOf(k) >= 0) { f.classList.add('activa', 'error'); }
+        else if (paso.activas.indexOf(k) >= 0) { f.classList.add('activa', paso.carga === 'dto' ? 'vuelta' : 'ida'); }
+      });
+      var n = porId[paso.nodo];
+      var y = n.fila === 0 ? Y_ARRIBA - 20 : Y_ABAJO + ALTO + 22;
+      paquete.setAttribute('transform', 'translate(' + cx(n.col) + ',' + y + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ---------- Laboratorio 2a: peticiones reales ----------
+    var PIEZAS = ['Cliente', 'CorrelationIdFilter', 'Jackson', '@Valid', 'ProductoController', 'ProductoServiceImpl', 'ProductoMapper', 'ProductoRepository', 'Oracle', 'GlobalExceptionHandler'];
+    var BASE = 'http://localhost:8080';
+    var W = "-s -w '\\nHTTP %{http_code}\\n'";
+    var JSONH = "-H 'Content-Type: application/json'";
+    var LECTURA = ['Cliente', 'CorrelationIdFilter', 'ProductoController', 'ProductoServiceImpl', 'ProductoRepository', 'Oracle', 'ProductoMapper'];
+    var ESCRITURA = ['Cliente', 'CorrelationIdFilter', 'Jackson', '@Valid', 'ProductoController', 'ProductoServiceImpl', 'ProductoMapper', 'ProductoRepository', 'Oracle'];
+    var YOGURT = '{"nombre":"Yogurt fresa 1 L","precio":6.90,"stock":28}';
+
+    var CASOS = {
+      listar: { curl: 'curl ' + W + ' ' + BASE + '/api/v1/productos', usadas: LECTURA, codigo: 200,
+        cuerpo: '[{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120},\n {"id":2,"nombre":"Gaseosa 1.5 L","precio":6.9,"stock":60},\n {"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40},\n {"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35},\n {"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25}]',
+        leccion: 'Ahora listar() usa productoMapper::toResponse en lugar del toResponse escrito a mano de la semana 1. Mismo resultado, menos código.' },
+      obtener1: { curl: 'curl ' + W + ' ' + BASE + '/api/v1/productos/1', usadas: LECTURA, codigo: 200,
+        cuerpo: '{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120}',
+        leccion: 'Un solo objeto, no una lista. El precio sale como 1.5 porque el valor leído de Oracle no conserva la escala de NUMBER(10,2); es el mismo número que 1.50.' },
+      obtener999: { curl: 'curl ' + W + ' ' + BASE + '/api/v1/productos/999', usadas: ['Cliente', 'CorrelationIdFilter', 'ProductoController', 'ProductoServiceImpl', 'ProductoRepository', 'Oracle', 'GlobalExceptionHandler'], falla: 'ProductoServiceImpl', codigo: 404,
+        cuerpo: '{"timestamp":"2026-12-07T21:28:03.212269Z","status":404,"error":"Not Found",\n "message":"Producto no encontrado: 999","path":"/api/v1/productos/999"}',
+        leccion: 'findById devuelve un Optional vacío, buscarOFallar lanza ResourceNotFoundException y el manejador la traduce a 404. Sin trace.' },
+      obtenerAbc: { curl: 'curl ' + W + ' ' + BASE + '/api/v1/productos/abc', usadas: ['Cliente', 'CorrelationIdFilter', 'GlobalExceptionHandler'], falla: 'ProductoController', codigo: 400,
+        cuerpo: '{"timestamp":"2026-12-07T21:28:03.223124Z","status":400,"error":"Bad Request",\n "message":"El parámetro \'id\' tiene un valor inválido: abc","path":"/api/v1/productos/abc"}',
+        leccion: '"abc" no se puede convertir al Long del @PathVariable: Spring lanza MethodArgumentTypeMismatchException antes de entrar al método. Ni el servicio ni Oracle se enteran.' },
+      crear: { curl: 'curl ' + W + ' -X POST ' + BASE + '/api/v1/productos ' + JSONH + ' -d \'{"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30}\'', usadas: ESCRITURA, codigo: 201,
+        cuerpo: '{"id":6,"nombre":"Yogurt fresa 1 L","precio":7.20,"stock":30}',
+        log: '2026-12-07 16:28:03.284 [500a6012-9696-4509-9da0-80c1dbdcfdd5] INFO  p.e.u.s.c.p.s.ProductoServiceImpl - Producto creado id=6 nombre=Yogurt fresa 1 L',
+        leccion: '201 Created con el DTO ya con id. El id 6 lo asignó la columna IDENTITY de Oracle.' },
+      crearInvalido: { curl: 'curl ' + W + ' -X POST ' + BASE + '/api/v1/productos ' + JSONH + ' -d \'{"nombre":"","precio":-1,"stock":null}\'', usadas: ['Cliente', 'CorrelationIdFilter', 'Jackson', '@Valid', 'GlobalExceptionHandler'], falla: '@Valid', codigo: 400,
+        cuerpo: '{"timestamp":"2026-12-07T21:28:03.298485Z","status":400,"error":"Bad Request",\n "message":"Error de validación en los datos enviados","path":"/api/v1/productos",\n "errores":{"nombre":"El nombre es obligatorio","precio":"El precio no puede ser negativo","stock":"El stock es obligatorio"}}',
+        leccion: 'El JSON es legible (Jackson lo convierte sin problema), pero viola tres reglas. MethodArgumentNotValidException → 400 con un mensaje por campo. El servicio no se llama.' },
+      crearMalformado: { curl: 'curl ' + W + ' -X POST ' + BASE + '/api/v1/productos ' + JSONH + ' -d \'{"nombre":"Yogurt","precio":"abc","stock":1}\'', usadas: ['Cliente', 'CorrelationIdFilter', 'Jackson', 'GlobalExceptionHandler'], falla: 'Jackson', codigo: 400,
+        cuerpo: '{"timestamp":"2026-12-07T21:28:51.408129Z","status":400,"error":"Bad Request",\n "message":"El cuerpo de la petición no es un JSON válido","path":"/api/v1/productos"}',
+        leccion: 'Aquí falla Jackson: "abc" no se puede convertir a BigDecimal, así que ni siquiera hay ProductoRequest que validar. Antes de agregar el handler de HttpMessageNotReadableException, esta respuesta traía un trace de ~60 líneas.' },
+      actualizar: { curl: 'curl ' + W + ' -X PUT ' + BASE + '/api/v1/productos/6 ' + JSONH + " -d '" + YOGURT + "'", usadas: ESCRITURA, codigo: 200,
+        cuerpo: '{"id":6,"nombre":"Yogurt fresa 1 L","precio":6.90,"stock":28}',
+        leccion: 'PUT responde 200 (no 201: el recurso ya existía). buscarOFallar carga la entidad y productoMapper.actualizar(request, producto) copia los datos encima.' },
+      actualizar999: { curl: 'curl ' + W + ' -X PUT ' + BASE + '/api/v1/productos/999 ' + JSONH + " -d '" + YOGURT + "'", usadas: ['Cliente', 'CorrelationIdFilter', 'Jackson', '@Valid', 'ProductoController', 'ProductoServiceImpl', 'ProductoRepository', 'Oracle', 'GlobalExceptionHandler'], falla: 'ProductoServiceImpl', codigo: 404,
+        cuerpo: '{"timestamp":"2026-12-07T21:28:03.325870Z","status":404,"error":"Not Found",\n "message":"Producto no encontrado: 999","path":"/api/v1/productos/999"}',
+        leccion: 'El cuerpo es válido, así que pasa @Valid; el 404 lo decide el servicio al no encontrar el id. La misma regla (buscarOFallar) sirve a GET, PUT y DELETE.' },
+      actualizarNegativo: { curl: 'curl ' + W + ' -X PUT ' + BASE + '/api/v1/productos/6 ' + JSONH + ' -d \'{"nombre":"Yogurt fresa 1 L","precio":6.90,"stock":-5}\'', usadas: ['Cliente', 'CorrelationIdFilter', 'Jackson', '@Valid', 'GlobalExceptionHandler'], falla: '@Valid', codigo: 400,
+        cuerpo: '{"timestamp":"2026-12-07T21:28:03.334231Z","status":400,"error":"Bad Request",\n "message":"Error de validación en los datos enviados","path":"/api/v1/productos/6",\n "errores":{"stock":"El stock no puede ser negativo"}}',
+        leccion: 'Solo aparece el campo que falló. ProductoRequest se usa igual para crear y para actualizar, así que las reglas son las mismas.' },
+      eliminar: { curl: "curl -s -w 'HTTP %{http_code}\\n' -X DELETE " + BASE + '/api/v1/productos/6', usadas: ['Cliente', 'CorrelationIdFilter', 'ProductoController', 'ProductoServiceImpl', 'ProductoRepository', 'Oracle'], codigo: 204,
+        cuerpo: '(sin cuerpo)',
+        log: '2026-12-07 16:28:03.344 [093b4a75-464e-4c89-8c0f-31b2e0b4f4c7] INFO  p.e.u.s.c.p.s.ProductoServiceImpl - Producto eliminado id=6',
+        leccion: '204 No Content: se eliminó y no hay nada que devolver. Por eso el método del controlador es void con @ResponseStatus(HttpStatus.NO_CONTENT).' },
+      eliminarOtraVez: { curl: 'curl ' + W + ' -X DELETE ' + BASE + '/api/v1/productos/6', usadas: ['Cliente', 'CorrelationIdFilter', 'ProductoController', 'ProductoServiceImpl', 'ProductoRepository', 'Oracle', 'GlobalExceptionHandler'], falla: 'ProductoServiceImpl', codigo: 404,
+        cuerpo: '{"timestamp":"2026-12-07T21:28:03.357768Z","status":404,"error":"Not Found",\n "message":"Producto no encontrado: 6","path":"/api/v1/productos/6"}',
+        leccion: 'El segundo DELETE del mismo id ya no encuentra nada: 404. Y si creas otro producto, no recibirá el 6: Oracle no reutiliza ids.' },
+      traceDemo: { curl: "curl -s -D - -o /dev/null -H 'X-Trace-ID: demo-123' " + BASE + '/api/v1/productos/1', usadas: LECTURA, codigo: 200, soloCabeceras: true,
+        cuerpo: 'HTTP/1.1 200\nX-Trace-ID: demo-123\nContent-Type: application/json\nTransfer-Encoding: chunked\nDate: Mon, 07 Dec 2026 21:28:03 GMT',
+        leccion: 'El filtro respeta el id que manda el cliente. Así, un frontend o un API gateway puede seguir la misma petición de punta a punta.' },
+      traceGenerado: { curl: 'curl -s -D - -o /dev/null ' + BASE + '/api/v1/productos/1', usadas: LECTURA, codigo: 200, soloCabeceras: true,
+        cuerpo: 'HTTP/1.1 200\nX-Trace-ID: 65b20eb3-4572-48dd-8199-3550f33177dd\nContent-Type: application/json\nTransfer-Encoding: chunked\nDate: Mon, 07 Dec 2026 21:28:51 GMT',
+        leccion: 'Sin header, el filtro genera un UUID. Ese mismo valor aparece entre corchetes en cada línea de log de esta petición.' },
+      apidocs: { curl: "curl -s " + BASE + "/v3/api-docs | jq '.paths | keys'", usadas: ['Cliente', 'CorrelationIdFilter'], codigo: 200, tipo: 'salida filtrada con jq',
+        cuerpo: "/api/v1/productos/{id} ['delete', 'get', 'put']\n/api/v1/productos ['get', 'post']\n/api/v1/hello ['get']\n/api/v1/categorias ['get']",
+        leccion: 'SpringDoc lee tus @Operation y @ApiResponse: en Swagger UI cada endpoint de Productos muestra sus códigos 200/201/204/400/404.' }
+    };
+    var TEXTO_ESTADO = { 200: 'OK', 201: 'Created', 204: 'No Content', 400: 'Bad Request', 404: 'Not Found' };
+
+    var formCasos = document.querySelector('[data-casos]');
+    var sCaso = {
+      curl: document.querySelector('[data-caso-curl]'),
+      capas: document.querySelector('[data-caso-capas]'),
+      estado: document.querySelector('[data-caso-estado]'),
+      cuerpo: document.querySelector('[data-caso-cuerpo]'),
+      log: document.querySelector('[data-caso-log]'),
+      leccion: document.querySelector('[data-caso-leccion]')
+    };
+
+    function pintarCapas(ul, usadas, falla) {
+      ul.innerHTML = '';
+      PIEZAS.forEach(function (c) {
+        var li = document.createElement('li');
+        li.textContent = c;
+        if (c === falla) li.className = 'falla';
+        else if (usadas.indexOf(c) >= 0) li.className = 'usada';
+        ul.appendChild(li);
+      });
+    }
+    function lineaHttp(codigo, extra) {
+      return '<span class="c' + String(codigo)[0] + '">HTTP/1.1 ' + codigo + ' ' + TEXTO_ESTADO[codigo] + '</span>' + (extra ? ' · <span>' + extra + '</span>' : '');
+    }
+
+    function mostrarCaso() {
+      var c = CASOS[formCasos.caso.value];
+      sCaso.curl.textContent = c.curl;
+      pintarCapas(sCaso.capas, c.usadas, c.falla);
+      sCaso.estado.innerHTML = lineaHttp(c.codigo, c.tipo || (c.soloCabeceras ? 'cabeceras de la respuesta' : (c.codigo === 204 ? 'sin Content-Type' : 'application/json')));
+      sCaso.cuerpo.textContent = c.cuerpo;
+      sCaso.log.innerHTML = c.log ? '<p class="archivo">logs/sales.log</p><pre class="compacto"><code>' + esc(c.log) + '</code></pre>' : '';
+      sCaso.leccion.textContent = '💡 ' + c.leccion;
+    }
+    formCasos.addEventListener('change', mostrarCaso);
+    mostrarCaso();
+
+    // ---------- Laboratorio 2b: validador ----------
+    var formV = document.querySelector('[data-validador]');
+    var sV = {
+      enviado: document.querySelector('[data-v-enviado]'),
+      resumen: document.querySelector('[data-v-resumen]'),
+      estado: document.querySelector('[data-v-estado]'),
+      cuerpo: document.querySelector('[data-v-cuerpo]'),
+      leccion: document.querySelector('[data-v-leccion]')
+    };
+    var NUM = /^-?\d+(\.\d+)?$/;
+    var ENTERO = /^-?\d+$/;
+
+    // Convierte lo escrito en el valor JSON que enviaría el cliente.
+    function aJson(texto) {
+      var t = texto.trim();
+      if (t === '') return { json: 'null', valor: null };
+      if (NUM.test(t)) return { json: t, valor: Number(t) };
+      return { json: JSON.stringify(texto), valor: texto, esTexto: true };
+    }
+    function estadoHtml(clase, icono, titulo, detalle) {
+      return '<div class="estado ' + clase + '"><span class="icono" aria-hidden="true">' + icono + '</span><div><strong>' + titulo + '</strong>' + detalle + '</div></div>';
+    }
+
+    function validar() {
+      var ruta = formV.ruta.value;
+      var path = ruta === 'post' ? '/api/v1/productos' : (ruta === 'put6' ? '/api/v1/productos/6' : '/api/v1/productos/999');
+      var nombre = formV.nombre.value;
+      var precio = aJson(formV.precio.value);
+      var stock = aJson(formV.stock.value);
+      var cuerpoEnviado = '{"nombre":' + JSON.stringify(nombre) + ',"precio":' + precio.json + ',"stock":' + stock.json + '}';
+      sV.enviado.textContent = (ruta === 'post' ? 'POST ' : 'PUT ') + path + '\n' + cuerpoEnviado;
+
+      var ahora = new Date().toISOString();
+      function error(codigo, mensaje, extra) {
+        var txt = '{"timestamp":"' + ahora + '","status":' + codigo + ',"error":"' + TEXTO_ESTADO[codigo] + '",\n "message":' + JSON.stringify(mensaje) + ',"path":"' + path + '"';
+        if (extra) txt += ',\n "errores":' + extra;
+        return txt + '}';
+      }
+
+      // Decimal en stock: caso que no se capturó en la rama.
+      if (!stock.esTexto && stock.valor !== null && !ENTERO.test(formV.stock.value.trim())) {
+        sV.resumen.innerHTML = estadoHtml('aviso', '⚠️', 'Caso no incluido en el laboratorio.', 'Usa un número entero para <code>stock</code> (su tipo es <code>Integer</code>).');
+        sV.estado.innerHTML = '';
+        sV.cuerpo.textContent = '—';
+        sV.leccion.textContent = '';
+        return;
+      }
+
+      // 1) Jackson: un texto no numérico no se puede convertir a BigDecimal / Integer.
+      if (precio.esTexto || stock.esTexto) {
+        sV.resumen.innerHTML = estadoHtml('error', '⛔', 'Falla Jackson (HttpMessageNotReadableException).', 'El JSON no se puede convertir en <code>ProductoRequest</code>, así que no hay nada que validar.');
+        sV.estado.innerHTML = lineaHttp(400, 'application/json');
+        sV.cuerpo.textContent = error(400, 'El cuerpo de la petición no es un JSON válido');
+        sV.leccion.textContent = '💡 Fíjate en que no hay "errores" por campo: el problema es el formato, no las reglas.';
+        return;
+      }
+
+      // 2) Bean Validation, con los mensajes reales de ProductoRequest.
+      var errores = [];
+      if (nombre.trim() === '') errores.push(['nombre', 'El nombre es obligatorio']);
+      else if (nombre.length > 120) errores.push(['nombre', 'El nombre no debe superar los 120 caracteres']);
+      if (precio.valor === null) errores.push(['precio', 'El precio es obligatorio']);
+      else if (precio.valor < 0) errores.push(['precio', 'El precio no puede ser negativo']);
+      if (stock.valor === null) errores.push(['stock', 'El stock es obligatorio']);
+      else if (stock.valor < 0) errores.push(['stock', 'El stock no puede ser negativo']);
+
+      if (errores.length) {
+        var mapa = '{' + errores.map(function (e) { return '"' + e[0] + '":' + JSON.stringify(e[1]); }).join(',') + '}';
+        sV.resumen.innerHTML = estadoHtml('error', '⛔', 'Falla @Valid (MethodArgumentNotValidException).', errores.length + (errores.length === 1 ? ' regla incumplida.' : ' reglas incumplidas.') + ' El servicio no se llama.');
+        sV.estado.innerHTML = lineaHttp(400, 'application/json');
+        sV.cuerpo.textContent = error(400, 'Error de validación en los datos enviados', mapa);
+        sV.leccion.textContent = ruta === 'put999'
+          ? '💡 Aunque el id 999 no existe, ves un 400 y no un 404: la validación ocurre antes de que el servicio busque el producto.'
+          : '💡 Corrige un campo a la vez y mira cómo desaparece su mensaje del mapa "errores".';
+        return;
+      }
+
+      // 3) Datos válidos: el servicio decide.
+      if (ruta === 'put999') {
+        sV.resumen.innerHTML = estadoHtml('error', '⛔', 'Pasa @Valid, pero el servicio no encuentra el id.', '<code>buscarOFallar(999)</code> lanza <code>ResourceNotFoundException</code>.');
+        sV.estado.innerHTML = lineaHttp(404, 'application/json');
+        sV.cuerpo.textContent = error(404, 'Producto no encontrado: 999');
+        sV.leccion.textContent = '💡 Ahora sí es un 404: los datos eran correctos, lo que no existe es el recurso.';
+        return;
+      }
+      var salida = '{"id":6,"nombre":' + JSON.stringify(nombre) + ',"precio":' + precio.json + ',"stock":' + stock.json + '}';
+      var creado = ruta === 'post';
+      sV.resumen.innerHTML = estadoHtml('ok', '✅', creado ? 'Producto creado.' : 'Producto actualizado.', creado ? 'Con la base recién creada, Oracle le asigna el id 6.' : 'MapStruct copió los datos sobre la entidad 6.');
+      sV.estado.innerHTML = lineaHttp(creado ? 201 : 200, 'application/json');
+      sV.cuerpo.textContent = salida;
+      sV.leccion.textContent = creado
+        ? '💡 201 Created: el cuerpo es el ProductoResponse con el id que asignó Oracle.'
+        : '💡 PUT responde 200: el recurso ya existía, no se creó uno nuevo.';
+    }
+    formV.addEventListener('input', validar);
+    formV.addEventListener('change', validar);
+    validar();
+
+    // ---------- Quiz ----------
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: '¿Qué código debe devolver <code>POST /api/v1/productos</code> cuando el producto se crea bien?',
+          opciones: ['200 OK', '201 Created', '204 No Content', '202 Accepted'], correcta: 1,
+          explicacion: '<code>201</code> indica que se creó un recurso nuevo. Se fija con <code>@ResponseStatus(HttpStatus.CREATED)</code>; sin esa anotación responderías 200.' },
+        { texto: 'Envías <code>{"nombre":"","precio":-1,"stock":null}</code>. ¿Qué pasa con <code>ProductoServiceImpl.crear</code>?',
+          opciones: ['Se ejecuta y Oracle rechaza el INSERT por el CHECK', 'Se ejecuta y lanza ResourceNotFoundException', 'No se llama: <code>@Valid</code> falla antes y responde el manejador', 'Se ejecuta pero sin transacción'], correcta: 2,
+          explicacion: 'La validación ocurre al resolver los argumentos del controlador. La prueba lo comprueba con <code>verifyNoInteractions(productoService)</code>.' },
+        { texto: '¿Por qué <code>"precio":"abc"</code> devuelve un 400 <strong>sin</strong> el mapa <code>errores</code>?',
+          opciones: ['Porque Jackson no puede crear el <code>ProductoRequest</code>: es <code>HttpMessageNotReadableException</code>, no un error de validación', 'Porque <code>@DecimalMin</code> no genera mensajes', 'Porque el manejador solo muestra el primer error', 'Porque Oracle rechazó el valor'], correcta: 0,
+          explicacion: 'Sin objeto no hay nada que validar. Por eso hay un handler distinto que responde "El cuerpo de la petición no es un JSON válido".' },
+        { texto: 'La app no arranca con <i>No qualifying bean of type ProductoMapper</i>. ¿Qué revisas primero?',
+          opciones: ['Que <code>ProductoMapper</code> tenga <code>@Service</code>', 'Que <code>mapstruct-processor</code> esté en <code>annotationProcessorPaths</code> de <code>default-compile</code> y <code>default-testCompile</code>', 'Que Oracle esté encendido', 'Que el mapper sea una clase y no una interfaz'], correcta: 1,
+          explicacion: 'Sin el procesador no se genera <code>ProductoMapperImpl</code>, y sin clase no hay bean. Como el <code>pom</code> declara procesadores explícitos (Lombok), el classpath no basta.' },
+        { texto: '¿Para qué sirve el <code>MDC.remove(MDC_KEY)</code> en el <code>finally</code> de <code>CorrelationIdFilter</code>?',
+          opciones: ['Para que el header <code>X-Trace-ID</code> no llegue al cliente', 'Para borrar <code>logs/sales.log</code> al terminar', 'Para que un hilo reutilizado por Tomcat no arrastre el traceId de otra petición', 'Para cerrar la transacción'], correcta: 2,
+          explicacion: 'El MDC vive en el hilo y Tomcat reutiliza los hilos. Limpiarlo en <code>finally</code> evita logs con el traceId equivocado, incluso si hubo una excepción.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>

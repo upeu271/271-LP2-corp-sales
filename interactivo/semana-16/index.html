@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 16 · Evaluación final individual y sustentaciones · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Repasa el Sistema de Ventas completo, de Oracle a la SPA y de las pruebas al despliegue; comprueba si estás listo para la evaluación final con un autochequeo que se guarda en tu navegador; practica con el simulador de sorteo del cambio en vivo y pon a prueba lo aprendido con el quiz final.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .flecha.activa { stroke: var(--acento); }
+    .diagrama .flecha.error.activa { stroke: var(--error); }
+    .diagrama .flecha.cruce { stroke-dasharray: 6 4; }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .nodo.calidad rect { stroke-dasharray: 6 4; }
+    .diagrama .carril { fill: none; stroke: var(--borde); stroke-width: 1.5; stroke-dasharray: 8 5; transition: stroke .3s; }
+    .diagrama .carril.activo { stroke: var(--acento); }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 12px; font-family: var(--fuente); font-weight: 600; }
+
+    /* Autochequeo */
+    .chequeo fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+    .chequeo legend { font-weight: 700; margin-bottom: .4rem; padding: 0; }
+    .chequeo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+    .chequeo label {
+      display: flex; gap: .6rem; align-items: flex-start; cursor: pointer;
+      padding: .55rem .7rem; min-height: 44px; border: 1px solid var(--borde); border-radius: 8px;
+      background: var(--superficie);
+    }
+    .chequeo label:has(input:checked) { border-color: var(--ok); background: var(--ok-suave); }
+    .chequeo input { margin-top: .3rem; width: 1.05rem; height: 1.05rem; flex: none; accent-color: var(--ok); }
+    .chequeo .donde { display: block; font-size: .82rem; color: var(--texto-suave); }
+    .resumen-chequeo { position: sticky; top: .5rem; }
+    .resumen-chequeo .cifra { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .resumen-chequeo .barra-progreso { height: 10px; border-radius: 5px; margin: .6rem 0 1rem; }
+    .resumen-chequeo ul { margin: .25rem 0 1rem; padding-left: 1.1rem; font-size: .92rem; }
+    .acciones-chequeo { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+    /* Sorteo */
+    .sorteo-controles { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; margin-bottom: 1rem; }
+    .sorteo-controles .campo { margin: 0; min-width: 0; flex: 1 1 16rem; max-width: 28rem; }
+    .sorteo-controles select { width: 100%; min-width: 0; }
+    .bombo {
+      font-family: var(--mono); font-size: 1.05rem; font-weight: 700; min-height: 2.6rem;
+      display: flex; align-items: center; gap: .6rem; padding: .5rem .8rem; border-radius: 8px;
+      background: var(--superficie-2); border: 1px solid var(--borde); margin-bottom: 1rem;
+    }
+    .bombo .codigo-cambio { color: var(--acento); font-size: 1.4rem; }
+    .resultado-sorteo h3 { margin: 0 0 .3rem; }
+    .resultado-sorteo .pedido { color: var(--texto-suave); margin: 0 0 .5rem; }
+    .resultado-sorteo ol { padding-left: 1.3rem; margin: .3rem 0 1rem; }
+    .resultado-sorteo li { margin-bottom: .3rem; }
+    .resultado-sorteo .practicado {
+      display: inline-flex; gap: .5rem; align-items: center; min-height: 44px; padding: .3rem .7rem;
+      border: 1px solid var(--borde); border-radius: 8px; cursor: pointer;
+    }
+    .resultado-sorteo .practicado:has(input:checked) { border-color: var(--ok); background: var(--ok-suave); }
+    .resultado-sorteo .practicado input { accent-color: var(--ok); width: 1.05rem; height: 1.05rem; }
+    .visually-hidden {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    .tabla-simple { width: 100%; border-collapse: collapse; font-size: .9rem; margin: .5rem 0 1rem; }
+    .tabla-simple th, .tabla-simple td { padding: .4rem .5rem; border-bottom: 1px solid var(--borde); text-align: left; vertical-align: top; }
+    .tabla-simple th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: var(--texto-suave); }
+    .tabla-simple code { overflow-wrap: anywhere; }
+    .alternativas button, .paso-panel p, .chequeo label, .resultado-sorteo li { min-width: 0; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 3 · Semana 16 · Evaluación final · <span data-dato="fecha"></span></span>
+      <h1>Evaluación final individual y sustentaciones</h1>
+      <p>Es la última sesión del curso. Repasa el Sistema de Ventas completo, de Oracle a la SPA y de las pruebas al despliegue; marca en el autochequeo lo que ya tienes listo; practica con el simulador el sorteo del cambio en vivo y comprueba con el quiz final si estás listo para sustentar.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir el enunciado de la evaluación</a>
+        <a class="boton" data-enlace="rama" href="#">Ver la rama de partida <code>semana-16</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. Repaso: el sistema completo, semana a semana</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. Cada paso ilumina las piezas que intervienen. Las flechas rojas son el camino de un error; las punteadas, lo que corre en las pruebas y en CI.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama del sistema completo (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 900 360" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Arquitectura completa del Sistema de Ventas</title>
+          <desc id="svg-desc">A la izquierda, el navegador con la SPA Angular: guards y signals, las pantallas y los interceptores. Al centro, la pila de producción de Docker Compose: nginx sirve la SPA y reenvía /api al backend, donde la seguridad valida el JWT y los roles, los controladores reciben DTO, los servicios transaccionales usan Redis como caché y Oracle como base de datos, y el GlobalExceptionHandler devuelve los errores en JSON. Abajo, la calidad: pruebas unitarias y de integración del backend, Vitest en la SPA, Playwright de punta a punta y el pipeline de GitHub Actions que las ejecuta.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <g data-carriles></g>
+          <g data-flechas></g>
+          <g data-nodos></g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Autochequeo ===================== -->
+    <section id="autochequeo" aria-labelledby="t-chequeo">
+      <h2 id="t-chequeo">2. Autochequeo de preparación</h2>
+      <p class="bajada">Es el mismo checklist previo y de entrega de la guía. Marca solo lo que <strong>ya comprobaste</strong> en tu máquina. Tus marcas se guardan en este navegador y puedes volver cuando quieras.</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta chequeo" data-chequeo onsubmit="return false" aria-describedby="t-chequeo"></form>
+
+        <div class="tarjeta resumen-chequeo" aria-live="polite">
+          <h3>Tu preparación</h3>
+          <div class="cifra" data-chequeo-cifra>0 / 0</div>
+          <div class="barra-progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Porcentaje del autochequeo completado" data-chequeo-barra><span></span></div>
+          <div data-chequeo-estado></div>
+          <div data-chequeo-pendientes></div>
+          <div class="acciones-chequeo">
+            <button class="boton" type="button" data-chequeo-reiniciar>Desmarcar todo</button>
+            <a class="boton" data-enlace="guia" href="#">Ver el checklist en la guía</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Sorteo ===================== -->
+    <section id="sorteo" aria-labelledby="t-sorteo">
+      <h2 id="t-sorteo">3. Simulador del sorteo: el cambio en vivo</h2>
+      <p class="bajada">El día de la evaluación sacas uno de estos 10 cambios al azar. Practica: sortea uno, lee sus criterios de aceptación e intenta resolverlo en tu propio sistema en menos de 85 minutos. Marca los que ya practicaste.</p>
+
+      <div class="tarjeta">
+        <div class="sorteo-controles">
+          <button class="boton primario" type="button" data-sortear>🎲 Sortear un cambio</button>
+          <div class="campo">
+            <label for="elegir-cambio">o elige uno para practicar</label>
+            <select id="elegir-cambio" data-elegir>
+              <option value="">— Elige un cambio —</option>
+            </select>
+          </div>
+        </div>
+        <div class="bombo" data-bombo aria-hidden="true"><span class="codigo-cambio">C?</span><span>Pulsa «Sortear un cambio»</span></div>
+        <div class="resultado-sorteo" data-resultado aria-live="polite"></div>
+        <p class="puntaje" data-practica-resumen aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- ===================== 4. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">4. Quiz final</h2>
+      <p class="bajada">Diez preguntas de todo el curso, con respuestas reales del sistema. La retroalimentación es inmediata y tu mejor puntaje se guarda en este navegador.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 16;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    // ---------- Diagrama ----------
+    var A = 126, H = 52;
+    var nodos = [
+      { id: 'spa', x: 12, y: 40, titulo: 'SPA Angular', sub: 'guards · signals' },
+      { id: 'comp', x: 12, y: 154, titulo: 'Pantallas', sub: 'venta · reporte' },
+      { id: 'intc', x: 12, y: 268, titulo: 'Interceptores', sub: 'trace · auth · error' },
+      { id: 'sec', x: 190, y: 40, titulo: 'Seguridad', sub: 'JWT RS256 · roles' },
+      { id: 'nginx', x: 190, y: 154, titulo: 'nginx', sub: 'SPA + proxy /api' },
+      { id: 'ctrl', x: 368, y: 40, titulo: 'Controllers', sub: 'DTO · @Valid' },
+      { id: 'exc', x: 368, y: 154, titulo: 'Errores JSON', sub: 'ExceptionHandler' },
+      { id: 'svc', x: 546, y: 40, titulo: 'Servicios', sub: '@Transactional' },
+      { id: 'redis', x: 546, y: 154, titulo: 'Redis', sub: '@Cacheable' },
+      { id: 'bd', x: 724, y: 40, alto: 166, titulo: 'Oracle', sub: 'SALES_APP' },
+      { id: 'junit', x: 190, y: 268, titulo: 'JUnit + IT', sub: 'Surefire · Failsafe', clase: 'calidad' },
+      { id: 'vitest', x: 368, y: 268, titulo: 'Vitest', sub: 'pruebas de la SPA', clase: 'calidad' },
+      { id: 'e2e', x: 546, y: 268, titulo: 'Playwright', sub: 'E2E · accesibilidad', clase: 'calidad' },
+      { id: 'ci', x: 724, y: 268, titulo: 'CI', sub: 'GitHub Actions', clase: 'calidad' }
+    ];
+    var flechas = {
+      f1: 'M75,92 L75,150',              // SPA (guards) -> pantallas
+      f2: 'M75,206 L75,264',             // pantallas -> interceptores
+      f3: 'M138,288 L162,288 L162,196 L186,196', // interceptores -> nginx
+      f4: 'M190,170 L142,170',           // nginx sirve la SPA -> pantallas
+      f5: 'M253,152 L253,96',            // nginx -> seguridad
+      f6: 'M316,66 L364,66',             // seguridad -> controllers
+      f7: 'M494,66 L542,66',             // controllers -> servicios
+      f8: 'M672,66 L720,66',             // servicios -> Oracle
+      f9: 'M609,92 L609,150',            // servicios -> Redis
+      f10: 'M431,92 L431,150',           // controllers -> errores (400)
+      f11: 'M560,92 L482,150',           // servicios -> errores (404/409)
+      f12: 'M366,180 L320,180',          // errores -> nginx
+      f13: 'M300,92 L378,150',           // seguridad -> errores (401/403)
+      f14: 'M196,206 L142,272',          // nginx -> interceptores (respuesta)
+      f15: 'M720,294 L676,294',          // CI -> Playwright
+      f16: 'M542,294 L498,294',          // CI -> Vitest
+      f17: 'M364,294 L320,294'           // CI -> JUnit
+    };
+    var ERRORES = ['f10', 'f11', 'f12', 'f13', 'f14'];
+    var CRUCES = ['f15', 'f16', 'f17'];
+
+    var gCarriles = document.querySelector('[data-carriles]');
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = {}, refFlecha = {}, refCarril = {};
+
+    function svg(etiqueta, atributos) {
+      var n = document.createElementNS(NS, etiqueta);
+      Object.keys(atributos).forEach(function (k) { n.setAttribute(k, atributos[k]); });
+      return n;
+    }
+
+    [
+      ['nav', 4, 22, 142, 324, 'Navegador', 16],
+      ['pila', 180, 22, 680, 196, 'Pila de producción · deploy/compose.yml', 16],
+      ['calidad', 180, 250, 680, 96, 'Calidad · pruebas y CI', 244]
+    ].forEach(function (c) {
+      var r = svg('rect', { x: c[1], y: c[2], width: c[3], height: c[4], rx: 12, 'class': 'carril' });
+      var t = svg('text', { x: c[1] + 4, y: c[6], 'class': 'rotulo' });
+      t.textContent = c[5];
+      gCarriles.appendChild(r); gCarriles.appendChild(t);
+      refCarril[c[0]] = r;
+    });
+
+    nodos.forEach(function (n) {
+      var w = n.ancho || A, h = n.alto || H;
+      var g = svg('g', { 'class': 'nodo' + (n.clase ? ' ' + n.clase : '') });
+      g.appendChild(svg('rect', { x: n.x, y: n.y, width: w, height: h, rx: 10 }));
+      var t = svg('text', { x: n.x + w / 2, y: n.y + h / 2 - 3 });
+      t.textContent = n.titulo;
+      var s = svg('text', { x: n.x + w / 2, y: n.y + h / 2 + 15, 'class': 'sub' });
+      s.textContent = n.sub;
+      g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo[n.id] = g;
+    });
+
+    Object.keys(flechas).forEach(function (k) {
+      var p = svg('path', { d: flechas[k], 'class': 'flecha' + (CRUCES.indexOf(k) >= 0 ? ' cruce' : ''), 'marker-end': 'url(#punta)' });
+      gFlechas.appendChild(p);
+      refFlecha[k] = p;
+    });
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre><code>' + esc(texto) + '</code></pre>';
+    }
+
+    var TODOS = nodos.map(function (n) { return n.id; });
+
+    var pasos = [
+      { titulo: 'El mapa completo del curso', nodos: TODOS, carriles: ['nav', 'pila', 'calidad'], flechas: [],
+        html: '<p>En dieciséis semanas construiste un <strong>Sistema de Ventas</strong> completo: un backend REST modular con Spring Boot y Oracle (U1), una SPA Angular segura con JWT (U2) y su paso a producción con Docker, caché y pruebas automáticas (U3).</p>' +
+          '<p>Hoy no aprendes algo nuevo: <strong>demuestras que dominas todo el sistema</strong> con un cambio en vivo sorteado y una sustentación individual. Este recorrido sigue el camino de una petición real y repasa cada pieza en el orden en que nació.</p>' },
+      { titulo: 'Semanas 1–2: capas, DTO y validación', nodos: ['ctrl', 'svc', 'bd', 'exc'], carriles: ['pila'], flechas: ['f7', 'f8', 'f10'], error: true,
+        html: '<p>Controlador, servicio, repositorio y entidad. La API recibe y devuelve <strong>DTO</strong> (<code>record</code>), nunca entidades. Bean Validation revisa el <code>Request</code> antes de llegar al servicio (<code>@Valid</code>) y el <code>GlobalExceptionHandler</code> responde 400 con un mapa <code>errores</code>.</p>' +
+          codigo('ProductoRequest.java', '@NotBlank(message = "El nombre es obligatorio")\n@Size(max = 120, message = "El nombre no debe superar los 120 caracteres")\nString nombre,\n\n@NotNull(message = "El precio es obligatorio")\n@DecimalMin(value = "0.0", inclusive = true, message = "El precio no puede ser negativo")\nBigDecimal precio,') +
+          '<p>Dos de los cambios del sorteo (C1 y C8) empiezan justo aquí: un campo o una validación nueva en este <code>record</code>.</p>' },
+      { titulo: 'Semanas 3–4: relaciones y la transacción de la venta', nodos: ['ctrl', 'svc', 'bd', 'exc'], carriles: ['pila'], flechas: ['f7', 'f8', 'f11'], error: true,
+        html: '<p><code>Producto</code> pertenece a una <code>Categoria</code>; <code>Venta</code> tiene uno o más <code>DetalleVenta</code>. <code>VentaServiceImpl.crear</code> es <code>@Transactional</code>: si una línea no tiene stock, se deshace todo.</p>' +
+          codigo('POST /api/v1/ventas (cantidad 999)  →  409', '{"timestamp":"2026-12-07T23:54:24.856555719Z","status":409,"error":"Conflict",\n "message":"Stock insuficiente para Arroz extra 5 kg: disponible 38, solicitado 999",\n "path":"/api/v1/ventas"}') +
+          '<p>El stock del arroz no cambió: <code>StockInsuficienteException</code> provocó el <em>rollback</em>. Es el paso 2 de tu demo.</p>' },
+      { titulo: 'Semana 5: el reporte con JPQL y proyecciones', nodos: ['ctrl', 'svc', 'bd'], carriles: ['pila'], flechas: ['f7', 'f8'],
+        html: '<p>Oracle calcula los agregados y a Java llega <strong>una fila</strong>, no todas las ventas. La consulta construye directamente un <code>record</code>:</p>' +
+          codigo('VentaRepository.java', 'SELECT new pe.edu.upeu.sales.ventas.venta.dto.VentaAgregado(COUNT(v), COALESCE(SUM(v.total), 0))\n...\nWHERE v.estado = :estado AND v.fecha >= :desde AND v.fecha < :hasta') +
+          '<p>Solo cuentan las ventas <code>REGISTRADAS</code>: una venta anulada no es ingreso. Los cambios C2 (filtro por vendedor) y C7 (venta mayor) tocan esta consulta.</p>' },
+      { titulo: 'Semanas 7–9: la SPA por funcionalidades', nodos: ['spa', 'comp', 'intc'], carriles: ['nav'], flechas: ['f1', 'f2'],
+        html: '<p><code>core/</code> (lo que existe una vez: auth, interceptores, guards, <code>ApiService</code>), <code>shared/</code> (reutilizable), <code>layout/</code> y <code>features/</code>. Las pantallas son rutas <em>lazy</em>. La venta es un formulario reactivo cabecera–detalle con un <code>FormArray</code> de líneas y el total como <code>computed</code>.</p>' +
+          codigo('app.config.ts', '// Ida: traceId -> auth -> error -> backend; la respuesta vuelve al revés.\nprovideHttpClient(withInterceptors([traceIdInterceptor, authInterceptor, errorInterceptor])),') +
+          '<p>Un 400 del backend va <strong>bajo el campo</strong> (<code>setErrors({ servidor: mensaje })</code>); un 409 en una alerta con el mensaje tal cual.</p>' },
+      { titulo: 'Semana 10: el backend emite y valida el JWT', nodos: ['sec', 'ctrl', 'bd'], carriles: ['pila'], flechas: ['f6'],
+        html: '<p><code>POST /api/v1/auth/login</code> verifica la contraseña con BCrypt y firma con <strong>RS256</strong> un accessToken de 15 min y un refreshToken de 8 h. Los roles viajan dentro del token:</p>' +
+          codigo('payload del accessToken (base64url, no cifrado)', '{"sub":"vendedor","tipo":"access","realm_access":{"roles":["VENDEDOR"]},"iss":"sales-backend",\n "exp":1796685280,"iat":1796684380,"nombre":"Valeria Vendedora","email":"vendedor@minimarket.pe"}') +
+          '<p>Cualquiera puede <em>leerlo</em>; nadie puede <em>cambiarlo</em> sin la clave privada: la firma deja de coincidir y el backend responde 401.</p>' },
+      { titulo: 'Semana 11: sesión, guards y renovación del token', nodos: ['spa', 'comp', 'intc', 'nginx', 'sec'], carriles: ['nav', 'pila'], flechas: ['f1', 'f2', 'f3', 'f5'],
+        html: '<p><code>AuthService</code> guarda la sesión en <code>signals</code> (y en <code>sessionStorage</code>: la sesión es por pestaña). <code>authGuard</code> y <code>rolGuard</code> devuelven un <code>UrlTree</code>. <code>authInterceptor</code> pone el Bearer, renueva antes de que venza y comparte un solo <code>refresh</code>:</p>' +
+          codigo('Network (accessToken vencido, clic en Productos)', '23:24:57 POST /api/v1/auth/refresh  [sin Authorization]     <- 200\n23:24:57 GET /api/v1/categorias  [Authorization: Bearer …GfbW1TocFQ]\n23:24:57 GET /api/v1/productos/stock-bajo  [Authorization: Bearer …GfbW1TocFQ]\n23:24:57 GET /api/v1/productos?page=0&size=10&sort=id,asc  [Authorization: Bearer …GfbW1TocFQ]\n23:24:57   <- 200 / 200 / 200') },
+      { titulo: '401 y 403: ocultar no es proteger', nodos: ['sec', 'exc', 'nginx', 'intc', 'comp'], carriles: ['nav', 'pila'], flechas: ['f5', 'f13', 'f12', 'f14'], error: true, nodoError: 'sec',
+        html: '<p>La cadena de seguridad responde <strong>antes</strong> del controlador, con el mismo JSON de siempre. Con sesión pero sin el rol:</p>' +
+          codigo('PATCH /api/v1/ventas/1/anular como vendedor  →  403', '{"timestamp":"2026-12-07T22:59:41.670369Z","status":403,"error":"Forbidden",\n "message":"El usuario \'vendedor\' no tiene permiso para esta operación",\n "path":"/api/v1/ventas/1/anular"}') +
+          '<p>Ese 403 se obtuvo con el botón Anular visible a la fuerza. La SPA oculta el botón por comodidad; <code>SecurityConfig</code> es quien protege. Es el paso 3 de tu demo y el centro del cambio C3.</p>' },
+      { titulo: 'Semana 13: caché con Redis', nodos: ['svc', 'redis', 'bd'], carriles: ['pila'], flechas: ['f8', 'f9'],
+        html: '<p>Las categorías y el reporte se guardan en Redis con <code>@Cacheable</code>; registrar o anular una venta vacía el reporte con <code>@CacheEvict</code>. Lo que hay en Redis, real:</p>' +
+          codigo('docker exec sales-redis redis-cli --scan --pattern "sales::*"', 'sales::categoria::1\nsales::categorias::SimpleKey []\nsales::reporte-ventas::SimpleKey [2026-11-01, 2026-11-30]') +
+          codigo('Redis detenido: la API sigue respondiendo', 'WARN  pe.edu.upeu.sales.CacheConfig - Caché \'categorias\' no disponible al leer SimpleKey []: Redis command timed out. Se consulta la base.') +
+          '<p>Redis es una copia, no la fuente de verdad: si cae, la API va a Oracle.</p>' },
+      { titulo: 'Semana 13: la pila de producción en un comando', nodos: ['nginx', 'sec', 'ctrl', 'svc', 'redis', 'bd', 'exc'], carriles: ['pila'], flechas: ['f4', 'f5', 'f6', 'f7', 'f8', 'f9'],
+        html: '<p><code>deploy/compose.yml</code> levanta cuatro contenedores. Solo nginx publica un puerto: sirve la SPA y reenvía <code>/api</code> al backend (mismo origen, sin CORS).</p>' +
+          codigo('docker compose ps', 'NAME                    IMAGE                        SERVICE    STATUS                     PORTS\nsales-prod-backend-1    sales-backend:semana-13      backend    Up 10 seconds (healthy)    8080/tcp\nsales-prod-frontend-1   sales-frontend:semana-13     frontend   Up (health: starting)      0.0.0.0:8088->80/tcp\nsales-prod-oracle-1     gvenzl/oracle-free:23-slim   oracle     Up 4 minutes (healthy)\nsales-prod-redis-1      redis:7.4-alpine             redis      Up 4 minutes (healthy)     6379/tcp') +
+          '<p>Imágenes multi-etapa, backend como usuario no root, claves del JWT como secretos y <code>TZ: America/Lima</code> para que "hoy" sea hoy. Tu demo corre aquí, en <code>http://localhost:8088</code>.</p>' },
+      { titulo: 'Semana 14: pruebas de integración, E2E y CI', nodos: ['junit', 'vitest', 'e2e', 'ci'], carriles: ['calidad'], flechas: ['f15', 'f16', 'f17'],
+        html: '<p>El backend separa las pruebas rápidas (<code>*Test</code>, Surefire) de las de integración contra Oracle (<code>*IT</code>, Failsafe), y JaCoCo mide la cobertura y corta el build si baja del umbral. En la SPA, Vitest; y de punta a punta, Playwright con un navegador de verdad, sin mocks:</p>' +
+          codigo('e2e/ventas.spec.ts', "test('un VENDEDOR registra una venta y el stock baja', async ({ page }) => {\n  const stockAntes = await supervisor.stock(GASEOSA.id);\n  await iniciarSesion(page, 'vendedor', '/ventas/nueva');\n  ...\n  await page.getByRole('button', { name: 'Registrar venta' }).click();\n  await expect(page).toHaveURL(/\\/ventas\\/\\d+$/);\n  ...\n  expect(await supervisor.stock(GASEOSA.id)).toBe(stockAntes - 2);\n});") +
+          '<p>Un pipeline de GitHub Actions ejecuta las suites en cada cambio. Hoy, "sin romper lo anterior" significa: las tres suites en verde después de tu cambio.</p>' },
+      { titulo: 'Hoy: demo, cambio en vivo y sustentación', nodos: TODOS, carriles: ['nav', 'pila', 'calidad'], flechas: ['f1', 'f2', 'f3', 'f5', 'f6', 'f7', 'f8', 'f9', 'f15', 'f16', 'f17'],
+        html: '<table class="tabla-simple"><thead><tr><th scope="col">Momento</th><th scope="col">Qué muestras</th></tr></thead><tbody>' +
+          '<tr><td>Demo (5 min)</td><td>Login <code>vendedor</code> → venta 201 → 409 por stock → reporte prohibido. Login <code>supervisor</code> → reporte → anular con confirmación → stock repuesto.</td></tr>' +
+          '<tr><td>Cambio en vivo (2 min)</td><td>Qué pediste (C1–C10), qué capas tocaste, tu prueba nueva en verde.</td></tr>' +
+          '<tr><td>Preguntas (3 min)</td><td>Arquitectura, decisiones, seguridad, pruebas o despliegue, con el código abierto.</td></tr>' +
+          '</tbody></table>' +
+          '<p>Completa el autochequeo y practica con el simulador de sorteo. Mucho éxito. 🎯</p>' }
+    ];
+
+    function mostrar(i, paso) {
+      var activos = paso.nodos || [];
+      var nodoError = paso.nodoError || 'exc';
+      nodos.forEach(function (n) {
+        var g = refNodo[n.id];
+        var activo = activos.indexOf(n.id) >= 0;
+        var esError = !!paso.error && n.id === nodoError && activo;
+        g.classList.toggle('activo', activo && !esError);
+        g.classList.toggle('error', esError);
+      });
+      Object.keys(refFlecha).forEach(function (k) {
+        var activa = (paso.flechas || []).indexOf(k) >= 0;
+        refFlecha[k].classList.toggle('activa', activa);
+        refFlecha[k].classList.toggle('error', activa && !!paso.error && ERRORES.indexOf(k) >= 0);
+      });
+      Object.keys(refCarril).forEach(function (k) {
+        refCarril[k].classList.toggle('activo', (paso.carriles || []).indexOf(k) >= 0);
+      });
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ---------- Autochequeo de preparación ----------
+    var CLAVE = 'semana-16-autochequeo';
+    var grupos = [
+      { titulo: 'Repositorio y ramas', items: [
+        { id: 'push', texto: 'Mi repositorio remoto acepta <code>git push</code> y tiene los topics académicos del Proyecto Sello.' },
+        { id: 'rama', texto: 'Tengo la rama de partida descargada (la de mi proyecto o <code>semana-16</code>) y sé crear <code>final-&lt;mi-codigo&gt;</code> desde ella.', comando: 'git switch -c final-<tu-codigo> origin/semana-16' },
+        { id: 'commits', texto: 'Mi historial tiene commits pequeños y descriptivos de todo el ciclo.' }
+      ] },
+      { titulo: 'Pila funcionando', items: [
+        { id: 'versiones', texto: '<code>java -version</code> dice 21, <code>node -v</code> dice 22 y <code>docker ps</code> funciona.' },
+        { id: 'dev', texto: 'Desarrollo: Oracle <strong>(healthy)</strong> y Redis arriba, backend en el 8080 y <code>ng serve</code> en el 4200.', comando: 'docker compose -f compose-dev.yml up -d' },
+        { id: 'prod', texto: 'Producción: los cuatro contenedores <strong>healthy</strong> y <code>http://localhost:8088</code> abre el login.', comando: 'cd deploy && cp .env.example .env && ./generar-claves.sh && docker compose up -d --build' },
+        { id: 'script', texto: 'Sé aplicar un script SQL nuevo a la base ya creada.', comando: 'docker exec -i sales-oracle sqlplus -s / as sysdba < db/07_<nombre>.sql' }
+      ] },
+      { titulo: 'Pruebas en verde', items: [
+        { id: 'verify', texto: '<code>./mvnw verify</code>: unitarias, <code>*IT</code>, <code>ModularityTests</code> y el umbral de JaCoCo con <code>BUILD SUCCESS</code>.' },
+        { id: 'vitest', texto: '<code>npx ng test --watch=false</code> en verde y <code>npx ng build</code> sin errores.' },
+        { id: 'e2e', texto: '<code>npm run e2e</code> en verde contra <code>ng serve</code>.' },
+        { id: 'ci', texto: 'El último <em>workflow</em> de GitHub Actions de mi repositorio está en verde.' }
+      ] },
+      { titulo: 'README y evidencias', items: [
+        { id: 'readme', texto: 'El README explica cómo levantar desarrollo y producción, los usuarios de prueba y cómo correr cada suite.' },
+        { id: 'evidencias', texto: 'Tengo evidencias <strong>reales</strong>: resúmenes de las tres suites, <code>docker compose ps</code> y capturas del flujo con Network.' }
+      ] },
+      { titulo: 'Demo y conceptos', items: [
+        { id: 'demo', texto: 'Practiqué la demo de 5 minutos con cronómetro, con dos pestañas (<code>vendedor</code> y <code>supervisor</code>).', donde: 'Guion en la guía, sección Sustentación' },
+        { id: 'banco', texto: 'Puedo responder al menos una pregunta de cada tema del banco sin mirar mis apuntes.', donde: 'Arquitectura, decisiones, seguridad, pruebas y despliegue' },
+        { id: 'sorteo', texto: 'Practiqué al menos dos cambios del simulador de sorteo en mi propio sistema.', donde: 'Sección 3 de esta página' }
+      ] }
+    ];
+    var todos = [];
+    grupos.forEach(function (g) { g.items.forEach(function (it) { todos.push(it); }); });
+
+    var formChequeo = document.querySelector('[data-chequeo]');
+    var marcas = Curso.almacen.leer(CLAVE, {});
+    if (!marcas || typeof marcas !== 'object') marcas = {};
+
+    grupos.forEach(function (g) {
+      var fs = Curso.el('fieldset', {}, [Curso.el('legend', { texto: g.titulo })]);
+      var ul = Curso.el('ul');
+      g.items.forEach(function (it) {
+        var idInput = 'chk-' + it.id;
+        var input = Curso.el('input', { type: 'checkbox', id: idInput, name: it.id });
+        input.checked = !!marcas[it.id];
+        var extra = it.comando ? '<code>' + esc(it.comando) + '</code>' : (it.donde ? esc(it.donde) : '');
+        var cuerpo = Curso.el('span', { html: it.texto + (extra ? '<span class="donde">' + extra + '</span>' : '') });
+        var label = Curso.el('label', { 'for': idInput }, [input, cuerpo]);
+        ul.appendChild(Curso.el('li', {}, [label]));
+      });
+      fs.appendChild(ul);
+      formChequeo.appendChild(fs);
+    });
+
+    var cifra = document.querySelector('[data-chequeo-cifra]');
+    var barra = document.querySelector('[data-chequeo-barra]');
+    var estadoChequeo = document.querySelector('[data-chequeo-estado]');
+    var pendientes = document.querySelector('[data-chequeo-pendientes]');
+
+    function textoPlano(html) {
+      var d = document.createElement('div');
+      d.innerHTML = html;
+      return d.textContent;
+    }
+
+    function actualizarResumen() {
+      var hechos = todos.filter(function (it) { return !!marcas[it.id]; }).length;
+      var pct = Math.round(hechos / todos.length * 100);
+      cifra.textContent = hechos + ' / ' + todos.length;
+      barra.setAttribute('aria-valuenow', String(pct));
+      barra.firstElementChild.style.width = pct + '%';
+      var clase, icono, titulo, detalle;
+      if (hechos === todos.length) {
+        clase = 'ok'; icono = '✅'; titulo = '¡Listo para la evaluación final!';
+        detalle = 'Llega con la pila de producción levantada, las tres suites en verde y la demo ensayada. Mucho éxito.';
+      } else if (pct >= 70) {
+        clase = 'aviso'; icono = '⚠️'; titulo = 'Casi listo.';
+        detalle = 'Resuelve lo pendiente antes de la sesión: cada punto que falte te quitará tiempo del cambio en vivo.';
+      } else {
+        clase = 'error'; icono = '⛔'; titulo = 'Todavía no estás listo.';
+        detalle = 'Empieza por la pila y las pruebas: sin el sistema corriendo no hay demo ni cambio en vivo.';
+      }
+      estadoChequeo.innerHTML = '<div class="estado ' + clase + '"><span class="icono" aria-hidden="true">' + icono + '</span><div><strong>' + titulo + '</strong>' + detalle + '</div></div>';
+      var faltan = todos.filter(function (it) { return !marcas[it.id]; });
+      if (!faltan.length) { pendientes.innerHTML = ''; return; }
+      var lista = Curso.el('ul');
+      faltan.slice(0, 4).forEach(function (it) { lista.appendChild(Curso.el('li', { texto: textoPlano(it.texto) })); });
+      if (faltan.length > 4) lista.appendChild(Curso.el('li', { texto: 'y ' + (faltan.length - 4) + ' más…' }));
+      pendientes.innerHTML = '';
+      pendientes.appendChild(Curso.el('p', { texto: 'Pendiente:', style: 'margin:0;font-weight:600' }));
+      pendientes.appendChild(lista);
+    }
+
+    formChequeo.addEventListener('change', function (e) {
+      if (!e.target || e.target.type !== 'checkbox') return;
+      if (e.target.checked) marcas[e.target.name] = true; else delete marcas[e.target.name];
+      Curso.almacen.guardar(CLAVE, marcas);
+      actualizarResumen();
+    });
+
+    document.querySelector('[data-chequeo-reiniciar]').addEventListener('click', function () {
+      marcas = {};
+      Curso.almacen.borrar(CLAVE);
+      Array.prototype.forEach.call(formChequeo.querySelectorAll('input[type="checkbox"]'), function (x) { x.checked = false; });
+      actualizarResumen();
+    });
+
+    actualizarResumen();
+
+    // ---------- Simulador del sorteo ----------
+    var CAPAS = ['SQL', 'Entidad', 'DTO', 'Servicio', 'Controller', 'Seguridad', 'SPA', 'Pruebas', 'E2E'];
+    var cambios = [
+      { id: 'C1', titulo: 'Código de barras en el producto', pedido: 'Campo opcional, de 8 a 13 dígitos y sin repetirse.',
+        capas: ['SQL', 'Entidad', 'DTO', 'Servicio', 'SPA', 'Pruebas'],
+        criterios: [
+          'Script <code>db/07_producto_codigo.sql</code> aplicado y el backend arranca con <code>ddl-auto: validate</code>.',
+          '<code>"codigo":"12AB"</code> → 400 con <code>errores.codigo</code> = <code>El código debe tener entre 8 y 13 dígitos</code>; en la SPA, bajo el campo.',
+          'Dos productos con el mismo código → 409 con mensaje claro en la alerta.',
+          'Un producto sin código se sigue guardando; la lista muestra la columna "Código".',
+          'Pruebas: <code>ProductoControllerTest</code> (400) y <code>producto-form.spec.ts</code>.'
+        ] },
+      { id: 'C2', titulo: 'Filtro por vendedor en el reporte', pedido: 'El supervisor ve el reporte de un rango solo de un vendedor.',
+        capas: ['Servicio', 'Controller', 'SPA', 'Pruebas'],
+        criterios: [
+          '<code>GET /api/v1/ventas/reporte?desde=…&amp;hasta=…&amp;vendedor=vendedor</code> devuelve solo sus ventas y los agregados cambian.',
+          'Sin <code>vendedor</code>, la respuesta es idéntica a la de antes.',
+          'La caché <code>reporte-ventas</code> guarda claves distintas por vendedor (<code>redis-cli --scan</code>).',
+          'En la SPA, una sola petición con <code>vendedor=</code> en Network; el vacío no se envía.',
+          'Pruebas: una del backend que filtra y una de Vitest con el parámetro.'
+        ] },
+      { id: 'C3', titulo: 'El SUPERVISOR administra categorías', pedido: 'Crea y edita categorías; eliminar sigue siendo solo del ADMIN.',
+        capas: ['Seguridad', 'SPA', 'Pruebas'],
+        criterios: [
+          'Como <code>supervisor</code>: <code>POST</code> 201 y <code>PUT</code> 200; <code>DELETE</code> → 403 <code>El usuario \'supervisor\' no tiene permiso para esta operación</code>.',
+          'Como <code>vendedor</code>: <code>POST</code> → 403; sin token → 401.',
+          'Productos no cambia: el supervisor sigue sin crear productos (403).',
+          'SPA: el supervisor ve "Nueva categoría" y "Editar", no "Eliminar"; el vendedor termina en <code>/sin-permiso</code>.',
+          'Pruebas (dos): <code>CategoriaControllerTest</code> con <code>TokensDePrueba</code> y una de la SPA con <code>proveerAuthFalso</code>.'
+        ] },
+      { id: 'C4', titulo: 'Solo se anulan ventas del día', pedido: 'Contabilidad cierra cada día: una venta de otro día ya no se anula.',
+        capas: ['Servicio', 'SPA', 'Pruebas'],
+        criterios: [
+          'Anular una venta de noviembre (<code>db/04_ventas_ejemplo.sql</code>) → 409 <code>Solo se pueden anular ventas del día</code> y el stock no cambia.',
+          'Anular una venta de hoy sigue funcionando (200, stock repuesto).',
+          'Orden de reglas: inexistente 404; ya anulada 409 <code>La venta N ya está anulada</code>; de otro día 409 nuevo.',
+          'La suite E2E sigue en verde.',
+          'Prueba: servicio o <code>*IT</code> con el 409 y el stock intacto.'
+        ] },
+      { id: 'C5', titulo: 'Máximo 100 unidades por línea', pedido: 'Ninguna línea de venta puede tener más de 100 unidades.',
+        capas: ['DTO', 'SPA', 'Pruebas'],
+        criterios: [
+          'Cantidad 101 → 400 con <code>errores["detalles[0].cantidad"]</code> = <code>La cantidad máxima por línea es 100</code>.',
+          'Cantidad 100 con stock → 201; sin stock → el 409 de siempre.',
+          'En la SPA, 101 marca el campo, deshabilita "Registrar venta" y no sale ninguna petición.',
+          'Pruebas (dos): <code>VentaControllerTest</code> y <code>venta-form.spec.ts</code>.'
+        ] },
+      { id: 'C6', titulo: 'E2E: el supervisor anula y el stock vuelve', pedido: 'La anulación queda protegida por una prueba de navegador.',
+        capas: ['E2E', 'SPA'],
+        criterios: [
+          'La venta se prepara por la API; el supervisor inicia sesión y anula por la pantalla con el <code>ConfirmDialog</code>; se ve <code>ANULADA</code>.',
+          'Por la API, el stock vuelve al valor inicial.',
+          'Segundo caso: como <code>vendedor</code>, el botón Anular no está.',
+          'Selectores <code>getByRole</code> y <code>getByLabel</code>, nada de clases CSS.',
+          '<code>npm run e2e</code> en verde dos veces seguidas.'
+        ] },
+      { id: 'C7', titulo: 'Venta mayor del periodo en el reporte', pedido: 'Además del total y el ticket promedio, la venta más alta del rango.',
+        capas: ['DTO', 'Servicio', 'SPA', 'Pruebas'],
+        criterios: [
+          '<code>agregado.ventaMayor</code> en la respuesta; <code>0</code> si no hay ventas (no <code>null</code>).',
+          'Las ventas anuladas no cuentan.',
+          'Tarjeta "Venta mayor" con formato <code>S/</code>.',
+          'Tras una venta mayor, el reporte se recalcula (log <code>consulta real a la base</code>).',
+          'Pruebas: <code>*IT</code> del repositorio y una de Vitest.'
+        ] },
+      { id: 'C8', titulo: 'Precio con máximo 2 decimales', pedido: 'La caja no puede cobrar milésimas.',
+        capas: ['DTO', 'SPA', 'Pruebas'],
+        criterios: [
+          '<code>"precio": 4.199</code> → 400 con <code>errores.precio</code> = <code>El precio admite como máximo 2 decimales</code>.',
+          '<code>4.19</code>, <code>4.1</code> y <code>4</code> se aceptan; un negativo sigue dando <code>El precio no puede ser negativo</code>.',
+          'La SPA muestra el mensaje bajo el campo y no envía.',
+          'Pruebas (dos): <code>ProductoControllerTest</code> y <code>producto-form.spec.ts</code>.'
+        ] },
+      { id: 'C9', titulo: 'Auditoría de la anulación', pedido: 'Al anular, queda quién lo hizo y a qué hora.',
+        capas: ['SQL', 'Entidad', 'DTO', 'Servicio', 'Controller', 'SPA', 'Pruebas'],
+        criterios: [
+          'Script <code>db/07_ventas_anulacion.sql</code> aplicado; el backend arranca con <code>validate</code>.',
+          'Anular como <code>supervisor</code> → 200 con <code>anuladoPor: "supervisor"</code> y <code>fechaAnulacion</code> en hora de Lima.',
+          'Una venta registrada tiene ambos en <code>null</code> y la SPA no muestra la línea.',
+          'El usuario sale del token (<code>authentication.getName()</code>), nunca del cuerpo.',
+          'Pruebas: <code>VentaAnularIT</code> o <code>VentaControllerTest</code>, y <code>venta-detalle.spec.ts</code>.'
+        ] },
+      { id: 'C10', titulo: 'Exportar el reporte a CSV', pedido: 'Abrir el reporte en una hoja de cálculo, sin otra petición al backend.',
+        capas: ['SPA', 'Pruebas', 'E2E'],
+        criterios: [
+          'Archivo <code>reporte-ventas-&lt;desde&gt;-&lt;hasta&gt;.csv</code> con cabecera <code>id;fecha;estado;total;detalles</code>.',
+          'Decimales con punto, separador <code>;</code> y comillas si el texto tiene <code>;</code>.',
+          'Botón deshabilitado sin reporte o sin ventas.',
+          'Ninguna petición nueva en Network al exportar.',
+          'Pruebas (dos): Vitest de <code>aCsv</code> y un E2E con <code>page.waitForEvent(\'download\')</code>.'
+        ] }
+    ];
+
+    var CLAVE_PRACTICA = 'semana-16-practica';
+    var practicados = Curso.almacen.leer(CLAVE_PRACTICA, {});
+    if (!practicados || typeof practicados !== 'object') practicados = {};
+
+    var botonSortear = document.querySelector('[data-sortear]');
+    var selector = document.querySelector('[data-elegir]');
+    var bombo = document.querySelector('[data-bombo]');
+    var resultado = document.querySelector('[data-resultado]');
+    var resumenPractica = document.querySelector('[data-practica-resumen]');
+    var ultimo = -1;
+    var reducido = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    cambios.forEach(function (c, i) {
+      selector.appendChild(Curso.el('option', { value: String(i), texto: c.id + ' · ' + c.titulo }));
+    });
+
+    function azar(n) {
+      if (window.crypto && window.crypto.getRandomValues) {
+        var a = new Uint32Array(1);
+        window.crypto.getRandomValues(a);
+        return a[0] % n;
+      }
+      return Math.floor(Math.random() * n);
+    }
+
+    function pintarBombo(c) {
+      bombo.innerHTML = '<span class="codigo-cambio">' + esc(c.id) + '</span><span>' + esc(c.titulo) + '</span>';
+    }
+
+    function actualizarPractica() {
+      var n = cambios.filter(function (c) { return !!practicados[c.id]; }).length;
+      resumenPractica.textContent = 'Practicaste ' + n + ' de ' + cambios.length + ' cambios.' + (n >= 2 ? ' ¡Bien! Sigue con otro distinto.' : '');
+    }
+
+    function mostrarCambio(i) {
+      var c = cambios[i];
+      ultimo = i;
+      selector.value = String(i);
+      pintarBombo(c);
+      var capas = '<ul class="capas" aria-label="Capas que toca">' + CAPAS.map(function (k) {
+        var usada = c.capas.indexOf(k) >= 0;
+        return '<li class="' + (usada ? 'usada' : '') + '">' + (usada ? '' : '<span class="visually-hidden">no toca </span>') + esc(k) + '</li>';
+      }).join('') + '</ul>';
+      var criterios = '<ol>' + c.criterios.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>';
+      var idChk = 'practicado-' + c.id;
+      resultado.innerHTML = '<h3>' + esc(c.id) + ' · ' + esc(c.titulo) + '</h3>' +
+        '<p class="pedido">' + esc(c.pedido) + '</p>' + capas +
+        '<p style="margin:0;font-weight:600">Criterios de aceptación</p>' + criterios +
+        '<p style="font-size:.92rem;color:var(--texto-suave)">Además, la <strong>definición de terminado</strong> de la guía: funciona en el navegador, respeta las capas, errores en su lugar, prueba nueva, las tres suites en verde, commits <code>' + esc(c.id) + ': …</code> y sección en el README.</p>' +
+        '<label class="practicado" for="' + idChk + '"><input type="checkbox" id="' + idChk + '"' + (practicados[c.id] ? ' checked' : '') + '> Ya lo practiqué en mi sistema</label>';
+      resultado.querySelector('#' + idChk).addEventListener('change', function (e) {
+        if (e.target.checked) practicados[c.id] = true; else delete practicados[c.id];
+        Curso.almacen.guardar(CLAVE_PRACTICA, practicados);
+        actualizarPractica();
+      });
+    }
+
+    botonSortear.addEventListener('click', function () {
+      var elegido = azar(cambios.length);
+      if (elegido === ultimo) elegido = (elegido + 1 + azar(cambios.length - 1)) % cambios.length;
+      if (reducido) { mostrarCambio(elegido); return; }
+      botonSortear.disabled = true;
+      var vueltas = 0;
+      var t = window.setInterval(function () {
+        pintarBombo(cambios[vueltas % cambios.length]);
+        vueltas++;
+        if (vueltas >= 12) {
+          window.clearInterval(t);
+          botonSortear.disabled = false;
+          mostrarCambio(elegido);
+        }
+      }, 70);
+    });
+
+    selector.addEventListener('change', function () {
+      if (selector.value === '') return;
+      mostrarCambio(Number(selector.value));
+    });
+
+    actualizarPractica();
+
+    // ---------- Quiz final ----------
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'Una venta tiene dos líneas y la segunda no tiene stock. ¿Qué pasa con el stock de la primera?',
+          opciones: ['Se descuenta y queda descontado', 'Se descuenta, pero <code>@Transactional</code> hace <em>rollback</em> al lanzarse <code>StockInsuficienteException</code>: no cambia', 'No se descuenta porque el servicio revisa todo antes', 'Depende de Redis'], correcta: 1,
+          explicacion: 'Todo o nada: la transacción deshace el descuento de la primera línea. La respuesta es 409 <code>Stock insuficiente para …</code> y el stock queda igual, como en la demo.' },
+        { texto: '¿Por qué <code>ventas</code> usa <code>ProductoService</code> y no <code>ProductoRepository</code>?',
+          opciones: ['Por rendimiento', 'Porque el repositorio no tiene <code>descontarStock</code>', 'Es una regla del monolito modular: <code>ventas</code> solo usa la API pública de <code>catalogo</code>, y <code>ModularityTests</code> falla si se cruza', 'Porque Spring no permite inyectar repositorios de otro paquete'], correcta: 2,
+          explicacion: 'Spring Modulith verifica las fronteras: un módulo solo usa lo que otro expone (<code>@NamedInterface</code>). Así <code>catalogo</code> puede cambiar por dentro sin romper <code>ventas</code>.' },
+        { texto: 'Agregas el campo <code>codigo</code> a la entidad <code>Producto</code> y el backend no arranca. ¿Por qué?',
+          opciones: ['<code>ddl-auto: validate</code> encontró que falta la columna: el script <code>db/07_*.sql</code> no se aplicó a la base ya creada', 'MapStruct no compila', 'Redis guarda la forma vieja del producto', 'Falta reiniciar nginx'], correcta: 0,
+          explicacion: 'Los scripts de <code>db/</code> solo corren al crear el volumen de Oracle. Aplica el tuyo con <code>docker exec -i sales-oracle sqlplus -s / as sysdba &lt; db/07_….sql</code>.' },
+        { texto: 'Un VENDEDOR fuerza visible el botón Anular y hace clic. ¿Qué pasa?',
+          opciones: ['La venta se anula: la SPA ya no puede impedirlo', 'La SPA se cierra', 'El interceptor renueva el token y anula', '403 <code>El usuario \'vendedor\' no tiene permiso para esta operación</code> y la venta sigue REGISTRADA'], correcta: 3,
+          explicacion: '<code>SecurityConfig</code> exige <code>SUPERVISOR</code> o <code>ADMIN</code> en <code>PATCH /api/v1/ventas/*/anular</code>. Ocultar el botón es comodidad; proteger es tarea del backend.' },
+        { texto: 'En la pila de producción, ¿por qué la SPA no necesita CORS para hablar con el backend?',
+          opciones: ['Porque el backend desactiva la seguridad en producción', 'Porque nginx sirve la SPA y reenvía <code>/api</code> al backend: todo es el mismo origen (<code>localhost:8088</code>)', 'Porque el JWT incluye el origen', 'Porque Docker agrega las cabeceras CORS'], correcta: 1,
+          explicacion: 'Mismo esquema, host y puerto: no hay petición de otro origen. En desarrollo (4200 → 8080) sí hace falta <code>CorsConfig</code>.' },
+        { texto: 'Detienes Redis con la pila en marcha. ¿Qué le pasa a <code>GET /api/v1/categorias</code>?',
+          opciones: ['Responde 500', 'Responde 503 hasta que Redis vuelva', 'Sigue respondiendo 200: <code>CacheErrorHandler</code> registra un WARN y consulta Oracle (más lento por el <em>timeout</em>)', 'Devuelve la lista vacía'], correcta: 2,
+          explicacion: 'Redis es una copia, no la fuente de verdad. El log real: <code>Caché \'categorias\' no disponible al leer SimpleKey []: Redis command timed out. Se consulta la base.</code>' },
+        { texto: 'Anulas una venta de hoy. ¿Cómo sabe el reporte que debe recalcularse?',
+          opciones: ['<code>anular</code> tiene <code>@CacheEvict(value = "reporte-ventas", allEntries = true)</code>: el próximo reporte va a Oracle', 'El TTL de Redis vence al instante', 'La SPA borra la caché', 'No lo sabe: hay que esperar el TTL'], correcta: 0,
+          explicacion: 'Lo mismo hace <code>crear</code>. Lo compruebas con <code>redis-cli --scan --pattern "sales::*"</code> antes y después, o con el log <code>consulta real a la base</code>.' },
+        { texto: '¿Qué diferencia una prueba <code>*IT</code> de una <code>*Test</code> en tu backend?',
+          opciones: ['Ninguna: es solo el nombre', 'Las <code>*IT</code> levantan el contexto completo contra Oracle y las corre Failsafe en <code>verify</code>; las <code>*Test</code> son rápidas y las corre Surefire', 'Las <code>*IT</code> son de la SPA', 'Las <code>*Test</code> no cuentan para JaCoCo'], correcta: 1,
+          explicacion: '<code>./mvnw verify</code> corre ambas y luego JaCoCo comprueba el umbral de cobertura sobre las dos.' },
+        { texto: 'Tu prueba E2E pasa la primera vez y falla la segunda. ¿Causa más probable?',
+          opciones: ['Playwright es aleatorio', 'Falta <code>waitForTimeout</code>', 'El navegador guardó la sesión', 'La prueba dejó la base distinta (stock, ventas): hay que preparar por la API y limpiar en <code>afterEach</code>'], correcta: 3,
+          explicacion: 'Las E2E comparten la base y corren en orden (<code>workers: 1</code>). <code>ventas.spec.ts</code> anula en <code>afterEach</code> las ventas que creó, y así el stock vuelve.' },
+        { texto: 'En la sustentación te preguntan algo de tu cambio que no lograste terminar. ¿Qué es lo mejor?',
+          opciones: ['Decir que sí funciona y cambiar de tema', 'Mostrar lo que funciona, decir con precisión qué falta y cómo lo harías', 'Mostrar el código de un compañero', 'Pedir otra pregunta'], correcta: 1,
+          explicacion: 'Lo honesto se premia: explicar qué falta y cómo lo resolverías demuestra que entiendes el sistema. Es parte de la rúbrica (comunicación, actitud e integridad).' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>

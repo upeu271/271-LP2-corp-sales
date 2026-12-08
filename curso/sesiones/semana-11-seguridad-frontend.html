@@ -1,0 +1,1890 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 11 · Seguridad frontend: login, guards e interceptores · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Semana 11 · Seguridad frontend: login, guards e interceptores</h1>
+<!-- gen:encabezado -->
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th align="center">Semana</th>
+<th>Fecha</th>
+<th>Rama de inicio</th>
+<th>Rama de llegada</th>
+<th>Tiempo total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2. Frontend SPA empresarial seguro</td>
+<td align="center">11 de 16</td>
+<td>24-05-2027</td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-10"><code>semana-10</code></a></td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-11"><code>semana-11</code></a></td>
+<td>4 h (2 h teoría + 2 h práctica) + 1.5 h autónomas</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:encabezado -->
+<!-- gen:meditacion -->
+<h2>🙏 Meditación (3–5 min) · Guardar el corazón</h2>
+<blockquote>
+<p><strong>Proverbios 4:23 (RVR1960).</strong> «Sobre toda cosa guardada, guarda tu corazón; porque de él mana la vida.»</p>
+</blockquote>
+<p>El sabio dice que, de todo lo que hay que proteger, lo más importante es el corazón: el centro de los pensamientos, las decisiones y los afectos. Lo que entra en él termina saliendo en forma de vida.</p>
+<p>Hoy agregas <em>guards</em> e interceptores en la SPA. Un <em>guard</em> decide quién puede entrar a una ruta; un interceptor revisa cada petición, agrega el token y reacciona ante un 401 o un 403. Son guardianes que trabajan en silencio para que nada indebido entre ni salga. Sin ellos, cualquiera podría escribir una URL y llegar a donde no debe.</p>
+<p>También necesitamos guardianes personales. Lo que miramos, lo que escuchamos y las conversaciones que alimentamos moldean quiénes somos. Guardar el corazón no es aislarse del mundo, sino elegir con sabiduría qué dejamos entrar, igual que un buen <em>guard</em> no bloquea todo: deja pasar lo que corresponde.</p>
+<p><strong>Para dialogar:</strong> ¿Qué &quot;interceptores&quot; sanos podrías poner en tu rutina digital (redes, horarios, contenidos)?</p>
+<p><strong>Para esta semana:</strong> Intenta entrar por URL directa a una ruta protegida sin sesión y comprueba que tu <em>guard</em> te redirige.</p>
+<p><sub>Esta meditación forma parte de las <a href="/271-LP2-corp-sales/curso/meditaciones.html">16 meditaciones del curso</a>.</sub></p>
+<!-- /gen:meditacion -->
+<h2>🎯 Meta de hoy</h2>
+<p>En la semana 10 el backend aprendió a decir <strong>401</strong> (no sé quién eres) y <strong>403</strong> (sé quién eres, pero no puedes). Desde entonces la SPA de la semana 9 recibe <strong>401 en todas sus pantallas</strong>. Esta semana le enseñas a la SPA a <strong>iniciar sesión, llevar el token en cada petición, renovarlo sin que el usuario lo note y mostrar solo lo que a cada rol le corresponde</strong>.</p>
+<p>Al terminar vas a tener:</p>
+<ul>
+<li>Un <strong><code>AuthService</code> con signals</strong>: el token es un <code>signal</code> privado, y el usuario, sus roles y si hay sesión son <strong><code>computed</code> que salen de los claims del accessToken</strong>. No hay un &quot;usuario&quot; guardado aparte que se pueda desincronizar.</li>
+<li>Los tokens en <strong><code>sessionStorage</code></strong> (y sabrás explicar por qué no <code>localStorage</code>, y por qué lo ideal sería una cookie <strong>HttpOnly</strong>).</li>
+<li>Un <strong><code>authInterceptor</code></strong> que pone <code>Authorization: Bearer</code> <strong>solo</strong> a las peticiones a <code>environment.apiBaseUrl</code>, <strong>nunca</strong> a <code>/auth/login</code> ni a <code>/auth/refresh</code>. Renueva el token <strong>antes</strong> de que venza (margen de 10 s); ante un <strong>401</strong> renueva <strong>una vez</strong> y reintenta; si la renovación falla, cierra la sesión y te manda a <code>/login?returnUrl=…</code>; ante un <strong>403</strong>, avisa <em>&quot;No tienes permiso para realizar esta operación.&quot;</em></li>
+<li>Un <strong>refresh compartido</strong>: si tres peticiones descubren a la vez que el token venció, sale <strong>un solo</strong> <code>POST /api/v1/auth/refresh</code> (lo verás en la pestaña Network).</li>
+<li>El orden de interceptores <strong><code>[traceIdInterceptor, authInterceptor, errorInterceptor]</code></strong>, y el porqué de ese orden.</li>
+<li><strong><code>authGuard</code></strong> (sin sesión → <code>/login?returnUrl=…</code>) y <strong><code>rolGuard</code></strong> (lee <code>data: { roles }</code> de la ruta; sin el rol → <code>/sin-permiso</code>), registrado <strong>una sola vez</strong> como <code>canActivateChild</code> del layout.</li>
+<li>Una <strong>pantalla de login</strong> con formulario reactivo y un <code>returnUrl</code> <strong>protegido contra open redirect</strong>, y la página <strong><code>/sin-permiso</code></strong>.</li>
+<li>Una <strong>directiva estructural <code>*siTieneRol</code></strong> para mostrar u ocultar botones según el rol, y su alternativa con <code>@if</code> + <code>computed</code>.</li>
+<li><strong>114 pruebas</strong> en verde, después de ver fallar <strong>12 pruebas</strong> que ya existían.</li>
+</ul>
+<p>Partes de la rama <code>semana-10</code> y llegas a la rama <code>semana-11</code>. Todo el trabajo es en <code>sales-frontend/</code>. El backend <strong>no cambia ni una línea de código</strong>: usas tal cual <code>POST /api/v1/auth/login</code> y <code>POST /api/v1/auth/refresh</code> de la semana 10.</p>
+<h2>🔥 Reto de arranque</h2>
+<p>Un compañero ya &quot;resolvió&quot; la seguridad de su SPA en 20 minutos. Te muestra su interceptor y su plantilla:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">export</span> <span class="kd">const</span> <span class="nx">tokenInterceptor</span><span class="p">:</span> <span class="nx">HttpInterceptorFn</span> <span class="o">=</span> <span class="p">(</span><span class="nx">req</span><span class="p">,</span> <span class="nx">next</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">token</span> <span class="o">=</span> <span class="nx">localStorage</span><span class="p">.</span><span class="nf">getItem</span><span class="p">(</span><span class="dl">'</span><span class="s1">token</span><span class="dl">'</span><span class="p">);</span>
+  <span class="k">return</span> <span class="nf">next</span><span class="p">(</span><span class="nx">req</span><span class="p">.</span><span class="nf">clone</span><span class="p">({</span> <span class="na">setHeaders</span><span class="p">:</span> <span class="p">{</span> <span class="na">Authorization</span><span class="p">:</span> <span class="s2">`Bearer </span><span class="p">${</span><span class="nx">token</span><span class="p">}</span><span class="s2">`</span> <span class="p">}</span> <span class="p">})).</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">catchError</span><span class="p">((</span><span class="nx">err</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+      <span class="k">if </span><span class="p">(</span><span class="nx">err</span><span class="p">.</span><span class="nx">status</span> <span class="o">===</span> <span class="mi">401</span><span class="p">)</span> <span class="p">{</span>
+        <span class="k">return</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">HttpClient</span><span class="p">)</span>
+          <span class="p">.</span><span class="nx">post</span><span class="o">&lt;</span><span class="nx">TokenResponse</span><span class="o">&gt;</span><span class="p">(</span><span class="s2">`</span><span class="p">${</span><span class="nx">API</span><span class="p">}</span><span class="s2">/api/v1/auth/refresh`</span><span class="p">,</span> <span class="p">{</span> <span class="na">refreshToken</span><span class="p">:</span> <span class="nx">localStorage</span><span class="p">.</span><span class="nf">getItem</span><span class="p">(</span><span class="dl">'</span><span class="s1">refresh</span><span class="dl">'</span><span class="p">)</span> <span class="p">})</span>
+          <span class="p">.</span><span class="nf">pipe</span><span class="p">(</span><span class="nf">switchMap</span><span class="p">((</span><span class="nx">r</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span> <span class="nx">localStorage</span><span class="p">.</span><span class="nf">setItem</span><span class="p">(</span><span class="dl">'</span><span class="s1">token</span><span class="dl">'</span><span class="p">,</span> <span class="nx">r</span><span class="p">.</span><span class="nx">accessToken</span><span class="p">);</span> <span class="k">return</span> <span class="nf">next</span><span class="p">(</span><span class="nx">req</span><span class="p">);</span> <span class="p">}));</span>
+      <span class="p">}</span>
+      <span class="k">return</span> <span class="nf">throwError</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="nx">err</span><span class="p">);</span>
+    <span class="p">}),</span>
+  <span class="p">);</span>
+<span class="p">};</span>
+</code></pre></div></div>
+<div class="language-html highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="html"><span class="c">&lt;!-- "El vendedor no puede anular: el botón no aparece" --&gt;</span>
+@if (rol === 'SUPERVISOR') {
+  <span class="nt">&lt;button</span> <span class="na">(click)=</span><span class="s">"anular(venta)"</span><span class="nt">&gt;</span>Anular<span class="nt">&lt;/button&gt;</span>
+}
+</code></pre></div></div>
+<p>Piensa en parejas durante 3 minutos:</p>
+<ol>
+<li>Su pantalla de productos hace <strong>tres</strong> peticiones al abrirse. Si el token venció, ¿cuántos <code>POST /auth/refresh</code> salen? ¿Y a dónde va la cabecera <code>Authorization</code> cuando la SPA pide algo a un CDN?</li>
+<li>Después del refresh, el reintento <code>next(req)</code> ¿lleva el token nuevo? ¿Y qué pasa si el <strong>mismo</strong> refresh responde 401?</li>
+<li>Si el botón &quot;Anular&quot; no aparece, ¿el vendedor ya no puede anular ventas?</li>
+</ol>
+<blockquote>
+<p>[!NOTE]
+Las tres tienen respuesta con capturas reales de la rama <code>semana-11</code>. La 1 está en el Bloque H (Network: <strong>un solo</strong> <code>refresh</code> para <code>categorias</code>, <code>stock-bajo</code> y <code>productos</code>). La 2 es justo el primer error que apareció al programar el interceptor de la rama (<a href="#-te-atascaste">¿Te atascaste?</a>). La 3 está en el Bloque I: con el botón &quot;abierto&quot; a la fuerza, el backend responde <strong>403</strong>.</p>
+</blockquote>
+<h2>🗺️ Ruta de la sesión</h2>
+<!-- gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th align="center">Duración</th>
+<th align="center">Reloj</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reto de arranque</td>
+<td align="center">10 min</td>
+<td align="center">0:00 – 0:10</td>
+</tr>
+<tr>
+<td>Teoría en corto + explicación interactiva</td>
+<td align="center">70 min</td>
+<td align="center">0:10 – 1:20</td>
+</tr>
+<tr>
+<td>Práctica guiada paso a paso</td>
+<td align="center">105 min</td>
+<td align="center">1:20 – 3:05</td>
+</tr>
+<tr>
+<td>Retos por niveles</td>
+<td align="center">35 min</td>
+<td align="center">3:05 – 3:40</td>
+</tr>
+<tr>
+<td>Autoevaluación y cierre</td>
+<td align="center">20 min</td>
+<td align="center">3:40 – 4:00</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:ruta -->
+<h2>📚 Teoría en corto</h2>
+<p><strong>La seguridad la pone el backend; el frontend pone la experiencia.</strong> Todo lo que corre en el navegador lo controla el usuario: puede abrir DevTools, cambiar un <code>signal</code>, borrar un <code>@if</code> o llamar a la API con <code>curl</code>. Por eso, en una SPA, ocultar un botón o bloquear una ruta <strong>no protege ningún dato</strong>: solo evita que el usuario se tope con pantallas que igual le darían 403. Las reglas que valen son las de <code>SecurityConfig</code> (semana 10). Lo que sí es responsabilidad del frontend:</p>
+<table>
+<thead>
+<tr>
+<th>Responsabilidad de la SPA</th>
+<th>Pieza de esta semana</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Obtener los tokens y guardarlos con el menor riesgo posible</td>
+<td><code>Login</code>, <code>AuthService</code> (<code>sessionStorage</code>)</td>
+</tr>
+<tr>
+<td>Enviar el accessToken <strong>solo</strong> a tu backend y <strong>solo</strong> donde corresponde</td>
+<td><code>authInterceptor</code> (<code>necesitaToken</code>)</td>
+</tr>
+<tr>
+<td>Renovarlo sin molestar al usuario y sin tormentas de refresh</td>
+<td><code>AuthService.refrescar()</code> + <code>shareReplay(1)</code></td>
+</tr>
+<tr>
+<td>Reaccionar bien al 401 (renovar o cerrar sesión) y al 403 (avisar)</td>
+<td><code>authInterceptor</code> (<code>manejarError</code>)</td>
+</tr>
+<tr>
+<td>No mostrar pantallas ni botones que el rol no puede usar</td>
+<td><code>authGuard</code>, <code>rolGuard</code>, <code>*siTieneRol</code></td>
+</tr>
+<tr>
+<td>No convertirse en trampolín hacia otro sitio</td>
+<td><code>destinoSeguro(returnUrl)</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>¿Dónde guardar los tokens?</strong> No hay opción perfecta. Los dos &quot;storage&quot; los puede leer <strong>cualquier</strong> JavaScript de la página, así que ante un XSS (un script inyectado) los dos se pueden robar. La diferencia es <strong>cuánto dura el daño</strong>:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Memoria (solo un <code>signal</code>)</th>
+<th><strong><code>sessionStorage</code></strong> (elegido)</th>
+<th><code>localStorage</code></th>
+<th>Cookie <code>HttpOnly; Secure; SameSite</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>¿Lo lee JavaScript (XSS)?</td>
+<td>Sí, mientras la página está abierta</td>
+<td>Sí</td>
+<td>Sí</td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td>¿Sobrevive a F5?</td>
+<td>No: login en cada recarga</td>
+<td><strong>Sí</strong></td>
+<td>Sí</td>
+<td>Sí</td>
+</tr>
+<tr>
+<td>¿Se comparte entre pestañas?</td>
+<td>No</td>
+<td><strong>No</strong>: cada pestaña nueva pide login</td>
+<td>Sí</td>
+<td>Sí</td>
+</tr>
+<tr>
+<td>¿Queda en el disco al cerrar el navegador?</td>
+<td>No</td>
+<td><strong>No</strong></td>
+<td><strong>Sí</strong>: el refreshToken de 8 h queda ahí</td>
+<td>Según <code>Max-Age</code></td>
+</tr>
+<tr>
+<td>¿Cambia el backend?</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td><strong>Sí</strong>: emitir la cookie, CORS con credenciales, cuidar CSRF</td>
+</tr>
+</tbody>
+</table>
+<p>La rama elige <strong><code>sessionStorage</code></strong> (claves <code>sales.accessToken</code> y <code>sales.refreshToken</code>): sobrevive a F5, no deja el refreshToken en una PC compartida y no exige cambios en el backend. El comentario sobre <code>ALMACEN</code> en <code>auth-service.ts</code> documenta este trade-off para quien venga después. La cookie HttpOnly es el reto 🥇.</p>
+<p><strong>El estado de la sesión se deriva del token.</strong> El <code>AuthService</code> guarda <strong>un solo dato reactivo</strong>: el accessToken. Todo lo demás se calcula:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">token (signal privado) ──► usuario = computed(decodificarJwt(token) → sub, nombre, email, realm_access.roles)
+                                  ├─► roles       = computed(usuario()?.roles ?? [])
+                                  └─► autenticado = computed(usuario() !== null)
+</code></pre></div></div>
+<p>Cuando el refresh trae un token nuevo, o cuando haces logout y el token pasa a <code>null</code>, el menú, la barra superior y los botones se actualizan solos, porque todos leen esos <code>computed</code>. Ojo: <strong><code>decodificarJwt</code> no verifica la firma</strong> (solo el backend tiene la clave). El payload sirve para <strong>mostrar</strong> el nombre, decidir qué <strong>ocultar</strong> y saber cuándo vence (<code>exp</code>). Nunca sirve para &quot;dar permisos&quot;: si alguien edita el token en <code>sessionStorage</code> y se pone <code>ADMIN</code>, verá más botones, y el backend le responderá <strong>401 <code>Invalid signature</code></strong> en la primera petición.</p>
+<p><strong>El interceptor y su orden.</strong> Un <code>HttpInterceptorFn</code> recibe la petición y <code>next</code> (el resto de la cadena). El orden de <code>withInterceptors([...])</code> es el orden <strong>de ida</strong>; la respuesta vuelve en orden inverso:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart LR
+    P["Pantalla&lt;br/&gt;ProductoList"] --&gt; T["traceIdInterceptor&lt;br/&gt;X-Trace-ID"]
+    T --&gt; A["authInterceptor&lt;br/&gt;Bearer, refresh, 401 y 403"]
+    A --&gt; E["errorInterceptor&lt;br/&gt;avisa 0 y 5xx"]
+    E --&gt; B[("sales-backend&lt;br/&gt;:8080")]
+    B -.-&gt;|"respuesta"| E
+    E -.-&gt; A
+    A -.-&gt;|"reintento con token nuevo: vuelve a pasar por error"| E
+    A -.-&gt; T
+    T -.-&gt; P
+</code></pre></div></div>
+<ul>
+<li><strong><code>traceId</code> primero</strong>: el reintento después de un refresh sale con el <strong>mismo</strong> <code>X-Trace-ID</code>. Es una sola operación para el usuario, y en el log del backend la ves junta.</li>
+<li><strong><code>auth</code> antes que <code>error</code></strong>: <code>auth</code> envuelve a <code>error</code>, así que <code>error</code> ve <strong>cada</strong> respuesta real del backend (también la del reintento) y sigue avisando solo <code>0</code> y <code>5xx</code>. Los 401 y 403 los decide <code>auth</code>.</li>
+<li>El propio <code>POST /auth/refresh</code> también recorre la cadena, pero <code>authInterceptor</code> lo deja pasar <strong>sin Bearer</strong> (<code>SIN_TOKEN</code>). En la semana 10 viste por qué: un Bearer vencido en <code>/auth/refresh</code> daba 401 antes de que el backend agregara su <code>BearerTokenResolver</code>.</li>
+</ul>
+<p><strong>Renovar: antes, una sola vez y para todos.</strong> El accessToken dura 15 min (<code>expiresIn: 900</code>) y el refreshToken, 8 h. El interceptor combina tres ideas:</p>
+<ol>
+<li><strong>Renovación preventiva.</strong> Antes de enviar, mira el claim <code>exp</code>. Si faltan <strong>menos de 10 s</strong> (<code>MARGEN_VENCIMIENTO_SEGUNDOS</code>), renueva primero. Así se ahorra un 401 y una petición desperdiciada.</li>
+<li><strong>401 → refresh → un solo reintento.</strong> Si igual llega un 401 (reloj desfasado, firma dañada, token revocado), renueva <strong>una vez</strong> y reintenta. Si el reintento también da 401, o si el refresh falla, <strong>se acabó la sesión</strong>: aviso, <code>logout(router.url)</code> y <code>/login?returnUrl=&lt;pantalla actual&gt;</code>.</li>
+<li><strong>Refresh compartido.</strong> <code>refrescar()</code> guarda la petición en curso (<code>refrescoEnCurso</code>) con <code>shareReplay(1)</code>. La segunda y la tercera llamada reciben <strong>el mismo</strong> observable, así que tres 401 simultáneos producen <strong>un</strong> <code>POST /auth/refresh</code> y tres reintentos. <code>finalize</code> lo limpia al terminar, para que la próxima renovación sea una petición nueva.</li>
+</ol>
+<blockquote>
+<p>[!TIP]
+El cliente considera vencido el token a los <strong><code>exp − 10 s</code></strong>, pero el backend lo sigue aceptando hasta <strong><code>exp + 60 s</code></strong> (la tolerancia de relojes de <code>JwtTimestampValidator</code>, semana 10). Por eso, en condiciones normales, <strong>nunca verás un 401 por vencimiento</strong>: el interceptor renueva mucho antes. Para ver el camino del 401 en el Bloque H vas a &quot;dañar&quot; la firma del token a mano.</p>
+</blockquote>
+<p><strong>Guards: qué pantalla puede abrir quién.</strong> Un guard es una función que el router ejecuta antes de activar una ruta. Devuelve <code>true</code> (pasa) o un <strong><code>UrlTree</code></strong> (redirige). Esta semana hay dos, y los dos van en la ruta del layout, de la que cuelgan todas las páginas:</p>
+<table>
+<thead>
+<tr>
+<th>Guard</th>
+<th>Dónde</th>
+<th>Pregunta</th>
+<th>Si falla</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>authGuard</code></td>
+<td><code>canActivate</code> del layout</td>
+<td>¿Hay sesión? (<code>auth.autenticado()</code>)</td>
+<td><code>/login?returnUrl=&lt;url pedida&gt;</code></td>
+</tr>
+<tr>
+<td><code>rolGuard</code></td>
+<td><code>canActivateChild</code> del layout</td>
+<td>¿Tiene alguno de los <code>data.roles</code> de la página hija?</td>
+<td><code>/sin-permiso</code></td>
+</tr>
+</tbody>
+</table>
+<p>Las rutas declaran sus roles con <strong>datos</strong>, no con código: <code>data: { roles: SOLO_ADMIN }</code> en crear/editar categorías y productos, y <code>data: { roles: SUPERVISOR_O_ADMIN }</code> en <code>/ventas/reporte</code>. Una ruta sin <code>data.roles</code> admite a cualquiera con sesión (por ejemplo <code>/ventas/nueva</code>: los tres roles venden). Las mismas constantes (<code>SOLO_ADMIN</code>, <code>SUPERVISOR_O_ADMIN</code>) se usan en el menú y en los botones, así que las tres cosas no se contradicen.</p>
+<p><strong><code>returnUrl</code> sin open redirect.</strong> El login vuelve a la pantalla que pediste (<code>?returnUrl=%2Fventas%2Freporte</code>). Pero un <code>returnUrl</code> es un dato que <strong>cualquiera</strong> puede poner en un enlace: <code>…/login?returnUrl=https://sitio-falso.com</code> sería un trampolín perfecto para un phishing (&quot;inicia sesión en el sistema real y te llevo al falso&quot;). <code>destinoSeguro()</code> solo acepta rutas internas: que empiecen con <code>/</code> y <strong>no</strong> con <code>//</code> (que el navegador interpreta como &quot;otro dominio&quot;). Cualquier otra cosa termina en <code>/inicio</code>. Además, el <code>returnUrl</code> <strong>vuelve a pasar por los guards</strong>: si un vendedor llega con <code>returnUrl=/ventas/reporte</code>, después del login termina en <code>/sin-permiso</code>.</p>
+<p><strong>Mostrar u ocultar según el rol.</strong> Dos estilos; los dos leen <code>auth.tieneRol(...)</code>, que lee un <code>signal</code> y por eso se actualiza solo:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Directiva <code>*siTieneRol</code></th>
+<th><code>@if</code> + <code>computed</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Uso</td>
+<td><code>&lt;a *siTieneRol=&quot;'ADMIN'&quot;&gt;…&lt;/a&gt;</code></td>
+<td><code>@if (venta.estado === 'REGISTRADA' &amp;&amp; puedeAnular()) {…}</code></td>
+</tr>
+<tr>
+<td>Ventaja</td>
+<td>Una sola línea, reutilizable, sin código en el componente</td>
+<td>Combina el rol con otras condiciones del componente</td>
+</tr>
+<tr>
+<td>En la rama</td>
+<td>Nueva categoría, Nuevo producto, Reporte y Anular de la lista</td>
+<td>Anular del detalle, columna <code>acciones</code> del catálogo, menú</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Lo que construyes hoy:</strong></p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    class AuthService {
+        &lt;&lt;Injectable root&gt;&gt;
+        -token: WritableSignal~string~
+        -refreshToken: string
+        -refrescoEnCurso: Observable~string~
+        +accessToken: Signal~string~
+        +usuario: Signal~UsuarioSesion~
+        +roles: Signal~Rol[]~
+        +autenticado: Signal~boolean~
+        +login(LoginRequest) Observable~UsuarioSesion~
+        +refrescar() Observable~string~
+        +puedeRefrescar() boolean
+        +accessTokenVencido() boolean
+        +tieneRol(roles) boolean
+        +logout(returnUrl) void
+        -guardar(TokenResponse) void
+        -limpiar() void
+        -restaurarSesion() void
+    }
+    class Jwt {
+        &lt;&lt;jwt.ts&gt;&gt;
+        +decodificarJwt(token) JwtPayload
+        +tokenVencido(token, margenSegundos, ahoraMs) boolean
+    }
+    class authInterceptor {
+        &lt;&lt;HttpInterceptorFn&gt;&gt;
+        -necesitaToken(req) boolean
+        -enviar(token)
+        -renovarYEnviar()
+        -manejarError(err)
+    }
+    class authGuard {
+        &lt;&lt;CanActivateFn&gt;&gt;
+    }
+    class rolGuard {
+        &lt;&lt;CanActivateFn y CanActivateChildFn&gt;&gt;
+    }
+    class SiTieneRol {
+        &lt;&lt;Directive&gt;&gt;
+        +siTieneRol: InputSignal~Rol[]~
+        -visible: boolean
+    }
+    class Login {
+        &lt;&lt;Component&gt;&gt;
+        +returnUrl: InputSignal~string~
+        #form: FormGroup
+        #cargando: Signal~boolean~
+        #error: Signal~string~
+        #verPassword: Signal~boolean~
+        +ingresar() void
+    }
+    class SinPermiso {
+        &lt;&lt;Component&gt;&gt;
+    }
+    class Layout {
+        &lt;&lt;Component&gt;&gt;
+        #opcionesVisibles: Signal~OpcionMenu[]~
+        #rolesTexto: Signal~string~
+        #salir() void
+    }
+    class NotificacionService {
+        &lt;&lt;Injectable root&gt;&gt;
+        +error(mensaje) void
+    }
+    class LoginRequest {
+        &lt;&lt;interface&gt;&gt;
+        username: string
+        password: string
+    }
+    class TokenResponse {
+        &lt;&lt;interface&gt;&gt;
+        accessToken: string
+        tokenType: Bearer
+        expiresIn: number
+        refreshToken: string
+        usuario: UsuarioResponse
+    }
+    class UsuarioResponse {
+        &lt;&lt;interface&gt;&gt;
+        id: number
+        username: string
+        email: string
+        nombre: string
+        activo: boolean
+        roles: Rol[]
+    }
+    class UsuarioSesion {
+        &lt;&lt;interface&gt;&gt;
+        username: string
+        nombre: string
+        email: string
+        roles: Rol[]
+    }
+    class JwtPayload {
+        &lt;&lt;interface&gt;&gt;
+        sub: string
+        exp: number
+        iat: number
+        tipo: access o refresh
+        nombre: string
+        email: string
+        realm_access: roles
+    }
+    class Rol {
+        &lt;&lt;type&gt;&gt;
+        ADMIN
+        SUPERVISOR
+        VENDEDOR
+    }
+
+    AuthService ..&gt; Jwt : decodifica claims
+    AuthService ..&gt; LoginRequest
+    AuthService ..&gt; TokenResponse : guardar()
+    AuthService "1" --&gt; "0..1" UsuarioSesion : usuario (computed)
+    TokenResponse "1" *-- "1" UsuarioResponse : usuario
+    Jwt ..&gt; JwtPayload
+    UsuarioSesion "1" --&gt; "1..*" Rol : roles
+    authInterceptor --&gt; AuthService : accessToken, refrescar, logout
+    authInterceptor --&gt; NotificacionService : 401 y 403
+    authGuard --&gt; AuthService : autenticado()
+    rolGuard --&gt; AuthService : tieneRol(data.roles)
+    rolGuard ..&gt; SinPermiso : UrlTree /sin-permiso
+    authGuard ..&gt; Login : UrlTree /login?returnUrl
+    SiTieneRol --&gt; AuthService : tieneRol()
+    Login --&gt; AuthService : login()
+    Layout --&gt; AuthService : usuario, roles, logout
+</code></pre></div></div>
+<p><strong>Flujo 1: token vencido, varias peticiones a la vez, un solo refresh.</strong> Es lo que pasa cuando abres <strong>Productos</strong> y la pantalla pide <code>categorias</code>, <code>stock-bajo</code> y <code>productos</code> al mismo tiempo. El diagrama muestra el camino del 401 (en la práctica, la renovación preventiva lo evita casi siempre, pero el mecanismo de &quot;un solo refresh&quot; es el mismo):</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    participant P as ProductoList
+    participant AI as authInterceptor
+    participant AS as AuthService
+    participant EI as errorInterceptor
+    participant B as sales-backend 8080
+    P-&gt;&gt;AI: GET categorias, stock-bajo y productos (3 a la vez)
+    Note over AI: necesitaToken = true (empieza con apiBaseUrl y no es /auth/login ni /auth/refresh)
+    AI-&gt;&gt;EI: 3 peticiones con Authorization Bearer (token viejo)
+    EI-&gt;&gt;B: GET /api/v1/... Bearer ...GfbW1TAAAA
+    B--&gt;&gt;AI: 401 x3 "Token inválido o vencido"
+    Note over AI: manejarError: 401, renovado = false, puedeRefrescar() = true
+    AI-&gt;&gt;AS: refrescar() x3
+    Note over AS: la 1.a crea refrescoEnCurso con shareReplay(1), la 2.a y la 3.a reciben el MISMO observable
+    AS-&gt;&gt;B: POST /api/v1/auth/refresh {refreshToken} SIN Authorization (una sola vez)
+    alt refresh 200
+        B--&gt;&gt;AS: 200 TokenResponse (accessToken nuevo)
+        AS-&gt;&gt;AS: guardar(): token.set(...) y sessionStorage
+        AS--&gt;&gt;AI: accessToken nuevo (a los 3)
+        AI-&gt;&gt;EI: 3 reintentos con Bearer nuevo y el mismo X-Trace-ID
+        EI-&gt;&gt;B: GET /api/v1/... Bearer ...P34oJWFbbw
+        B--&gt;&gt;P: 200 x3 (la tabla se llena)
+    else refresh 401 (refreshToken vencido o dañado)
+        B--&gt;&gt;AS: 401 "refreshToken inválido o vencido"
+        AS--&gt;&gt;AI: error (finalize limpia refrescoEnCurso)
+        Note over AI: catchError(manejarError) del reintento: renovado = true
+        AI-&gt;&gt;P: snackbar "Tu sesión expiró. Vuelve a iniciar sesión."
+        AI-&gt;&gt;AS: logout(router.url)
+        AS--&gt;&gt;P: limpiar() y /login?returnUrl=%2Fcatalogo%2Fproductos
+    end
+</code></pre></div></div>
+<p><strong>Flujo 2: navegar a una pantalla protegida.</strong> El vendedor escribe <code>/ventas/reporte</code> en la barra del navegador, sin sesión:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor U as Vendedor
+    participant R as Router
+    participant AG as authGuard
+    participant RG as rolGuard
+    participant AS as AuthService
+    participant L as Login
+    participant B as sales-backend 8080
+    U-&gt;&gt;R: abre /ventas/reporte
+    R-&gt;&gt;AG: canActivate de la ruta del layout
+    AG-&gt;&gt;AS: autenticado()
+    AS--&gt;&gt;AG: false (no hay token)
+    AG--&gt;&gt;R: UrlTree /login?returnUrl=%2Fventas%2Freporte
+    R-&gt;&gt;L: muestra el login (ninguna petición al backend)
+    U-&gt;&gt;L: vendedor / vende123
+    L-&gt;&gt;AS: login(credenciales)
+    AS-&gt;&gt;B: POST /api/v1/auth/login (sin Authorization)
+    alt credenciales incorrectas
+        B--&gt;&gt;L: 401 "Usuario o contraseña incorrectos"
+        L--&gt;&gt;U: alerta roja, no navega
+    else 200 TokenResponse
+        B--&gt;&gt;AS: tokens
+        AS-&gt;&gt;AS: guardar(), usuario y roles se recalculan
+        L-&gt;&gt;R: navigateByUrl(destinoSeguro("/ventas/reporte"))
+        R-&gt;&gt;AG: canActivate otra vez
+        AG--&gt;&gt;R: true
+        R-&gt;&gt;RG: canActivateChild con data.roles = SUPERVISOR, ADMIN
+        RG-&gt;&gt;AS: tieneRol("SUPERVISOR", "ADMIN")
+        alt rol VENDEDOR
+            RG--&gt;&gt;R: UrlTree /sin-permiso
+            R--&gt;&gt;U: "No tienes permiso"
+        else SUPERVISOR o ADMIN
+            RG--&gt;&gt;R: true
+            R--&gt;&gt;U: carga VentaReporte (lazy) y pide el reporte con Bearer
+        end
+    end
+</code></pre></div></div>
+<!-- gen:enlaces -->
+<blockquote>
+<p>[!TIP]
+<strong>Explicación interactiva de la semana 11:</strong> <a href="https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-11/">ábrela en GitHub Pages</a>
+o, si clonaste el repositorio, con doble clic en <a href="/271-LP2-corp-sales/interactivo/semana-11/index.html"><code>docs/interactivo/semana-11/index.html</code></a>.</p>
+</blockquote>
+<!-- /gen:enlaces -->
+<h2>🛠️ Práctica guiada</h2>
+<blockquote>
+<p>[!IMPORTANT]
+Requisitos: lo mismo que la semana 10 (<strong>Java 21</strong>, <strong>Node.js 22</strong>, Chrome y Oracle <strong>healthy</strong> con <code>db/01..06</code>, incluidos <code>05_seguridad.sql</code> y <code>06_ventas_vendedor.sql</code>). Trabaja con dos terminales: <code>cd sales-backend &amp;&amp; ./mvnw spring-boot:run</code> (<a href="http://localhost:8080">http://localhost:8080</a>) y <code>cd sales-frontend &amp;&amp; npx ng serve</code> (<a href="http://localhost:4200">http://localhost:4200</a>). En los fragmentos se omiten los <code>import</code> que no aportan nada nuevo.</p>
+</blockquote>
+<p>Usuarios de prueba (los crea <code>db/05_seguridad.sql</code> de la semana 10):</p>
+<table>
+<thead>
+<tr>
+<th>Usuario</th>
+<th>Contraseña</th>
+<th>Roles (en el token)</th>
+<th>Qué debe ver en la SPA</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vendedor</code></td>
+<td><code>vende123</code></td>
+<td>VENDEDOR</td>
+<td>Registrar y consultar ventas. Catálogo solo lectura. Sin Reporte ni Anular</td>
+</tr>
+<tr>
+<td><code>supervisor</code></td>
+<td><code>super123</code></td>
+<td>SUPERVISOR, VENDEDOR</td>
+<td>Además, anular ventas y ver el reporte</td>
+</tr>
+<tr>
+<td><code>admin</code></td>
+<td><code>admin123</code></td>
+<td>ADMIN, SUPERVISOR, VENDEDOR</td>
+<td>Todo, incluido crear, editar y eliminar en el catálogo</td>
+</tr>
+</tbody>
+</table>
+<p>Lo nuevo vive en <code>core/</code> (lo transversal) y en dos páginas:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">sales-frontend/src/app/
+├── core/
+│   ├── auth/{auth.model.ts, jwt.ts, auth-service.ts, si-tiene-rol.ts, testing/auth-falso.ts}
+│   ├── guards/{auth-guard.ts, rol-guard.ts}
+│   └── interceptors/auth-interceptor.ts          (junto a trace-id y error de semanas anteriores)
+└── features/
+    ├── login/{login.ts, login.html, login.css}
+    └── sin-permiso/sin-permiso.ts
+</code></pre></div></div>
+<h3>Bloque A · Los modelos y la lectura del token</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A1.</strong> <code>core/auth/auth.model.ts</code>. Los tipos copian los DTO del backend (<code>TokenResponse</code>, <code>UsuarioResponse</code>), y las constantes de roles copian las reglas de <code>SecurityConfig</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/** Roles que emite el backend (tabla ROLES, claim realm_access.roles del accessToken). */</span>
+<span class="k">export</span> <span class="kd">type</span> <span class="nx">Rol</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">ADMIN</span><span class="dl">'</span> <span class="o">|</span> <span class="dl">'</span><span class="s1">SUPERVISOR</span><span class="dl">'</span> <span class="o">|</span> <span class="dl">'</span><span class="s1">VENDEDOR</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="cm">/** Combinaciones que se repiten en rutas, menú y botones (mismas reglas que SecurityConfig). */</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">SOLO_ADMIN</span><span class="p">:</span> <span class="k">readonly</span> <span class="nx">Rol</span><span class="p">[]</span> <span class="o">=</span> <span class="p">[</span><span class="dl">'</span><span class="s1">ADMIN</span><span class="dl">'</span><span class="p">];</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">SUPERVISOR_O_ADMIN</span><span class="p">:</span> <span class="k">readonly</span> <span class="nx">Rol</span><span class="p">[]</span> <span class="o">=</span> <span class="p">[</span><span class="dl">'</span><span class="s1">SUPERVISOR</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">ADMIN</span><span class="dl">'</span><span class="p">];</span>
+
+<span class="cm">/** Cuerpo de POST /api/v1/auth/login. `username` acepta también el correo. */</span>
+<span class="k">export</span> <span class="kr">interface</span> <span class="nx">LoginRequest</span> <span class="p">{</span>
+  <span class="nl">username</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">password</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/** Usuario tal como lo devuelve el backend (UsuarioResponse). */</span>
+<span class="k">export</span> <span class="kr">interface</span> <span class="nx">UsuarioResponse</span> <span class="p">{</span>
+  <span class="nl">id</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">username</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">email</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">nombre</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">activo</span><span class="p">:</span> <span class="nx">boolean</span><span class="p">;</span>
+  <span class="nl">roles</span><span class="p">:</span> <span class="nx">Rol</span><span class="p">[];</span>
+<span class="p">}</span>
+
+<span class="cm">/** Respuesta de /auth/login y /auth/refresh (TokenResponse). */</span>
+<span class="k">export</span> <span class="kr">interface</span> <span class="nx">TokenResponse</span> <span class="p">{</span>
+  <span class="nl">accessToken</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">tokenType</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Bearer</span><span class="dl">'</span><span class="p">;</span>
+  <span class="cm">/** Vida del accessToken en segundos (900 = 15 min). */</span>
+  <span class="nl">expiresIn</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">refreshToken</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">usuario</span><span class="p">:</span> <span class="nx">UsuarioResponse</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/** Lo que la SPA necesita saber del usuario con sesión (sale de los claims del accessToken). */</span>
+<span class="k">export</span> <span class="kr">interface</span> <span class="nx">UsuarioSesion</span> <span class="p">{</span>
+  <span class="nl">username</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">nombre</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">email</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">roles</span><span class="p">:</span> <span class="nx">Rol</span><span class="p">[];</span>
+<span class="p">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A2.</strong> <code>core/auth/jwt.ts</code>. Dos funciones puras, fáciles de probar. Fíjate en el paso por <code>TextDecoder</code>: <code>atob</code> devuelve un byte por carácter, y sin decodificarlos como UTF-8 un nombre con tilde o ñ saldría roto:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/** Claims que nos interesan del accessToken/refreshToken que firma el backend (JwtService). */</span>
+<span class="k">export</span> <span class="kr">interface</span> <span class="nx">JwtPayload</span> <span class="p">{</span>
+  <span class="nl">sub</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">exp</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">iat</span><span class="p">?:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">tipo</span><span class="p">?:</span> <span class="dl">'</span><span class="s1">access</span><span class="dl">'</span> <span class="o">|</span> <span class="dl">'</span><span class="s1">refresh</span><span class="dl">'</span><span class="p">;</span>
+  <span class="nl">nombre</span><span class="p">?:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">email</span><span class="p">?:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">realm_access</span><span class="p">?:</span> <span class="p">{</span> <span class="na">roles</span><span class="p">:</span> <span class="nx">Rol</span><span class="p">[]</span> <span class="p">};</span>
+<span class="p">}</span>
+
+<span class="cm">/**
+ * Lee el payload (la parte del medio) de un JWT. NO verifica la firma: eso solo lo puede hacer el
+ * backend con su clave. En el navegador el payload sirve para MOSTRAR datos (nombre, roles) y para
+ * saber cuándo vence el token; nunca para decidir permisos de verdad.
+ */</span>
+<span class="k">export</span> <span class="kd">function</span> <span class="nf">decodificarJwt</span><span class="p">(</span><span class="nx">token</span><span class="p">:</span> <span class="kr">string</span><span class="p">):</span> <span class="nx">JwtPayload</span> <span class="o">|</span> <span class="kc">null</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">partes</span> <span class="o">=</span> <span class="nx">token</span><span class="p">.</span><span class="nf">split</span><span class="p">(</span><span class="dl">'</span><span class="s1">.</span><span class="dl">'</span><span class="p">);</span>
+  <span class="k">if </span><span class="p">(</span><span class="nx">partes</span><span class="p">.</span><span class="nx">length</span> <span class="o">!==</span> <span class="mi">3</span><span class="p">)</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="kc">null</span><span class="p">;</span>
+  <span class="p">}</span>
+  <span class="k">try</span> <span class="p">{</span>
+    <span class="c1">// base64url -&gt; base64 (y relleno '=') -&gt; bytes -&gt; texto UTF-8 (para tildes y ñ).</span>
+    <span class="kd">const</span> <span class="nx">base64</span> <span class="o">=</span> <span class="nx">partes</span><span class="p">[</span><span class="mi">1</span><span class="p">].</span><span class="nf">replace</span><span class="p">(</span><span class="sr">/-/g</span><span class="p">,</span> <span class="dl">'</span><span class="s1">+</span><span class="dl">'</span><span class="p">).</span><span class="nf">replace</span><span class="p">(</span><span class="sr">/_/g</span><span class="p">,</span> <span class="dl">'</span><span class="s1">/</span><span class="dl">'</span><span class="p">);</span>
+    <span class="kd">const</span> <span class="nx">relleno</span> <span class="o">=</span> <span class="nx">base64</span><span class="p">.</span><span class="nf">padEnd</span><span class="p">(</span><span class="nx">base64</span><span class="p">.</span><span class="nx">length</span> <span class="o">+</span> <span class="p">((</span><span class="mi">4</span> <span class="o">-</span> <span class="p">(</span><span class="nx">base64</span><span class="p">.</span><span class="nx">length</span> <span class="o">%</span> <span class="mi">4</span><span class="p">))</span> <span class="o">%</span> <span class="mi">4</span><span class="p">),</span> <span class="dl">'</span><span class="s1">=</span><span class="dl">'</span><span class="p">);</span>
+    <span class="kd">const</span> <span class="nx">bytes</span> <span class="o">=</span> <span class="nb">Uint8Array</span><span class="p">.</span><span class="k">from</span><span class="p">(</span><span class="nf">atob</span><span class="p">(</span><span class="nx">relleno</span><span class="p">),</span> <span class="p">(</span><span class="nx">c</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">c</span><span class="p">.</span><span class="nf">charCodeAt</span><span class="p">(</span><span class="mi">0</span><span class="p">));</span>
+    <span class="kd">const</span> <span class="nx">payload</span> <span class="o">=</span> <span class="nx">JSON</span><span class="p">.</span><span class="nf">parse</span><span class="p">(</span><span class="k">new</span> <span class="nc">TextDecoder</span><span class="p">().</span><span class="nf">decode</span><span class="p">(</span><span class="nx">bytes</span><span class="p">))</span> <span class="kd">as </span><span class="nx">JwtPayload</span><span class="p">;</span>
+    <span class="k">return</span> <span class="k">typeof</span> <span class="nx">payload</span><span class="p">.</span><span class="nx">exp</span> <span class="o">===</span> <span class="dl">'</span><span class="s1">number</span><span class="dl">'</span> <span class="o">&amp;&amp;</span> <span class="k">typeof</span> <span class="nx">payload</span><span class="p">.</span><span class="nx">sub</span> <span class="o">===</span> <span class="dl">'</span><span class="s1">string</span><span class="dl">'</span> <span class="p">?</span> <span class="nx">payload</span> <span class="p">:</span> <span class="kc">null</span><span class="p">;</span>
+  <span class="p">}</span> <span class="k">catch</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="kc">null</span><span class="p">;</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+
+<span class="cm">/**
+ * ¿El token ya venció (o vence en menos de `margenSegundos`)? `exp` viene en SEGUNDOS desde 1970;
+ * Date.now() en milisegundos. El margen evita mandar un token que vencerá mientras viaja.
+ */</span>
+<span class="k">export</span> <span class="kd">function</span> <span class="nf">tokenVencido</span><span class="p">(</span>
+  <span class="nx">token</span><span class="p">:</span> <span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span><span class="p">,</span>
+  <span class="nx">margenSegundos</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+  <span class="nx">ahoraMs</span> <span class="o">=</span> <span class="nb">Date</span><span class="p">.</span><span class="nf">now</span><span class="p">(),</span>
+<span class="p">):</span> <span class="nx">boolean</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">payload</span> <span class="o">=</span> <span class="nx">token</span> <span class="p">?</span> <span class="nf">decodificarJwt</span><span class="p">(</span><span class="nx">token</span><span class="p">)</span> <span class="p">:</span> <span class="kc">null</span><span class="p">;</span>
+  <span class="k">return</span> <span class="nx">payload</span> <span class="o">===</span> <span class="kc">null</span> <span class="o">||</span> <span class="nx">payload</span><span class="p">.</span><span class="nx">exp</span> <span class="o">*</span> <span class="mi">1000</span> <span class="o">-</span> <span class="nx">margenSegundos</span> <span class="o">*</span> <span class="mi">1000</span> <span class="o">&lt;=</span> <span class="nx">ahoraMs</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control A.</strong> Con el backend arriba, obtén un token con <code>curl</code> (como en la semana 10) y pégalo en la consola de Chrome:</p>
+<div class="language-js highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="js"><span class="kd">const</span> <span class="nx">t</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">eyJraWQiOi...</span><span class="dl">'</span><span class="p">;</span>   <span class="c1">// tu accessToken</span>
+<span class="nx">JSON</span><span class="p">.</span><span class="nf">parse</span><span class="p">(</span><span class="nf">atob</span><span class="p">(</span><span class="nx">t</span><span class="p">.</span><span class="nf">split</span><span class="p">(</span><span class="dl">'</span><span class="s1">.</span><span class="dl">'</span><span class="p">)[</span><span class="mi">1</span><span class="p">].</span><span class="nf">replace</span><span class="p">(</span><span class="sr">/-/g</span><span class="p">,</span> <span class="dl">'</span><span class="s1">+</span><span class="dl">'</span><span class="p">).</span><span class="nf">replace</span><span class="p">(</span><span class="sr">/_/g</span><span class="p">,</span> <span class="dl">'</span><span class="s1">/</span><span class="dl">'</span><span class="p">)))</span>
+</code></pre></div></div>
+<p>Debes ver <code>{sub: 'vendedor', tipo: 'access', realm_access: {roles: ['VENDEDOR']}, iss: 'sales-backend', exp: …, iat: …, nombre: 'Valeria Vendedora', email: 'vendedor@minimarket.pe'}</code>, con <code>exp - iat = 900</code>. Eso es lo que <code>decodificarJwt</code> le entrega al <code>AuthService</code>. (Si <code>atob</code> se queja del relleno, agrega <code>=</code> al final hasta que la longitud sea múltiplo de 4: es justo lo que hace <code>relleno</code> en <code>jwt.ts</code>.)</p>
+</blockquote>
+<h3>Bloque B · <code>AuthService</code>: la sesión como signals</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B1.</strong> <code>core/auth/auth-service.ts</code>. Lee los comentarios: explican las decisiones de diseño.</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/**
+ * Dónde se guardan los tokens para sobrevivir a una recarga (F5).
+ *
+ * sessionStorage (elegido) vs localStorage: los dos los puede leer cualquier JavaScript de la página,
+ * así que ante un XSS ambos se pueden robar. La diferencia es CUÁNTO dura el daño:
+ * - sessionStorage es por pestaña y se borra al cerrarla: el refreshToken no queda en el disco
+ *   días después, y otra persona que use la PC no hereda la sesión. A cambio, cada pestaña nueva
+ *   pide login otra vez.
+ * - localStorage comparte la sesión entre pestañas y sobrevive al cierre del navegador (cómodo, pero el
+ *   refreshToken de 8 h queda guardado mucho más tiempo).
+ * Lo más seguro sería una cookie HttpOnly + Secure + SameSite para el refreshToken (JavaScript no la
+ * puede leer), pero eso exige cambios en el backend (CSRF, cookie en /auth/refresh).
+ */</span>
+<span class="kd">const</span> <span class="nx">ALMACEN</span><span class="p">:</span> <span class="nx">Storage</span> <span class="o">=</span> <span class="nx">sessionStorage</span><span class="p">;</span>
+<span class="kd">const</span> <span class="nx">CLAVE_ACCESS</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">sales.accessToken</span><span class="dl">'</span><span class="p">;</span>
+<span class="kd">const</span> <span class="nx">CLAVE_REFRESH</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">sales.refreshToken</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="cm">/** Margen para considerar vencido el accessToken antes de su exp real (renovación anticipada). */</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">MARGEN_VENCIMIENTO_SEGUNDOS</span> <span class="o">=</span> <span class="mi">10</span><span class="p">;</span>
+
+<span class="cm">/**
+ * Estado de la sesión con signals. El usuario y sus roles NO se guardan aparte: se calculan
+ * (computed) a partir de los claims del accessToken, así siempre coinciden con el token vigente.
+ */</span>
+<span class="p">@</span><span class="nd">Injectable</span><span class="p">({</span> <span class="na">providedIn</span><span class="p">:</span> <span class="dl">'</span><span class="s1">root</span><span class="dl">'</span> <span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">AuthService</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">http</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">HttpClient</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">api</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">ApiService</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">router</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">Router</span><span class="p">);</span>
+
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">token</span> <span class="o">=</span> <span class="nx">signal</span><span class="o">&lt;</span><span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span><span class="o">&gt;</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+  <span class="k">private</span> <span class="nx">refreshToken</span><span class="p">:</span> <span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span> <span class="o">=</span> <span class="kc">null</span><span class="p">;</span>
+  <span class="cm">/** Renovación en curso: si llegan varios 401 a la vez, todos esperan ESTA misma petición. */</span>
+  <span class="k">private</span> <span class="nx">refrescoEnCurso</span><span class="p">:</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="kr">string</span><span class="o">&gt;</span> <span class="o">|</span> <span class="kc">null</span> <span class="o">=</span> <span class="kc">null</span><span class="p">;</span>
+
+  <span class="k">readonly</span> <span class="nx">accessToken</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">token</span><span class="p">.</span><span class="nf">asReadonly</span><span class="p">();</span>
+
+  <span class="k">readonly</span> <span class="nx">usuario</span> <span class="o">=</span> <span class="nx">computed</span><span class="o">&lt;</span><span class="nx">UsuarioSesion</span> <span class="o">|</span> <span class="kc">null</span><span class="o">&gt;</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="nx">token</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nf">token</span><span class="p">();</span>
+    <span class="kd">const</span> <span class="nx">claims</span> <span class="o">=</span> <span class="nx">token</span> <span class="p">?</span> <span class="nf">decodificarJwt</span><span class="p">(</span><span class="nx">token</span><span class="p">)</span> <span class="p">:</span> <span class="kc">null</span><span class="p">;</span>
+    <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="nx">claims</span><span class="p">)</span> <span class="p">{</span>
+      <span class="k">return</span> <span class="kc">null</span><span class="p">;</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="p">{</span>
+      <span class="na">username</span><span class="p">:</span> <span class="nx">claims</span><span class="p">.</span><span class="nx">sub</span><span class="p">,</span>
+      <span class="na">nombre</span><span class="p">:</span> <span class="nx">claims</span><span class="p">.</span><span class="nx">nombre</span> <span class="o">??</span> <span class="nx">claims</span><span class="p">.</span><span class="nx">sub</span><span class="p">,</span>
+      <span class="na">email</span><span class="p">:</span> <span class="nx">claims</span><span class="p">.</span><span class="nx">email</span> <span class="o">??</span> <span class="dl">''</span><span class="p">,</span>
+      <span class="na">roles</span><span class="p">:</span> <span class="nx">claims</span><span class="p">.</span><span class="nx">realm_access</span><span class="p">?.</span><span class="nx">roles</span> <span class="o">??</span> <span class="p">[],</span>
+    <span class="p">};</span>
+  <span class="p">});</span>
+
+  <span class="k">readonly</span> <span class="nx">roles</span> <span class="o">=</span> <span class="nx">computed</span><span class="o">&lt;</span><span class="nx">Rol</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">usuario</span><span class="p">()?.</span><span class="nx">roles</span> <span class="o">??</span> <span class="p">[]);</span>
+
+  <span class="cm">/** Hay sesión mientras tengamos tokens; si el access venció, el interceptor lo renueva. */</span>
+  <span class="k">readonly</span> <span class="nx">autenticado</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">usuario</span><span class="p">()</span> <span class="o">!==</span> <span class="kc">null</span><span class="p">);</span>
+
+  <span class="nf">constructor</span><span class="p">()</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nf">restaurarSesion</span><span class="p">();</span>
+  <span class="p">}</span>
+
+  <span class="nf">login</span><span class="p">(</span><span class="nx">credenciales</span><span class="p">:</span> <span class="nx">LoginRequest</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">UsuarioSesion</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="nx">post</span><span class="o">&lt;</span><span class="nx">TokenResponse</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">api</span><span class="p">.</span><span class="nf">url</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/v1/auth/login</span><span class="dl">'</span><span class="p">),</span> <span class="nx">credenciales</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+      <span class="nf">tap</span><span class="p">((</span><span class="nx">respuesta</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">guardar</span><span class="p">(</span><span class="nx">respuesta</span><span class="p">)),</span>
+      <span class="nf">map</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">usuario</span><span class="p">()</span><span class="o">!</span><span class="p">),</span>
+    <span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="cm">/**
+   * Pide un accessToken nuevo con el refreshToken. Si ya hay una renovación en vuelo, devuelve la
+   * MISMA (shareReplay): 5 peticiones con 401 al mismo tiempo provocan un solo POST /auth/refresh.
+   */</span>
+  <span class="nf">refrescar</span><span class="p">():</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="kr">string</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">refreshToken</span><span class="p">)</span> <span class="p">{</span>
+      <span class="k">return</span> <span class="nf">throwError</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">new</span> <span class="nc">Error</span><span class="p">(</span><span class="dl">'</span><span class="s1">No hay refreshToken: inicia sesión.</span><span class="dl">'</span><span class="p">));</span>
+    <span class="p">}</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">refrescoEnCurso</span> <span class="o">??=</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span>
+      <span class="p">.</span><span class="nx">post</span><span class="o">&lt;</span><span class="nx">TokenResponse</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">api</span><span class="p">.</span><span class="nf">url</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/v1/auth/refresh</span><span class="dl">'</span><span class="p">),</span> <span class="p">{</span>
+        <span class="na">refreshToken</span><span class="p">:</span> <span class="k">this</span><span class="p">.</span><span class="nx">refreshToken</span><span class="p">,</span>
+      <span class="p">})</span>
+      <span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+        <span class="nf">tap</span><span class="p">((</span><span class="nx">respuesta</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">guardar</span><span class="p">(</span><span class="nx">respuesta</span><span class="p">)),</span>
+        <span class="nf">map</span><span class="p">((</span><span class="nx">respuesta</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">respuesta</span><span class="p">.</span><span class="nx">accessToken</span><span class="p">),</span>
+        <span class="nf">finalize</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">refrescoEnCurso</span> <span class="o">=</span> <span class="kc">null</span><span class="p">)),</span>
+        <span class="nf">shareReplay</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span>
+      <span class="p">);</span>
+    <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">refrescoEnCurso</span><span class="p">;</span>
+  <span class="p">}</span>
+
+  <span class="cm">/** ¿Se puede intentar renovar? (hay refreshToken y no ha vencido). */</span>
+  <span class="nf">puedeRefrescar</span><span class="p">():</span> <span class="nx">boolean</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="o">!</span><span class="nf">tokenVencido</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">refreshToken</span><span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="cm">/** ¿El accessToken actual venció (o está por vencer)? Lee el claim exp. */</span>
+  <span class="nf">accessTokenVencido</span><span class="p">():</span> <span class="nx">boolean</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="nf">tokenVencido</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nf">token</span><span class="p">(),</span> <span class="nx">MARGEN_VENCIMIENTO_SEGUNDOS</span><span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="cm">/** true si el usuario tiene AL MENOS UNO de los roles indicados. Lee un signal: sirve en computed(). */</span>
+  <span class="nf">tieneRol</span><span class="p">(...</span><span class="nx">roles</span><span class="p">:</span> <span class="k">readonly</span> <span class="nx">Rol</span><span class="p">[]):</span> <span class="nx">boolean</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="nx">mios</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nf">roles</span><span class="p">();</span>
+    <span class="k">return</span> <span class="nx">roles</span><span class="p">.</span><span class="nf">some</span><span class="p">((</span><span class="nx">rol</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">mios</span><span class="p">.</span><span class="nf">includes</span><span class="p">(</span><span class="nx">rol</span><span class="p">));</span>
+  <span class="p">}</span>
+
+  <span class="cm">/**
+   * Cierra la sesión EN ESTE NAVEGADOR y va a /login. Con JWT sin estado el backend no "olvida" el
+   * token: sigue siendo válido hasta su exp. Por eso el accessToken dura poco (15 min).
+   */</span>
+  <span class="nf">logout</span><span class="p">(</span><span class="nx">returnUrl</span><span class="p">?:</span> <span class="kr">string</span><span class="p">):</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nf">limpiar</span><span class="p">();</span>
+    <span class="kd">const</span> <span class="nx">queryParams</span> <span class="o">=</span>
+      <span class="nx">returnUrl</span> <span class="o">&amp;&amp;</span> <span class="nx">returnUrl</span> <span class="o">!==</span> <span class="dl">'</span><span class="s1">/</span><span class="dl">'</span> <span class="o">&amp;&amp;</span> <span class="o">!</span><span class="nx">returnUrl</span><span class="p">.</span><span class="nf">startsWith</span><span class="p">(</span><span class="dl">'</span><span class="s1">/login</span><span class="dl">'</span><span class="p">)</span> <span class="p">?</span> <span class="p">{</span> <span class="nx">returnUrl</span> <span class="p">}</span> <span class="p">:</span> <span class="p">{};</span>
+    <span class="k">void</span> <span class="k">this</span><span class="p">.</span><span class="nx">router</span><span class="p">.</span><span class="nf">navigate</span><span class="p">([</span><span class="dl">'</span><span class="s1">/login</span><span class="dl">'</span><span class="p">],</span> <span class="p">{</span> <span class="nx">queryParams</span> <span class="p">});</span>
+  <span class="p">}</span>
+
+  <span class="k">private</span> <span class="nf">guardar</span><span class="p">(</span><span class="nx">respuesta</span><span class="p">:</span> <span class="nx">TokenResponse</span><span class="p">):</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">refreshToken</span> <span class="o">=</span> <span class="nx">respuesta</span><span class="p">.</span><span class="nx">refreshToken</span><span class="p">;</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">token</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="nx">respuesta</span><span class="p">.</span><span class="nx">accessToken</span><span class="p">);</span>
+    <span class="nx">ALMACEN</span><span class="p">.</span><span class="nf">setItem</span><span class="p">(</span><span class="nx">CLAVE_ACCESS</span><span class="p">,</span> <span class="nx">respuesta</span><span class="p">.</span><span class="nx">accessToken</span><span class="p">);</span>
+    <span class="nx">ALMACEN</span><span class="p">.</span><span class="nf">setItem</span><span class="p">(</span><span class="nx">CLAVE_REFRESH</span><span class="p">,</span> <span class="nx">respuesta</span><span class="p">.</span><span class="nx">refreshToken</span><span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="k">private</span> <span class="nf">limpiar</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">refreshToken</span> <span class="o">=</span> <span class="kc">null</span><span class="p">;</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">refrescoEnCurso</span> <span class="o">=</span> <span class="kc">null</span><span class="p">;</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">token</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+    <span class="nx">ALMACEN</span><span class="p">.</span><span class="nf">removeItem</span><span class="p">(</span><span class="nx">CLAVE_ACCESS</span><span class="p">);</span>
+    <span class="nx">ALMACEN</span><span class="p">.</span><span class="nf">removeItem</span><span class="p">(</span><span class="nx">CLAVE_REFRESH</span><span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="cm">/**
+   * Al recargar la página: si el refreshToken sigue vigente, se recupera la sesión (aunque el access
+   * ya haya vencido: la primera petición lo renovará). Si no, se borra todo.
+   */</span>
+  <span class="k">private</span> <span class="nf">restaurarSesion</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="nx">access</span> <span class="o">=</span> <span class="nx">ALMACEN</span><span class="p">.</span><span class="nf">getItem</span><span class="p">(</span><span class="nx">CLAVE_ACCESS</span><span class="p">);</span>
+    <span class="kd">const</span> <span class="nx">refresh</span> <span class="o">=</span> <span class="nx">ALMACEN</span><span class="p">.</span><span class="nf">getItem</span><span class="p">(</span><span class="nx">CLAVE_REFRESH</span><span class="p">);</span>
+    <span class="k">if </span><span class="p">(</span><span class="nx">access</span> <span class="o">&amp;&amp;</span> <span class="nx">refresh</span> <span class="o">&amp;&amp;</span> <span class="o">!</span><span class="nf">tokenVencido</span><span class="p">(</span><span class="nx">refresh</span><span class="p">)</span> <span class="o">&amp;&amp;</span> <span class="nf">decodificarJwt</span><span class="p">(</span><span class="nx">access</span><span class="p">))</span> <span class="p">{</span>
+      <span class="k">this</span><span class="p">.</span><span class="nx">refreshToken</span> <span class="o">=</span> <span class="nx">refresh</span><span class="p">;</span>
+      <span class="k">this</span><span class="p">.</span><span class="nx">token</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="nx">access</span><span class="p">);</span>
+    <span class="p">}</span> <span class="k">else</span> <span class="p">{</span>
+      <span class="k">this</span><span class="p">.</span><span class="nf">limpiar</span><span class="p">();</span>
+    <span class="p">}</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p>Tres detalles que conviene notar:</p>
+<ul>
+<li><strong><code>asReadonly()</code></strong>: afuera nadie puede hacer <code>auth.accessToken.set(...)</code>. El único que escribe es el propio servicio (<code>guardar</code> y <code>limpiar</code>).</li>
+<li><strong>El orden de <code>finalize</code> y <code>shareReplay(1)</code></strong>: <code>finalize</code> va <strong>antes</strong> de <code>shareReplay</code>, así que corre <strong>una vez</strong>, cuando la petición compartida termina (bien o mal), y deja <code>refrescoEnCurso = null</code> para la próxima renovación.</li>
+<li><strong>El refreshToken no es un signal</strong>: nada en la pantalla depende de él. Solo se usa para pedir tokens nuevos.</li>
+</ul>
+</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+<strong>Logout con JWT sin estado.</strong> &quot;Salir&quot; borra los tokens <strong>de este navegador</strong>, nada más. El backend no tiene <code>/auth/logout</code> ni lista de revocados (eso fue el reto 🥇 de la semana 10), así que un accessToken copiado antes del logout <strong>sigue sirviendo hasta su <code>exp</code></strong>. Por eso dura 15 minutos y no 8 horas.</p>
+</blockquote>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control B.</strong> <code>auth-service.spec.ts</code> de la rama trae 7 pruebas: arranca sin sesión; <code>login</code> hace <code>POST /auth/login</code>, guarda los tokens y expone usuario y roles (de los claims); restaura la sesión al recargar; con el access vencido pero el refresh vigente, restaura y marca el access como vencido; <strong>no</strong> restaura si el refreshToken venció; <code>refrescar</code> comparte <strong>una</strong> petición entre llamadas simultáneas; y <code>logout</code> borra la sesión y navega a <code>/login</code> con <code>returnUrl</code>.</p>
+</blockquote>
+<h3>Bloque C · <code>authInterceptor</code>: Bearer, refresh y reintento</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C1.</strong> <code>core/interceptors/auth-interceptor.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/** Rutas que NO llevan Authorization: el login no tiene token aún y el refresh manda el suyo en el cuerpo. */</span>
+<span class="kd">const</span> <span class="nx">SIN_TOKEN</span> <span class="o">=</span> <span class="p">[</span><span class="dl">'</span><span class="s1">/api/v1/auth/login</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">/api/v1/auth/refresh</span><span class="dl">'</span><span class="p">];</span>
+
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">MENSAJE_SIN_PERMISO</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">No tienes permiso para realizar esta operación.</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">MENSAJE_SESION_EXPIRADA</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">Tu sesión expiró. Vuelve a iniciar sesión.</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="kd">function</span> <span class="nf">necesitaToken</span><span class="p">(</span><span class="nx">req</span><span class="p">:</span> <span class="nx">HttpRequest</span><span class="o">&lt;</span><span class="nx">unknown</span><span class="o">&gt;</span><span class="p">):</span> <span class="nx">boolean</span> <span class="p">{</span>
+  <span class="c1">// Solo a NUESTRO backend: el token no debe viajar a otros dominios (CDN, APIs de terceros).</span>
+  <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="nx">req</span><span class="p">.</span><span class="nx">url</span><span class="p">.</span><span class="nf">startsWith</span><span class="p">(</span><span class="nx">environment</span><span class="p">.</span><span class="nx">apiBaseUrl</span><span class="p">))</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="kc">false</span><span class="p">;</span>
+  <span class="p">}</span>
+  <span class="kd">const</span> <span class="nx">ruta</span> <span class="o">=</span> <span class="nx">req</span><span class="p">.</span><span class="nx">url</span><span class="p">.</span><span class="nf">slice</span><span class="p">(</span><span class="nx">environment</span><span class="p">.</span><span class="nx">apiBaseUrl</span><span class="p">.</span><span class="nx">length</span><span class="p">).</span><span class="nf">split</span><span class="p">(</span><span class="dl">'</span><span class="s1">?</span><span class="dl">'</span><span class="p">)[</span><span class="mi">0</span><span class="p">];</span>
+  <span class="k">return</span> <span class="o">!</span><span class="nx">SIN_TOKEN</span><span class="p">.</span><span class="nf">includes</span><span class="p">(</span><span class="nx">ruta</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/**
+ * 1. Agrega `Authorization: Bearer &lt;accessToken&gt;`.
+ * 2. Si el accessToken ya venció (claim exp), lo renueva ANTES de enviar (ahorra un 401).
+ * 3. Si igual llega un 401, renueva UNA vez y reintenta; si la renovación falla, cierra la sesión y
+ *    manda a /login?returnUrl=&lt;pantalla actual&gt;.
+ * 4. 403 = con sesión pero sin el rol: avisa "No tienes permiso…" (la pantalla recibe el error igual).
+ */</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">authInterceptor</span><span class="p">:</span> <span class="nx">HttpInterceptorFn</span> <span class="o">=</span> <span class="p">(</span><span class="nx">req</span><span class="p">,</span> <span class="nx">next</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="nf">necesitaToken</span><span class="p">(</span><span class="nx">req</span><span class="p">))</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="nf">next</span><span class="p">(</span><span class="nx">req</span><span class="p">);</span>
+  <span class="p">}</span>
+  <span class="kd">const</span> <span class="nx">auth</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">AuthService</span><span class="p">);</span>
+  <span class="kd">const</span> <span class="nx">router</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">Router</span><span class="p">);</span>
+  <span class="kd">const</span> <span class="nx">notificacion</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">NotificacionService</span><span class="p">);</span>
+  <span class="kd">let</span> <span class="nx">renovado</span> <span class="o">=</span> <span class="kc">false</span><span class="p">;</span>
+
+  <span class="kd">const</span> <span class="nx">enviar</span> <span class="o">=</span> <span class="p">(</span><span class="na">token</span><span class="p">:</span> <span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span><span class="p">)</span> <span class="o">=&gt;</span>
+    <span class="nf">next</span><span class="p">(</span><span class="nx">token</span> <span class="p">?</span> <span class="nx">req</span><span class="p">.</span><span class="nf">clone</span><span class="p">({</span> <span class="na">setHeaders</span><span class="p">:</span> <span class="p">{</span> <span class="na">Authorization</span><span class="p">:</span> <span class="s2">`Bearer </span><span class="p">${</span><span class="nx">token</span><span class="p">}</span><span class="s2">`</span> <span class="p">}</span> <span class="p">})</span> <span class="p">:</span> <span class="nx">req</span><span class="p">);</span>
+
+  <span class="kd">const</span> <span class="nx">renovarYEnviar</span> <span class="o">=</span> <span class="p">():</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">HttpEvent</span><span class="o">&lt;</span><span class="nx">unknown</span><span class="o">&gt;&gt;</span> <span class="o">=&gt;</span> <span class="p">{</span>
+    <span class="nx">renovado</span> <span class="o">=</span> <span class="kc">true</span><span class="p">;</span>
+    <span class="k">return</span> <span class="nx">auth</span><span class="p">.</span><span class="nf">refrescar</span><span class="p">().</span><span class="nf">pipe</span><span class="p">(</span><span class="nf">switchMap</span><span class="p">((</span><span class="nx">nuevo</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nf">enviar</span><span class="p">(</span><span class="nx">nuevo</span><span class="p">)));</span>
+  <span class="p">};</span>
+
+  <span class="kd">const</span> <span class="nx">primerIntento</span> <span class="o">=</span>
+    <span class="nx">auth</span><span class="p">.</span><span class="nf">accessToken</span><span class="p">()</span> <span class="o">&amp;&amp;</span> <span class="nx">auth</span><span class="p">.</span><span class="nf">accessTokenVencido</span><span class="p">()</span> <span class="o">&amp;&amp;</span> <span class="nx">auth</span><span class="p">.</span><span class="nf">puedeRefrescar</span><span class="p">()</span>
+      <span class="p">?</span> <span class="nf">renovarYEnviar</span><span class="p">()</span>
+      <span class="p">:</span> <span class="nf">enviar</span><span class="p">(</span><span class="nx">auth</span><span class="p">.</span><span class="nf">accessToken</span><span class="p">());</span>
+
+  <span class="c1">// Una sola función para los errores del primer intento, del refresh y del reintento. (Ojo: catchError</span>
+  <span class="c1">// NO atrapa los errores del observable que él mismo devuelve; por eso el reintento se encadena con</span>
+  <span class="c1">// su propio catchError(manejarError).)</span>
+  <span class="kd">const</span> <span class="nx">manejarError</span> <span class="o">=</span> <span class="p">(</span><span class="na">err</span><span class="p">:</span> <span class="nx">unknown</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">HttpEvent</span><span class="o">&lt;</span><span class="nx">unknown</span><span class="o">&gt;&gt;</span> <span class="o">=&gt;</span> <span class="p">{</span>
+    <span class="k">if </span><span class="p">(</span><span class="nx">err</span> <span class="k">instanceof</span> <span class="nx">HttpErrorResponse</span> <span class="o">&amp;&amp;</span> <span class="nx">err</span><span class="p">.</span><span class="nx">status</span> <span class="o">===</span> <span class="mi">401</span><span class="p">)</span> <span class="p">{</span>
+      <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="nx">renovado</span> <span class="o">&amp;&amp;</span> <span class="nx">auth</span><span class="p">.</span><span class="nf">puedeRefrescar</span><span class="p">())</span> <span class="p">{</span>
+        <span class="k">return</span> <span class="nf">renovarYEnviar</span><span class="p">().</span><span class="nf">pipe</span><span class="p">(</span><span class="nf">catchError</span><span class="p">(</span><span class="nx">manejarError</span><span class="p">));</span> <span class="c1">// un solo reintento</span>
+      <span class="p">}</span>
+      <span class="c1">// Sin refreshToken, refreshToken rechazado o el reintento también dio 401: fin de la sesión.</span>
+      <span class="k">if </span><span class="p">(</span><span class="nx">auth</span><span class="p">.</span><span class="nf">autenticado</span><span class="p">())</span> <span class="p">{</span>
+        <span class="nx">notificacion</span><span class="p">.</span><span class="nf">error</span><span class="p">(</span><span class="nx">MENSAJE_SESION_EXPIRADA</span><span class="p">);</span>
+      <span class="p">}</span>
+      <span class="nx">auth</span><span class="p">.</span><span class="nf">logout</span><span class="p">(</span><span class="nx">router</span><span class="p">.</span><span class="nx">url</span><span class="p">);</span>
+    <span class="p">}</span> <span class="k">else</span> <span class="k">if </span><span class="p">(</span><span class="nx">err</span> <span class="k">instanceof</span> <span class="nx">HttpErrorResponse</span> <span class="o">&amp;&amp;</span> <span class="nx">err</span><span class="p">.</span><span class="nx">status</span> <span class="o">===</span> <span class="mi">403</span><span class="p">)</span> <span class="p">{</span>
+      <span class="nx">notificacion</span><span class="p">.</span><span class="nf">error</span><span class="p">(</span><span class="nx">MENSAJE_SIN_PERMISO</span><span class="p">);</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="nf">throwError</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="nx">err</span><span class="p">);</span>
+  <span class="p">};</span>
+
+  <span class="k">return</span> <span class="nx">primerIntento</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span><span class="nf">catchError</span><span class="p">(</span><span class="nx">manejarError</span><span class="p">));</span>
+<span class="p">};</span>
+</code></pre></div></div>
+<p>Recórrelo con estas situaciones:</p>
+<table>
+<thead>
+<tr>
+<th>Situación</th>
+<th>Qué hace el código</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Petición a otro dominio (un CDN, una API de terceros)</td>
+<td><code>necesitaToken</code> = <code>false</code> → <code>next(req)</code> sin tocar nada</td>
+</tr>
+<tr>
+<td><code>POST /api/v1/auth/login</code> o <code>/auth/refresh</code></td>
+<td>Igual: sin Bearer. El login no tiene token y el refresh manda el suyo en el cuerpo</td>
+</tr>
+<tr>
+<td>Token vigente</td>
+<td><code>enviar(token)</code> con <code>req.clone({ setHeaders })</code>. Las peticiones son <strong>inmutables</strong>: siempre se clona</td>
+</tr>
+<tr>
+<td>Faltan menos de 10 s para <code>exp</code></td>
+<td><code>primerIntento = renovarYEnviar()</code>: refresh <strong>antes</strong> de enviar</td>
+</tr>
+<tr>
+<td>401 y todavía no se renovó</td>
+<td><code>renovarYEnviar().pipe(catchError(manejarError))</code>: <strong>un</strong> reintento</td>
+</tr>
+<tr>
+<td>401 después de renovar (o el refresh dio 401)</td>
+<td><code>renovado === true</code> → aviso (solo si todavía había sesión), <code>logout(router.url)</code> y se re-lanza el error</td>
+</tr>
+<tr>
+<td>403</td>
+<td>Aviso <em>&quot;No tienes permiso…&quot;</em>, <strong>sin</strong> logout (volver a iniciar sesión no arregla nada), y se re-lanza el error para que la pantalla muestre el mensaje del backend</td>
+</tr>
+</tbody>
+</table>
+<p><code>if (auth.autenticado())</code> evita repetir el aviso cuando varias peticiones fallan juntas: la primera hace logout y avisa; las demás ya ven <code>autenticado() === false</code> (sí repiten el <code>navigate</code> a <code>/login</code>, lo que es inofensivo).</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C2.</strong> Registra el interceptor <strong>en medio</strong> de los dos que ya tenías (<code>app.config.ts</code>):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="nf">provideRouter</span><span class="p">(</span><span class="nx">routes</span><span class="p">,</span> <span class="nf">withComponentInputBinding</span><span class="p">()),</span>
+<span class="c1">// Orden de ida (petición): traceId -&gt; auth -&gt; error -&gt; backend; la respuesta vuelve al revés.</span>
+<span class="c1">// - traceId primero: el reintento tras un refresh sale con el MISMO X-Trace-ID (una operación).</span>
+<span class="c1">// - auth antes que error: auth envuelve a error, así que error ve CADA respuesta real del backend</span>
+<span class="c1">//   (también la del reintento) y sigue avisando solo 0/5xx; los 401/403 los decide auth.</span>
+<span class="nf">provideHttpClient</span><span class="p">(</span><span class="nf">withInterceptors</span><span class="p">([</span><span class="nx">traceIdInterceptor</span><span class="p">,</span> <span class="nx">authInterceptor</span><span class="p">,</span> <span class="nx">errorInterceptor</span><span class="p">])),</span>
+</code></pre></div></div>
+<p><code>withComponentInputBinding()</code> ya estaba (para el <code>:id</code> de las rutas). Hoy, además, le entrega el <code>?returnUrl=</code> al login como <code>input()</code>.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control C.</strong> Todavía no hay login, pero ya puedes probar el interceptor (la rama trae <code>auth-interceptor.spec.ts</code> con 8 pruebas). La más importante es la del refresh compartido: <code>expectOne</code> <strong>falla si hubo más de un refresh</strong>.</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="nf">it</span><span class="p">(</span><span class="dl">'</span><span class="s1">tres 401 simultáneos provocan UN solo refresh y tres reintentos</span><span class="dl">'</span><span class="p">,</span> <span class="k">async </span><span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="k">await</span> <span class="nf">iniciar</span><span class="p">();</span>
+  <span class="nx">http</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s2">`</span><span class="p">${</span><span class="nx">PRODUCTOS</span><span class="p">}</span><span class="s2">?a`</span><span class="p">).</span><span class="nf">subscribe</span><span class="p">();</span>
+  <span class="nx">http</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s2">`</span><span class="p">${</span><span class="nx">PRODUCTOS</span><span class="p">}</span><span class="s2">?b`</span><span class="p">).</span><span class="nf">subscribe</span><span class="p">();</span>
+  <span class="nx">http</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="s2">`</span><span class="p">${</span><span class="nx">PRODUCTOS</span><span class="p">}</span><span class="s2">?c`</span><span class="p">).</span><span class="nf">subscribe</span><span class="p">();</span>
+  <span class="k">for </span><span class="p">(</span><span class="kd">const</span> <span class="nx">q</span> <span class="k">of</span> <span class="p">[</span><span class="dl">'</span><span class="s1">a</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">b</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">c</span><span class="dl">'</span><span class="p">])</span> <span class="nx">httpMock</span><span class="p">.</span><span class="nf">expectOne</span><span class="p">(</span><span class="s2">`</span><span class="p">${</span><span class="nx">PRODUCTOS</span><span class="p">}</span><span class="s2">?</span><span class="p">${</span><span class="nx">q</span><span class="p">}</span><span class="s2">`</span><span class="p">).</span><span class="nf">flush</span><span class="p">({},</span> <span class="nx">noAutorizado</span><span class="p">);</span>
+  <span class="nx">httpMock</span><span class="p">.</span><span class="nf">expectOne</span><span class="p">(</span><span class="nx">REFRESH</span><span class="p">).</span><span class="nf">flush</span><span class="p">(</span><span class="nf">tokens</span><span class="p">(</span><span class="nx">NUEVO</span><span class="p">));</span> <span class="c1">// expectOne: falla si hubo más de uno</span>
+  <span class="k">for </span><span class="p">(</span><span class="kd">const</span> <span class="nx">q</span> <span class="k">of</span> <span class="p">[</span><span class="dl">'</span><span class="s1">a</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">b</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">c</span><span class="dl">'</span><span class="p">])</span> <span class="p">{</span>
+    <span class="nf">expect</span><span class="p">(</span><span class="nx">httpMock</span><span class="p">.</span><span class="nf">expectOne</span><span class="p">(</span><span class="s2">`</span><span class="p">${</span><span class="nx">PRODUCTOS</span><span class="p">}</span><span class="s2">?</span><span class="p">${</span><span class="nx">q</span><span class="p">}</span><span class="s2">`</span><span class="p">).</span><span class="nx">request</span><span class="p">.</span><span class="nx">headers</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="dl">'</span><span class="s1">Authorization</span><span class="dl">'</span><span class="p">)).</span><span class="nf">toBe</span><span class="p">(</span><span class="s2">`Bearer </span><span class="p">${</span><span class="nx">NUEVO</span><span class="p">}</span><span class="s2">`</span><span class="p">);</span>
+  <span class="p">}</span>
+<span class="p">});</span>
+</code></pre></div></div>
+<p>Las otras siete: agrega Bearer a la API; <strong>no</strong> lo agrega en login, refresh ni a otro dominio; 401 → refresh → reintento; refresh fallido → logout, aviso y <code>/login?returnUrl=/ventas/7</code>; <strong>un solo</strong> reintento; renovación anticipada por <code>exp</code> (sin 401 de por medio); y 403 → aviso <strong>sin</strong> logout.</p>
+</blockquote>
+<h3>Bloque D · Guards y rutas con <code>data.roles</code></h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D1.</strong> <code>core/guards/auth-guard.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/**
+ * Solo deja entrar con sesión. Si no hay, devuelve un UrlTree a /login?returnUrl=&lt;a dónde iba&gt;:
+ * tras iniciar sesión, la pantalla de login vuelve ahí.
+ */</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">authGuard</span><span class="p">:</span> <span class="nx">CanActivateFn</span> <span class="o">=</span> <span class="p">(</span><span class="nx">_route</span><span class="p">,</span> <span class="nx">state</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">auth</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">AuthService</span><span class="p">);</span>
+  <span class="k">if </span><span class="p">(</span><span class="nx">auth</span><span class="p">.</span><span class="nf">autenticado</span><span class="p">())</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="kc">true</span><span class="p">;</span>
+  <span class="p">}</span>
+  <span class="k">return</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">Router</span><span class="p">).</span><span class="nf">createUrlTree</span><span class="p">([</span><span class="dl">'</span><span class="s1">/login</span><span class="dl">'</span><span class="p">],</span> <span class="p">{</span> <span class="na">queryParams</span><span class="p">:</span> <span class="p">{</span> <span class="na">returnUrl</span><span class="p">:</span> <span class="nx">state</span><span class="p">.</span><span class="nx">url</span> <span class="p">}</span> <span class="p">});</span>
+<span class="p">};</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D2.</strong> <code>core/guards/rol-guard.ts</code>. Un mismo guard sirve como <code>canActivate</code> y como <code>canActivateChild</code> (los dos reciben la ruta como primer argumento):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/**
+ * Lee `data: { roles: [...] }` de la ruta. Sin `roles` = cualquier usuario con sesión.
+ * Se registra como canActivateChild en la ruta del layout: así revisa TODAS las páginas hijas sin
+ * repetir el guard en cada una. OJO: esto solo oculta pantallas; quien protege los datos es el backend
+ * (un usuario puede llamar a la API con curl saltándose Angular).
+ */</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">rolGuard</span><span class="p">:</span> <span class="nx">CanActivateFn</span> <span class="o">&amp;</span> <span class="nx">CanActivateChildFn</span> <span class="o">=</span> <span class="p">(</span><span class="nx">route</span><span class="p">:</span> <span class="nx">ActivatedRouteSnapshot</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">roles</span> <span class="o">=</span> <span class="nx">route</span><span class="p">.</span><span class="nx">data</span><span class="p">[</span><span class="dl">'</span><span class="s1">roles</span><span class="dl">'</span><span class="p">]</span> <span class="kd">as </span><span class="k">readonly</span> <span class="nx">Rol</span><span class="p">[]</span> <span class="o">|</span> <span class="kc">undefined</span><span class="p">;</span>
+  <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="nx">roles</span><span class="p">?.</span><span class="nx">length</span> <span class="o">||</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">AuthService</span><span class="p">).</span><span class="nf">tieneRol</span><span class="p">(...</span><span class="nx">roles</span><span class="p">))</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="kc">true</span><span class="p">;</span>
+  <span class="p">}</span>
+  <span class="k">return</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">Router</span><span class="p">).</span><span class="nf">createUrlTree</span><span class="p">([</span><span class="dl">'</span><span class="s1">/sin-permiso</span><span class="dl">'</span><span class="p">]);</span>
+<span class="p">};</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D3.</strong> <code>app.routes.ts</code>: <code>/login</code> queda <strong>fuera</strong> del layout (pública), y el layout lleva los dos guards. Agrega <code>data.roles</code> a las rutas restringidas y la ruta <code>sin-permiso</code> (antes de <code>ventas/:id</code>):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">export</span> <span class="kd">const</span> <span class="nx">routes</span><span class="p">:</span> <span class="nx">Routes</span> <span class="o">=</span> <span class="p">[</span>
+  <span class="p">{</span>
+    <span class="na">path</span><span class="p">:</span> <span class="dl">'</span><span class="s1">login</span><span class="dl">'</span><span class="p">,</span>
+    <span class="na">title</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Iniciar sesión · Sistema de Ventas</span><span class="dl">'</span><span class="p">,</span>
+    <span class="na">loadComponent</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">./features/login/login</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">Login</span><span class="p">),</span>
+  <span class="p">},</span>
+  <span class="p">{</span>
+    <span class="na">path</span><span class="p">:</span> <span class="dl">''</span><span class="p">,</span>
+    <span class="na">loadComponent</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">./layout/layout</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">Layout</span><span class="p">),</span>
+    <span class="na">canActivate</span><span class="p">:</span> <span class="p">[</span><span class="nx">authGuard</span><span class="p">],</span>
+    <span class="na">canActivateChild</span><span class="p">:</span> <span class="p">[</span><span class="nx">rolGuard</span><span class="p">],</span>
+    <span class="na">children</span><span class="p">:</span> <span class="p">[</span>
+      <span class="p">{</span> <span class="na">path</span><span class="p">:</span> <span class="dl">''</span><span class="p">,</span> <span class="na">pathMatch</span><span class="p">:</span> <span class="dl">'</span><span class="s1">full</span><span class="dl">'</span><span class="p">,</span> <span class="na">redirectTo</span><span class="p">:</span> <span class="dl">'</span><span class="s1">inicio</span><span class="dl">'</span> <span class="p">},</span>
+      <span class="c1">// ... inicio, catalogo/categorias, catalogo/productos y ventas sin cambios (sin data.roles)</span>
+      <span class="p">{</span>
+        <span class="na">path</span><span class="p">:</span> <span class="dl">'</span><span class="s1">catalogo/categorias/nueva</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">data</span><span class="p">:</span> <span class="p">{</span> <span class="na">roles</span><span class="p">:</span> <span class="nx">SOLO_ADMIN</span> <span class="p">},</span>
+        <span class="na">title</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Nueva categoría · Sistema de Ventas</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">loadComponent</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span>
+          <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">./features/catalogo/categoria/categoria-form</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">CategoriaForm</span><span class="p">),</span>
+      <span class="p">},</span>
+      <span class="c1">// ... lo mismo (data: { roles: SOLO_ADMIN }) en catalogo/categorias/:id/editar,</span>
+      <span class="c1">//     catalogo/productos/nuevo y catalogo/productos/:id/editar</span>
+      <span class="p">{</span>
+        <span class="na">path</span><span class="p">:</span> <span class="dl">'</span><span class="s1">ventas/reporte</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">data</span><span class="p">:</span> <span class="p">{</span> <span class="na">roles</span><span class="p">:</span> <span class="nx">SUPERVISOR_O_ADMIN</span> <span class="p">},</span>
+        <span class="na">title</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Reporte de ventas · Sistema de Ventas</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">loadComponent</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">./features/ventas/venta-reporte</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">VentaReporte</span><span class="p">),</span>
+      <span class="p">},</span>
+      <span class="p">{</span>
+        <span class="na">path</span><span class="p">:</span> <span class="dl">'</span><span class="s1">sin-permiso</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">title</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Sin permiso · Sistema de Ventas</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">loadComponent</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">./features/sin-permiso/sin-permiso</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">SinPermiso</span><span class="p">),</span>
+      <span class="p">},</span>
+      <span class="p">{</span>
+        <span class="na">path</span><span class="p">:</span> <span class="dl">'</span><span class="s1">ventas/:id</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">title</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Detalle de venta · Sistema de Ventas</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">loadComponent</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">./features/ventas/venta-detalle</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">VentaDetalle</span><span class="p">),</span>
+      <span class="p">},</span>
+    <span class="p">],</span>
+  <span class="p">},</span>
+  <span class="p">{</span> <span class="na">path</span><span class="p">:</span> <span class="dl">'</span><span class="s1">**</span><span class="dl">'</span><span class="p">,</span> <span class="na">redirectTo</span><span class="p">:</span> <span class="dl">''</span> <span class="p">},</span>
+<span class="p">];</span>
+</code></pre></div></div>
+<p>Compara con la tabla de <code>SecurityConfig</code> de la semana 10: crear y editar en el catálogo es <strong>ADMIN</strong>, y el reporte es <strong>SUPERVISOR o ADMIN</strong> en los dos lados. <code>/ventas/nueva</code> no lleva roles porque <code>POST /api/v1/ventas</code> admite a los tres.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+<strong>¿Por qué <code>canActivateChild</code> y no un <code>rolGuard('ADMIN')</code> en cada ruta?</strong> Es la otra forma común (una <em>fábrica</em> de guards). Aquí los roles quedan como <strong>datos</strong> de la ruta y el guard se registra <strong>una sola vez</strong>: si mañana agregas una pantalla restringida, basta con ponerle <code>data: { roles }</code>. Con la fábrica, olvidarte del guard en una ruta nueva la deja abierta.</p>
+</blockquote>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control D.</strong> <code>guards.spec.ts</code> monta el mismo esquema de rutas con páginas vacías y prueba 5 casos: sin sesión → <code>/login?returnUrl=%2Fventas%2Freporte%3Fdesde%3D2026-12-01</code> (fíjate en que <strong>conserva el query string</strong>); con sesión y sin <code>data.roles</code> → pasa; VENDEDOR en <code>/ventas/reporte</code> → <code>/sin-permiso</code>; SUPERVISOR entra al reporte pero no a <code>/catalogo/productos/nuevo</code>; ADMIN entra a todo.</p>
+</blockquote>
+<h3>Bloque E · La pantalla de login y <code>/sin-permiso</code></h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E1.</strong> <code>features/login/login.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/** Solo se aceptan rutas internas ("/ventas"), nunca "https://otro-sitio" ni "//otro-sitio". */</span>
+<span class="k">export</span> <span class="kd">function</span> <span class="nf">destinoSeguro</span><span class="p">(</span><span class="nx">returnUrl</span><span class="p">:</span> <span class="kr">string</span> <span class="o">|</span> <span class="kc">undefined</span><span class="p">):</span> <span class="kr">string</span> <span class="p">{</span>
+  <span class="k">return</span> <span class="nx">returnUrl</span><span class="p">?.</span><span class="nf">startsWith</span><span class="p">(</span><span class="dl">'</span><span class="s1">/</span><span class="dl">'</span><span class="p">)</span> <span class="o">&amp;&amp;</span> <span class="o">!</span><span class="nx">returnUrl</span><span class="p">.</span><span class="nf">startsWith</span><span class="p">(</span><span class="dl">'</span><span class="s1">//</span><span class="dl">'</span><span class="p">)</span> <span class="p">?</span> <span class="nx">returnUrl</span> <span class="p">:</span> <span class="dl">'</span><span class="s1">/inicio</span><span class="dl">'</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-login</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">imports</span><span class="p">:</span> <span class="p">[</span><span class="nx">ReactiveFormsModule</span><span class="p">,</span> <span class="nx">MatCardModule</span><span class="p">,</span> <span class="nx">MatFormFieldModule</span><span class="p">,</span> <span class="nx">MatInputModule</span><span class="p">,</span>
+            <span class="nx">MatButtonModule</span><span class="p">,</span> <span class="nx">MatIconModule</span><span class="p">,</span> <span class="nx">MatProgressBarModule</span><span class="p">],</span>
+  <span class="na">templateUrl</span><span class="p">:</span> <span class="dl">'</span><span class="s1">./login.html</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">styleUrl</span><span class="p">:</span> <span class="dl">'</span><span class="s1">./login.css</span><span class="dl">'</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">Login</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">auth</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">AuthService</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">router</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">Router</span><span class="p">);</span>
+
+  <span class="cm">/** ?returnUrl=/ventas/reporte (withComponentInputBinding lo pasa como input). */</span>
+  <span class="k">readonly</span> <span class="nx">returnUrl</span> <span class="o">=</span> <span class="nx">input</span><span class="o">&lt;</span><span class="kr">string</span><span class="o">&gt;</span><span class="p">();</span>
+
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">form</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">NonNullableFormBuilder</span><span class="p">).</span><span class="nf">group</span><span class="p">({</span>
+    <span class="na">username</span><span class="p">:</span> <span class="p">[</span><span class="dl">''</span><span class="p">,</span> <span class="nx">Validators</span><span class="p">.</span><span class="nx">required</span><span class="p">],</span>
+    <span class="na">password</span><span class="p">:</span> <span class="p">[</span><span class="dl">''</span><span class="p">,</span> <span class="nx">Validators</span><span class="p">.</span><span class="nx">required</span><span class="p">],</span>
+  <span class="p">});</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">cargando</span> <span class="o">=</span> <span class="nf">signal</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">error</span> <span class="o">=</span> <span class="nx">signal</span><span class="o">&lt;</span><span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span><span class="o">&gt;</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">verPassword</span> <span class="o">=</span> <span class="nf">signal</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+
+  <span class="nf">ingresar</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">if </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">form</span><span class="p">.</span><span class="nx">invalid</span><span class="p">)</span> <span class="p">{</span>
+      <span class="k">this</span><span class="p">.</span><span class="nx">form</span><span class="p">.</span><span class="nf">markAllAsTouched</span><span class="p">();</span>
+      <span class="k">return</span><span class="p">;</span>
+    <span class="p">}</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">cargando</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">error</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">auth</span><span class="p">.</span><span class="nf">login</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">form</span><span class="p">.</span><span class="nf">getRawValue</span><span class="p">()).</span><span class="nf">subscribe</span><span class="p">({</span>
+      <span class="na">next</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">cargando</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+        <span class="k">void</span> <span class="k">this</span><span class="p">.</span><span class="nx">router</span><span class="p">.</span><span class="nf">navigateByUrl</span><span class="p">(</span><span class="nf">destinoSeguro</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nf">returnUrl</span><span class="p">()));</span>
+      <span class="p">},</span>
+      <span class="na">error</span><span class="p">:</span> <span class="p">(</span><span class="na">err</span><span class="p">:</span> <span class="nx">HttpErrorResponse</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+        <span class="c1">// 401 -&gt; "Usuario o contraseña incorrectos" (mensaje del backend); 0 -&gt; sin conexión.</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">error</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="nf">mensajeDeError</span><span class="p">(</span><span class="nx">err</span><span class="p">,</span> <span class="dl">'</span><span class="s1">No se pudo iniciar sesión.</span><span class="dl">'</span><span class="p">));</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">cargando</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+      <span class="p">},</span>
+    <span class="p">});</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E2.</strong> <code>features/login/login.html</code>. El formulario usa <code>autocomplete=&quot;username&quot;</code> y <code>&quot;current-password&quot;</code> para que el gestor de contraseñas del navegador funcione, y el botón del ojo tiene un <code>aria-label</code> que cambia:</p>
+<div class="language-html highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="html"><span class="nt">&lt;main</span> <span class="na">class=</span><span class="s">"fondo"</span><span class="nt">&gt;</span>
+  <span class="nt">&lt;mat-card</span> <span class="na">appearance=</span><span class="s">"outlined"</span> <span class="na">class=</span><span class="s">"tarjeta"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;mat-card-header&gt;</span>
+      <span class="nt">&lt;mat-icon</span> <span class="na">mat-card-avatar</span> <span class="na">class=</span><span class="s">"logo"</span><span class="nt">&gt;</span>storefront<span class="nt">&lt;/mat-icon&gt;</span>
+      <span class="nt">&lt;mat-card-title&gt;</span>Sistema de Ventas<span class="nt">&lt;/mat-card-title&gt;</span>
+      <span class="nt">&lt;mat-card-subtitle&gt;</span>Inicia sesión para continuar<span class="nt">&lt;/mat-card-subtitle&gt;</span>
+    <span class="nt">&lt;/mat-card-header&gt;</span>
+
+    @if (cargando()) {
+      <span class="nt">&lt;mat-progress-bar</span> <span class="na">mode=</span><span class="s">"indeterminate"</span> <span class="nt">/&gt;</span>
+    }
+
+    <span class="nt">&lt;form</span> <span class="na">[formGroup]=</span><span class="s">"form"</span> <span class="na">(ngSubmit)=</span><span class="s">"ingresar()"</span><span class="nt">&gt;</span>
+      <span class="nt">&lt;mat-card-content&gt;</span>
+        @if (error(); as mensaje) {
+          <span class="nt">&lt;p</span> <span class="na">class=</span><span class="s">"alerta-error"</span> <span class="na">role=</span><span class="s">"alert"</span><span class="nt">&gt;</span>{{ mensaje }}<span class="nt">&lt;/p&gt;</span>
+        }
+
+        <span class="nt">&lt;mat-form-field</span> <span class="na">appearance=</span><span class="s">"outline"</span><span class="nt">&gt;</span>
+          <span class="nt">&lt;mat-label&gt;</span>Usuario o correo<span class="nt">&lt;/mat-label&gt;</span>
+          <span class="nt">&lt;mat-icon</span> <span class="na">matPrefix</span><span class="nt">&gt;</span>person<span class="nt">&lt;/mat-icon&gt;</span>
+          <span class="nt">&lt;input</span> <span class="na">matInput</span> <span class="na">formControlName=</span><span class="s">"username"</span> <span class="na">autocomplete=</span><span class="s">"username"</span> <span class="nt">/&gt;</span>
+          <span class="nt">&lt;mat-error&gt;</span>Ingresa tu usuario o correo<span class="nt">&lt;/mat-error&gt;</span>
+        <span class="nt">&lt;/mat-form-field&gt;</span>
+
+        <span class="nt">&lt;mat-form-field</span> <span class="na">appearance=</span><span class="s">"outline"</span><span class="nt">&gt;</span>
+          <span class="nt">&lt;mat-label&gt;</span>Contraseña<span class="nt">&lt;/mat-label&gt;</span>
+          <span class="nt">&lt;mat-icon</span> <span class="na">matPrefix</span><span class="nt">&gt;</span>lock<span class="nt">&lt;/mat-icon&gt;</span>
+          <span class="nt">&lt;input</span>
+            <span class="na">matInput</span>
+            <span class="na">formControlName=</span><span class="s">"password"</span>
+            <span class="na">[type]=</span><span class="s">"verPassword() ? 'text' : 'password'"</span>
+            <span class="na">autocomplete=</span><span class="s">"current-password"</span>
+          <span class="nt">/&gt;</span>
+          <span class="nt">&lt;button</span>
+            <span class="na">matIconButton</span>
+            <span class="na">matSuffix</span>
+            <span class="na">type=</span><span class="s">"button"</span>
+            <span class="na">[attr.aria-label]=</span><span class="s">"verPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"</span>
+            <span class="na">(click)=</span><span class="s">"verPassword.set(!verPassword())"</span>
+          <span class="nt">&gt;</span>
+            <span class="nt">&lt;mat-icon&gt;</span>{{ verPassword() ? 'visibility_off' : 'visibility' }}<span class="nt">&lt;/mat-icon&gt;</span>
+          <span class="nt">&lt;/button&gt;</span>
+          <span class="nt">&lt;mat-error&gt;</span>Ingresa tu contraseña<span class="nt">&lt;/mat-error&gt;</span>
+        <span class="nt">&lt;/mat-form-field&gt;</span>
+      <span class="nt">&lt;/mat-card-content&gt;</span>
+
+      <span class="nt">&lt;mat-card-actions&gt;</span>
+        <span class="nt">&lt;button</span> <span class="na">matButton=</span><span class="s">"filled"</span> <span class="na">type=</span><span class="s">"submit"</span> <span class="na">class=</span><span class="s">"ingresar"</span> <span class="na">[disabled]=</span><span class="s">"cargando()"</span><span class="nt">&gt;</span>
+          {{ cargando() ? 'Ingresando…' : 'Ingresar' }}
+        <span class="nt">&lt;/button&gt;</span>
+      <span class="nt">&lt;/mat-card-actions&gt;</span>
+    <span class="nt">&lt;/form&gt;</span>
+  <span class="nt">&lt;/mat-card&gt;</span>
+<span class="nt">&lt;/main&gt;</span>
+</code></pre></div></div>
+<p>El CSS (<code>login.css</code>) centra la tarjeta (<code>display: grid; place-items: center</code>) con un ancho de <code>min(380px, 92vw)</code>. Cópialo de la rama.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E3.</strong> <code>features/sin-permiso/sin-permiso.ts</code>, el destino del <code>rolGuard</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/** Destino del rolGuard cuando el usuario tiene sesión pero no el rol que pide la ruta. */</span>
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-sin-permiso</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">imports</span><span class="p">:</span> <span class="p">[</span><span class="nx">RouterLink</span><span class="p">,</span> <span class="nx">MatButtonModule</span><span class="p">,</span> <span class="nx">MatIconModule</span><span class="p">],</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;h1&gt;&lt;mat-icon&gt;lock&lt;/mat-icon&gt; No tienes permiso&lt;/h1&gt;
+    &lt;p&gt;
+      No tienes permiso para entrar a esa pantalla. Si crees que es un error, pide a un
+      administrador que te asigne el rol correspondiente.
+    &lt;/p&gt;
+    &lt;a matButton="filled" routerLink="/inicio"&gt;Volver al inicio&lt;/a&gt;
+  `</span><span class="p">,</span>
+  <span class="na">styles</span><span class="p">:</span> <span class="s2">`h1 { display: flex; align-items: center; gap: 8px; }`</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">SinPermiso</span> <span class="p">{}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control E.</strong> Con los dos servidores arriba:</p>
+<ol>
+<li>Abre <a href="http://localhost:4200/ventas/reporte">http://localhost:4200/ventas/reporte</a>. La URL cambia a <strong><code>/login?returnUrl=%2Fventas%2Freporte</code></strong> y en Network <strong>no hay ninguna petición</strong> a <code>api/v1</code>: el <code>authGuard</code> cortó antes.</li>
+<li>Pulsa <strong>Ingresar</strong> con los campos vacíos: <em>&quot;Ingresa tu usuario o correo&quot;</em> e <em>&quot;Ingresa tu contraseña&quot;</em>, sin petición al backend.</li>
+<li><code>vendedor</code> con una contraseña equivocada: <code>POST /api/v1/auth/login</code> <strong>sin</strong> <code>Authorization</code> → <strong>401</strong>, y la alerta muestra el mensaje del backend.</li>
+</ol>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-11/02-login-401.png" alt="Pantalla de login con la alerta roja &quot;Usuario o contraseña incorrectos&quot;, el usuario &quot;vendedor&quot; escrito y la contraseña oculta" /></p>
+<ol start="4">
+<li><code>vendedor</code> / <code>vende123</code>: como el <code>returnUrl</code> era <code>/ventas/reporte</code>, terminas en <strong><code>/sin-permiso</code></strong>. ¡Es correcto! El <code>returnUrl</code> también pasa por los guards. En <strong>Application → Session storage → <a href="http://localhost:4200">http://localhost:4200</a></strong> verás <code>sales.accessToken</code> y <code>sales.refreshToken</code>.</li>
+</ol>
+</blockquote>
+<h3>Bloque F · Menú, barra de usuario y botones por rol</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F1.</strong> <code>core/auth/si-tiene-rol.ts</code>, la directiva estructural:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/**
+ * Directiva ESTRUCTURAL: muestra el elemento solo si el usuario tiene alguno de los roles.
+ *
+ *   &lt;button *siTieneRol="'ADMIN'"&gt;Eliminar&lt;/button&gt;
+ *   &lt;a *siTieneRol="['SUPERVISOR', 'ADMIN']"&gt;Reporte&lt;/a&gt;
+ *
+ * El `*` es azúcar: Angular envuelve el elemento en un &lt;ng-template&gt; y la directiva decide si crea
+ * la vista (createEmbeddedView) o la quita (clear). Como lee el signal de roles dentro de un effect,
+ * se actualiza sola al iniciar o cerrar sesión.
+ */</span>
+<span class="p">@</span><span class="nd">Directive</span><span class="p">({</span> <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">[siTieneRol]</span><span class="dl">'</span> <span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">SiTieneRol</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">auth</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">AuthService</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">plantilla</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">TemplateRef</span><span class="o">&lt;</span><span class="nx">unknown</span><span class="o">&gt;</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">contenedor</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">ViewContainerRef</span><span class="p">);</span>
+
+  <span class="k">readonly</span> <span class="nx">siTieneRol</span> <span class="o">=</span> <span class="nx">input</span><span class="p">.</span><span class="nx">required</span><span class="o">&lt;</span><span class="nx">Rol</span> <span class="o">|</span> <span class="k">readonly</span> <span class="nx">Rol</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">();</span>
+
+  <span class="k">private</span> <span class="nx">visible</span> <span class="o">=</span> <span class="kc">false</span><span class="p">;</span>
+
+  <span class="nf">constructor</span><span class="p">()</span> <span class="p">{</span>
+    <span class="nf">effect</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+      <span class="kd">const</span> <span class="nx">valor</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nf">siTieneRol</span><span class="p">();</span>
+      <span class="kd">const</span> <span class="na">roles</span><span class="p">:</span> <span class="k">readonly</span> <span class="nx">Rol</span><span class="p">[]</span> <span class="o">=</span> <span class="k">typeof</span> <span class="nx">valor</span> <span class="o">===</span> <span class="dl">'</span><span class="s1">string</span><span class="dl">'</span> <span class="p">?</span> <span class="p">[</span><span class="nx">valor</span><span class="p">]</span> <span class="p">:</span> <span class="nx">valor</span><span class="p">;</span>
+      <span class="kd">const</span> <span class="nx">debeVerse</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">auth</span><span class="p">.</span><span class="nf">tieneRol</span><span class="p">(...</span><span class="nx">roles</span><span class="p">);</span>
+      <span class="k">if </span><span class="p">(</span><span class="nx">debeVerse</span> <span class="o">&amp;&amp;</span> <span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">visible</span><span class="p">)</span> <span class="p">{</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">contenedor</span><span class="p">.</span><span class="nf">createEmbeddedView</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">plantilla</span><span class="p">);</span>
+      <span class="p">}</span> <span class="k">else</span> <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="nx">debeVerse</span> <span class="o">&amp;&amp;</span> <span class="k">this</span><span class="p">.</span><span class="nx">visible</span><span class="p">)</span> <span class="p">{</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">contenedor</span><span class="p">.</span><span class="nf">clear</span><span class="p">();</span>
+      <span class="p">}</span>
+      <span class="k">this</span><span class="p">.</span><span class="nx">visible</span> <span class="o">=</span> <span class="nx">debeVerse</span><span class="p">;</span>
+    <span class="p">});</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p>El campo <code>visible</code> evita crear la vista dos veces si el <code>effect</code> se vuelve a ejecutar sin que cambie el resultado.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F2.</strong> <code>layout/layout.ts</code>: el menú se filtra con un <code>computed</code>, y la barra muestra el nombre, los roles y el botón <strong>Salir</strong>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="kr">interface</span> <span class="nx">OpcionMenu</span> <span class="p">{</span>
+  <span class="nl">ruta</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">icono</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">texto</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="cm">/** Si se indica, la opción solo se ve con alguno de estos roles (mismo criterio que la ruta). */</span>
+  <span class="nl">roles</span><span class="p">?:</span> <span class="k">readonly</span> <span class="nx">Rol</span><span class="p">[];</span>
+<span class="p">}</span>
+
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">Layout</span> <span class="p">{</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">auth</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">AuthService</span><span class="p">);</span>
+  <span class="c1">// ...</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">opciones</span><span class="p">:</span> <span class="nx">OpcionMenu</span><span class="p">[]</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span> <span class="na">ruta</span><span class="p">:</span> <span class="dl">'</span><span class="s1">/inicio</span><span class="dl">'</span><span class="p">,</span> <span class="na">icono</span><span class="p">:</span> <span class="dl">'</span><span class="s1">home</span><span class="dl">'</span><span class="p">,</span> <span class="na">texto</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Inicio</span><span class="dl">'</span> <span class="p">},</span>
+    <span class="p">{</span> <span class="na">ruta</span><span class="p">:</span> <span class="dl">'</span><span class="s1">/catalogo/categorias</span><span class="dl">'</span><span class="p">,</span> <span class="na">icono</span><span class="p">:</span> <span class="dl">'</span><span class="s1">category</span><span class="dl">'</span><span class="p">,</span> <span class="na">texto</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Categorías</span><span class="dl">'</span> <span class="p">},</span>
+    <span class="p">{</span> <span class="na">ruta</span><span class="p">:</span> <span class="dl">'</span><span class="s1">/catalogo/productos</span><span class="dl">'</span><span class="p">,</span> <span class="na">icono</span><span class="p">:</span> <span class="dl">'</span><span class="s1">inventory_2</span><span class="dl">'</span><span class="p">,</span> <span class="na">texto</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Productos</span><span class="dl">'</span> <span class="p">},</span>
+    <span class="p">{</span> <span class="na">ruta</span><span class="p">:</span> <span class="dl">'</span><span class="s1">/ventas</span><span class="dl">'</span><span class="p">,</span> <span class="na">icono</span><span class="p">:</span> <span class="dl">'</span><span class="s1">point_of_sale</span><span class="dl">'</span><span class="p">,</span> <span class="na">texto</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Ventas</span><span class="dl">'</span> <span class="p">},</span>
+    <span class="p">{</span> <span class="na">ruta</span><span class="p">:</span> <span class="dl">'</span><span class="s1">/ventas/reporte</span><span class="dl">'</span><span class="p">,</span> <span class="na">icono</span><span class="p">:</span> <span class="dl">'</span><span class="s1">bar_chart</span><span class="dl">'</span><span class="p">,</span> <span class="na">texto</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Reporte de ventas</span><span class="dl">'</span><span class="p">,</span> <span class="na">roles</span><span class="p">:</span> <span class="nx">SUPERVISOR_O_ADMIN</span> <span class="p">},</span>
+  <span class="p">];</span>
+
+  <span class="cm">/** Menú según el rol: computed lee auth.roles() y se recalcula solo al cambiar de usuario. */</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">opcionesVisibles</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">opciones</span><span class="p">.</span><span class="nf">filter</span><span class="p">((</span><span class="nx">opcion</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="o">!</span><span class="nx">opcion</span><span class="p">.</span><span class="nx">roles</span> <span class="o">||</span> <span class="k">this</span><span class="p">.</span><span class="nx">auth</span><span class="p">.</span><span class="nf">tieneRol</span><span class="p">(...</span><span class="nx">opcion</span><span class="p">.</span><span class="nx">roles</span><span class="p">)),</span>
+  <span class="p">);</span>
+
+  <span class="cm">/** "VENDEDOR" o "ADMIN · SUPERVISOR · VENDEDOR" bajo el nombre en la barra. */</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">rolesTexto</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nx">auth</span><span class="p">.</span><span class="nf">roles</span><span class="p">().</span><span class="nf">join</span><span class="p">(</span><span class="dl">'</span><span class="s1"> · </span><span class="dl">'</span><span class="p">));</span>
+
+  <span class="k">protected</span> <span class="nf">salir</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">auth</span><span class="p">.</span><span class="nf">logout</span><span class="p">();</span>
+  <span class="p">}</span>
+  <span class="c1">// rutaActiva ahora recorre opcionesVisibles() en lugar de opciones</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p>En <code>layout.html</code>, después del título de la barra:</p>
+<div class="language-html highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="html"><span class="nt">&lt;span</span> <span class="na">class=</span><span class="s">"espaciador"</span><span class="nt">&gt;&lt;/span&gt;</span>
+@if (auth.usuario(); as usuario) {
+  <span class="nt">&lt;div</span> <span class="na">class=</span><span class="s">"usuario"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;mat-icon&gt;</span>account_circle<span class="nt">&lt;/mat-icon&gt;</span>
+    <span class="nt">&lt;div</span> <span class="na">class=</span><span class="s">"usuario-texto"</span><span class="nt">&gt;</span>
+      <span class="nt">&lt;span</span> <span class="na">class=</span><span class="s">"usuario-nombre"</span><span class="nt">&gt;</span>{{ usuario.nombre }}<span class="nt">&lt;/span&gt;</span>
+      <span class="nt">&lt;span</span> <span class="na">class=</span><span class="s">"usuario-roles"</span><span class="nt">&gt;</span>{{ rolesTexto() }}<span class="nt">&lt;/span&gt;</span>
+    <span class="nt">&lt;/div&gt;</span>
+  <span class="nt">&lt;/div&gt;</span>
+  <span class="nt">&lt;button</span> <span class="na">matButton</span> <span class="na">class=</span><span class="s">"salir"</span> <span class="na">(click)=</span><span class="s">"salir()"</span> <span class="na">matTooltip=</span><span class="s">"Cerrar sesión"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;mat-icon&gt;</span>logout<span class="nt">&lt;/mat-icon&gt;</span>
+    Salir
+  <span class="nt">&lt;/button&gt;</span>
+}
+</code></pre></div></div>
+<p>Y el <code>@for</code> del menú recorre <code>opcionesVisibles()</code>. <code>Inicio</code> saluda con <code>Bienvenido, {{ auth.usuario()?.nombre }}</code> y su enlace <strong>Reporte</strong> lleva <code>*siTieneRol=&quot;supervisorOAdmin&quot;</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F3.</strong> Los botones de cada pantalla (importa <code>SiTieneRol</code> en cada componente que la use):</p>
+<table>
+<thead>
+<tr>
+<th>Pantalla</th>
+<th>Cambio</th>
+<th>Quién lo ve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>categoria-list.html</code>, <code>producto-list.html</code></td>
+<td><code>&lt;a *siTieneRol=&quot;'ADMIN'&quot; matButton=&quot;filled&quot; routerLink=&quot;…&quot;&gt;</code> en Nueva categoría / Nuevo producto</td>
+<td>ADMIN</td>
+</tr>
+<tr>
+<td><code>categoria-list.ts</code>, <code>producto-list.ts</code></td>
+<td><code>columnas</code> pasa a ser un <code>computed</code>: la columna <code>acciones</code> (editar y eliminar) <strong>solo existe</strong> con <code>tieneRol('ADMIN')</code>. En el HTML: <code>columnas()</code></td>
+<td>ADMIN</td>
+</tr>
+<tr>
+<td><code>venta-list.html</code></td>
+<td><code>*siTieneRol=&quot;supervisorOAdmin&quot;</code> en el botón <strong>Reporte</strong> y en el botón <strong>Anular</strong> de cada fila</td>
+<td>SUPERVISOR, ADMIN</td>
+</tr>
+<tr>
+<td><code>venta-detalle.ts/html</code></td>
+<td><code>puedeAnular = computed(() =&gt; this.auth.tieneRol(...SUPERVISOR_O_ADMIN))</code> y <code>@if (venta.estado === 'REGISTRADA' &amp;&amp; puedeAnular())</code></td>
+<td>SUPERVISOR, ADMIN</td>
+</tr>
+</tbody>
+</table>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="c1">// producto-list.ts</span>
+<span class="k">private</span> <span class="k">readonly</span> <span class="nx">auth</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">AuthService</span><span class="p">);</span>
+<span class="cm">/** La columna de acciones (editar/eliminar) solo existe para ADMIN, igual que en el backend. */</span>
+<span class="k">protected</span> <span class="k">readonly</span> <span class="nx">columnas</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">base</span> <span class="o">=</span> <span class="p">[</span><span class="dl">'</span><span class="s1">id</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">nombre</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">categoria</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">precio</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">stock</span><span class="dl">'</span><span class="p">];</span>
+  <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">auth</span><span class="p">.</span><span class="nf">tieneRol</span><span class="p">(</span><span class="dl">'</span><span class="s1">ADMIN</span><span class="dl">'</span><span class="p">)</span> <span class="p">?</span> <span class="p">[...</span><span class="nx">base</span><span class="p">,</span> <span class="dl">'</span><span class="s1">acciones</span><span class="dl">'</span><span class="p">]</span> <span class="p">:</span> <span class="nx">base</span><span class="p">;</span>
+<span class="p">});</span>
+</code></pre></div></div>
+<div class="language-html highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="html"><span class="c">&lt;!-- venta-list.html: dentro del @if (venta.estado === 'REGISTRADA') --&gt;</span>
+<span class="nt">&lt;button</span>
+  <span class="na">*siTieneRol=</span><span class="s">"supervisorOAdmin"</span>
+  <span class="na">matIconButton</span>
+  <span class="na">matTooltip=</span><span class="s">"Anular"</span>
+  <span class="na">aria-label=</span><span class="s">"Anular"</span>
+  <span class="na">(click)=</span><span class="s">"anular(venta)"</span>
+<span class="nt">&gt;</span>
+  <span class="nt">&lt;mat-icon&gt;</span>block<span class="nt">&lt;/mat-icon&gt;</span>
+<span class="nt">&lt;/button&gt;</span>
+</code></pre></div></div>
+<p><code>supervisorOAdmin</code> es una propiedad del componente (<code>protected readonly supervisorOAdmin = SUPERVISOR_O_ADMIN;</code>), porque la plantilla no ve las constantes importadas.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control F.</strong> Recorre la SPA con los tres usuarios (botón <strong>Salir</strong> entre uno y otro). Lo que se vio en la rama:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>vendedor</th>
+<th>supervisor</th>
+<th>admin</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Barra</td>
+<td><code>Valeria Vendedora</code> / <code>VENDEDOR</code></td>
+<td><code>Sergio Supervisor</code> / <code>SUPERVISOR · VENDEDOR</code></td>
+<td><code>Ana Administradora</code> / <code>ADMIN · SUPERVISOR · VENDEDOR</code></td>
+</tr>
+<tr>
+<td>Menú</td>
+<td>Inicio, Categorías, Productos, Ventas</td>
+<td>+ Reporte de ventas</td>
+<td>+ Reporte de ventas</td>
+</tr>
+<tr>
+<td><code>/ventas</code>: botones Anular / botón Reporte</td>
+<td>0 / no</td>
+<td>5 (las 5 REGISTRADAS) / sí</td>
+<td>5 / sí</td>
+</tr>
+<tr>
+<td><code>/catalogo/productos</code>: &quot;Nuevo producto&quot; / botones eliminar</td>
+<td>no / 0</td>
+<td>no / 0</td>
+<td>sí / 8</td>
+</tr>
+<tr>
+<td>Escribe <code>/ventas/reporte</code> o <code>/catalogo/productos/nuevo</code></td>
+<td><code>/sin-permiso</code> en ambos</td>
+<td>reporte: entra; nuevo: <code>/sin-permiso</code></td>
+<td>entra a ambos</td>
+</tr>
+</tbody>
+</table>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-11/04-vendedor-ventas.png" alt="Lista de ventas como Valeria Vendedora: menú sin &quot;Reporte de ventas&quot;, sin botón Reporte y solo el ícono del ojo en cada fila, sin el botón Anular" /></p>
+<p>Además: <strong>F5</strong> en <code>/ventas</code> mantiene la sesión (<code>restaurarSesion</code> lee <code>sessionStorage</code>) y el <code>GET /api/v1/ventas</code> sale con el <strong>mismo</strong> token. <strong>Salir</strong> te lleva a <code>/login</code>, deja <code>sessionStorage</code> vacío y <strong>no hace ninguna petición</strong> al backend. Si después abres <code>/ventas</code>, terminas en <code>/login?returnUrl=%2Fventas</code>.</p>
+</blockquote>
+<h3>Bloque G · Las pruebas: 12 en rojo y un <code>AuthService</code> falso</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G1.</strong> Corre las pruebas <strong>antes</strong> de escribir las nuevas:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">npx ng <span class="nb">test</span> <span class="nt">--watch</span><span class="o">=</span><span class="nb">false</span>
+</code></pre></div></div>
+<p>En la rama de referencia, al agregar la directiva y los <code>computed</code>, <strong>12 pruebas que ya pasaban fallaron</strong> (categoria-list 3, producto-list 2, venta-list 4, venta-detalle 1, layout 2) con:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">TypeError: Cannot read properties of null (reading 'click')
+AssertionError: expected [ '/inicio', …(3) ] to deeply equal [ '/inicio', …(4) ]
+</code></pre></div></div>
+<p>No es un error del código nuevo, sino de las pruebas: los componentes ahora inyectan el <code>AuthService</code> <strong>real</strong>, que en la prueba arranca <strong>sin sesión</strong> (<code>sessionStorage</code> vacío). Sin sesión no hay roles, así que el botón que la prueba quería pulsar <strong>ya no existe</strong> (<code>null.click()</code>) y al menú le falta &quot;Reporte de ventas&quot;.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G2.</strong> <code>core/auth/testing/auth-falso.ts</code>: un sustituto con solo el estado y <code>tieneRol</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">export</span> <span class="kd">class</span> <span class="nc">AuthFalso</span> <span class="p">{</span>
+  <span class="k">readonly</span> <span class="nx">usuario</span> <span class="o">=</span> <span class="nx">signal</span><span class="o">&lt;</span><span class="nx">UsuarioSesion</span> <span class="o">|</span> <span class="kc">null</span><span class="o">&gt;</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+  <span class="k">readonly</span> <span class="nx">roles</span> <span class="o">=</span> <span class="nx">computed</span><span class="o">&lt;</span><span class="nx">Rol</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">usuario</span><span class="p">()?.</span><span class="nx">roles</span> <span class="o">??</span> <span class="p">[]);</span>
+  <span class="k">readonly</span> <span class="nx">autenticado</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">usuario</span><span class="p">()</span> <span class="o">!==</span> <span class="kc">null</span><span class="p">);</span>
+  <span class="k">readonly</span> <span class="nx">accessToken</span> <span class="o">=</span> <span class="nx">signal</span><span class="o">&lt;</span><span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span><span class="o">&gt;</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+  <span class="nx">logoutLlamado</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span>
+
+  <span class="nf">tieneRol</span><span class="p">(...</span><span class="nx">roles</span><span class="p">:</span> <span class="k">readonly</span> <span class="nx">Rol</span><span class="p">[]):</span> <span class="nx">boolean</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="nx">roles</span><span class="p">.</span><span class="nf">some</span><span class="p">((</span><span class="nx">rol</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">roles</span><span class="p">().</span><span class="nf">includes</span><span class="p">(</span><span class="nx">rol</span><span class="p">));</span>
+  <span class="p">}</span>
+
+  <span class="nf">logout</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">logoutLlamado</span><span class="o">++</span><span class="p">;</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">usuario</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="cm">/** Inicia una "sesión" con esos roles (null = sin sesión). */</span>
+  <span class="nf">comoUsuario</span><span class="p">(</span><span class="nx">roles</span><span class="p">:</span> <span class="nx">Rol</span><span class="p">[]</span> <span class="o">|</span> <span class="kc">null</span><span class="p">,</span> <span class="nx">nombre</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">Usuario de Prueba</span><span class="dl">'</span><span class="p">):</span> <span class="k">this</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">usuario</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span>
+      <span class="nx">roles</span> <span class="p">?</span> <span class="p">{</span> <span class="na">username</span><span class="p">:</span> <span class="dl">'</span><span class="s1">prueba</span><span class="dl">'</span><span class="p">,</span> <span class="nx">nombre</span><span class="p">,</span> <span class="na">email</span><span class="p">:</span> <span class="dl">'</span><span class="s1">prueba@minimarket.pe</span><span class="dl">'</span><span class="p">,</span> <span class="nx">roles</span> <span class="p">}</span> <span class="p">:</span> <span class="kc">null</span><span class="p">,</span>
+    <span class="p">);</span>
+    <span class="k">return</span> <span class="k">this</span><span class="p">;</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+
+<span class="k">export</span> <span class="kd">function</span> <span class="nf">proveerAuthFalso</span><span class="p">(</span>
+  <span class="nx">roles</span><span class="p">:</span> <span class="nx">Rol</span><span class="p">[]</span> <span class="o">|</span> <span class="kc">null</span> <span class="o">=</span> <span class="p">[</span><span class="dl">'</span><span class="s1">ADMIN</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">SUPERVISOR</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">VENDEDOR</span><span class="dl">'</span><span class="p">],</span>
+<span class="p">):</span> <span class="nx">Provider</span> <span class="p">{</span>
+  <span class="k">return</span> <span class="p">{</span> <span class="na">provide</span><span class="p">:</span> <span class="nx">AuthService</span><span class="p">,</span> <span class="na">useValue</span><span class="p">:</span> <span class="k">new</span> <span class="nc">AuthFalso</span><span class="p">().</span><span class="nf">comoUsuario</span><span class="p">(</span><span class="nx">roles</span><span class="p">)</span> <span class="p">};</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p>El mismo archivo trae <code>jwtDePrueba(claims, venceEnSegundos)</code>, que arma un JWT con firma falsa (<code>…firma-falsa</code>): le sirve al navegador, que no verifica firmas, y lo usan las pruebas del <code>AuthService</code> y del interceptor. Cópialo de la rama.</p>
+<blockquote>
+<p>[!NOTE]
+<code>AuthFalso</code> <strong>no usa <code>vi.fn()</code></strong> a propósito: vive en un <code>.ts</code> normal (no <code>.spec.ts</code>) que <code>tsconfig.app.json</code> también compila, y ahí no existen los tipos de Vitest. Por eso cuenta los logout con un contador.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G3.</strong> Agrega <code>proveerAuthFalso()</code> (los tres roles por defecto) a los <code>providers</code> de las 5 pruebas rotas, y una prueba nueva por pantalla que cambie de rol:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="nf">it</span><span class="p">(</span><span class="dl">'</span><span class="s1">como VENDEDOR no ve "Anular" ni el botón del reporte</span><span class="dl">'</span><span class="p">,</span> <span class="k">async </span><span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="p">(</span><span class="nx">TestBed</span><span class="p">.</span><span class="nf">inject</span><span class="p">(</span><span class="nx">AuthService</span><span class="p">)</span> <span class="kd">as </span><span class="nx">unknown</span> <span class="kd">as </span><span class="nx">AuthFalso</span><span class="p">).</span><span class="nf">comoUsuario</span><span class="p">([</span><span class="dl">'</span><span class="s1">VENDEDOR</span><span class="dl">'</span><span class="p">]);</span>
+  <span class="c1">// ... crear el componente y comprobar que no hay botones Anular ni enlace al reporte</span>
+<span class="p">});</span>
+</code></pre></div></div>
+<p>En <code>venta-list.spec.ts</code> hay otra que vale la pena: empieza como VENDEDOR, cambia a SUPERVISOR <strong>sin recrear el componente</strong> y comprueba que &quot;Anular&quot; <strong>aparece</strong>. Es la prueba de que la directiva reacciona al <code>signal</code>.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control G.</strong></p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Test Files  22 passed (22)
+     Tests  114 passed (114)
+</code></pre></div></div>
+<p>Son las 78 de la semana 9 más 36 nuevas: <code>auth-service.spec</code> 7, <code>jwt.spec</code> 3, <code>guards.spec</code> 5, <code>auth-interceptor.spec</code> 8, <code>login.spec</code> 6, y siete más repartidas en <code>layout</code> (+2), <code>categoria-list</code> (+1), <code>producto-list</code> (+1), <code>venta-list</code> (+2) y <code>venta-detalle</code> (+1). <code>npx ng build</code> termina sin errores ni avisos (<code>main</code> de 503.73 kB, 123.63 kB transferidos).</p>
+</blockquote>
+<h3>Bloque H · El token vence de verdad: míralo en Network</h3>
+<p>Con tokens de 15 minutos no vas a ver nada en clase. Arranca el backend con tokens de <strong>1 minuto</strong>:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="nb">cd </span>sales-backend
+./mvnw spring-boot:run <span class="nt">-Dspring-boot</span>.run.arguments<span class="o">=</span><span class="s2">"--sales.jwt.expiracion-minutos=1"</span>
+</code></pre></div></div>
+<p>Abre DevTools → <strong>Network</strong>, filtra por <code>api/v1</code> y marca <strong>Preserve log</strong>.</p>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H1. Renovación preventiva.</strong> Inicia sesión como <code>vendedor</code>, entra a <strong>Ventas</strong>, espera <strong>más de 50 s</strong> (exp − 10 s) y pulsa <strong>Productos</strong>. La pantalla pide tres cosas a la vez. Esto es lo que pasó en la rama (aquí con una espera más larga):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">23:22:41 login; access exp 23:23:39 (iat 23:22:39)
+23:22:39 POST /api/v1/auth/login  [sin Authorization]   &lt;- 200
+23:22:40 GET /api/v1/ventas  [Authorization: Bearer …tIZIYUxFYA]   &lt;- 200
+### clic en "Productos" (3 peticiones a la vez con el access vencido)
+23:24:57 POST /api/v1/auth/refresh  [sin Authorization]     &lt;- 200        (UNA sola renovación)
+23:24:57 GET /api/v1/categorias  [Authorization: Bearer …GfbW1TocFQ]
+23:24:57 GET /api/v1/productos/stock-bajo  [Authorization: Bearer …GfbW1TocFQ]
+23:24:57 GET /api/v1/productos?page=0&amp;size=10&amp;sort=id,asc  [Authorization: Bearer …GfbW1TocFQ]
+23:24:57   &lt;- 200 / 200 / 200
+  token cambió: true | nuevo exp 23:25:57
+</code></pre></div></div>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-11/13-network-refresh-anticipado.png" alt="Panel Network de Chrome filtrado por api/v1: login 200, ventas 200, refresh preflight 200, refresh 200, y categorias, stock-bajo y productos 200, todas iniciadas desde producto-list.ts:146" /></p>
+<p><strong>No hubo 401</strong>: el interceptor vio el <code>exp</code>, renovó <strong>antes</strong> de enviar y las tres peticiones esperaron el <strong>mismo</strong> refresh. El <code>refresh</code> aparece dos veces, pero el primero es de tipo <strong>preflight</strong> (ver <a href="#-te-atascaste">¿Te atascaste?</a>).</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H2. El camino del 401.</strong> Para forzarlo, daña la firma del token: en <strong>Application → Session storage</strong>, edita <code>sales.accessToken</code> y cambia sus <strong>últimos 4 caracteres</strong> por <code>AAAA</code>. Recarga (<strong>F5</strong>) en <code>/ventas</code>:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">23:25:00 GET /api/v1/ventas  [Authorization: Bearer …GfbW1TAAAA]   &lt;- 401
+23:25:00 POST /api/v1/auth/refresh  [sin Authorization]            &lt;- 200
+23:25:00 GET /api/v1/ventas  [Authorization: Bearer …P34oJWFbbw]   &lt;- 200     (la tabla muestra 6 ventas)
+</code></pre></div></div>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-11/14-network-401-refresh-reintento.png" alt="Panel Network: ventas 401 en rojo, refresh 200 y ventas 200, las tres iniciadas desde venta-list.ts:108" /></p>
+<p>El usuario no ve nada raro: la tabla se llena. Las tres filas tienen el mismo <em>Initiator</em> (<code>venta-list.ts:108</code>): para el componente fue <strong>una</strong> sola llamada.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H3. Refresh rechazado.</strong> Daña también <code>sales.refreshToken</code> (y otra vez el access) y recarga:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">23:25:04 GET /api/v1/ventas  [Authorization: Bearer …P34oJWAAAA]   &lt;- 401
+23:25:04 POST /api/v1/auth/refresh  [sin Authorization]            &lt;- 401
+  url: /login?returnUrl=%2Fventas | sessionStorage: (vacío)
+  snackbar: Tu sesión expiró. Vuelve a iniciar sesión.
+</code></pre></div></div>
+<p>En el log del backend: <code>WARN ExceptionHandlerExceptionResolver - Resolved [BadCredentialsException: refreshToken inválido o vencido: ...]</code>. Inicia sesión otra vez y vuelves a <code>/ventas</code>.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control H.</strong> En H1 cuentas <strong>un</strong> <code>refresh</code> de tipo <code>fetch</code> para tres peticiones; en H2, <code>401 → refresh → 200</code> con el mismo <em>Initiator</em>; en H3, <code>401 → refresh 401 → /login?returnUrl=%2Fventas</code> con <code>sessionStorage</code> vacío y el aviso <em>&quot;Tu sesión expiró…&quot;</em>.</p>
+</blockquote>
+<h3>Bloque I · Ocultar no es proteger: el 403</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>I1.</strong> Como <code>vendedor</code>, quita <strong>temporalmente</strong> <code>*siTieneRol=&quot;supervisorOAdmin&quot;</code> del botón Anular en <code>venta-list.html</code>. Ahora el vendedor ve 5 botones. Anula la venta 6 y confirma:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">PATCH /api/v1/ventas/6/anular  [Authorization: Bearer …xax7p-XHQA]
+  &lt;- 403 /api/v1/ventas/6/anular
+alerta (mensaje del backend):  El usuario 'vendedor' no tiene permiso para esta operación
+snackbar (authInterceptor):    No tienes permiso para realizar esta operación.
+</code></pre></div></div>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-11/12-vendedor-anular-403.png" alt="Lista de ventas como vendedor con los botones Anular visibles a la fuerza: alerta roja &quot;El usuario 'vendedor' no tiene permiso para esta operación&quot; y el snackbar &quot;No tienes permiso para realizar esta operación.&quot;" /></p>
+<p>La venta 6 sigue <code>REGISTRADA</code>: <strong>el backend es quien protege</strong>. La sesión tampoco se cerró, porque un 403 no se arregla volviendo a iniciar sesión.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>I2.</strong> Vuelve a poner <code>*siTieneRol</code> (o <code>git checkout -- src/app/features/ventas/venta-list.html</code>).</p>
+</li>
+</ul>
+<blockquote>
+<p>[!CAUTION]
+El backend debe tener <strong>siempre</strong> sus propias reglas. Si solo ocultas en la SPA, cualquiera con DevTools o <code>curl</code> y un token válido de vendedor puede anular ventas. Los guards y la directiva son <strong>experiencia de usuario</strong>: evitan clics que terminarían en 403.</p>
+</blockquote>
+<h2>🆘 ¿Te atascaste?</h2>
+<details>
+<summary><b>Las pruebas "si el refresh falla…" y "reintenta UNA sola vez…" fallan: <code>expected true to be false</code> y <code>expected "navigate" to be called 1 times, but got 0 times</code></b></summary>
+<p>Es el primer error que apareció en la rama. La primera versión del interceptor era así:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">return</span> <span class="nx">primerIntento</span><span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+  <span class="nf">catchError</span><span class="p">((</span><span class="nx">err</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+    <span class="k">if </span><span class="p">(</span><span class="nx">err</span><span class="p">.</span><span class="nx">status</span> <span class="o">===</span> <span class="mi">401</span> <span class="o">&amp;&amp;</span> <span class="o">!</span><span class="nx">renovado</span><span class="p">)</span> <span class="k">return</span> <span class="nf">renovarYEnviar</span><span class="p">();</span>   <span class="c1">// ← el reintento</span>
+    <span class="c1">// ... logout</span>
+  <span class="p">}),</span>
+<span class="p">);</span>
+</code></pre></div></div>
+<p><code>catchError</code> solo atrapa los errores <strong>de su fuente</strong> (<code>primerIntento</code>). El observable que él mismo devuelve (<code>renovarYEnviar()</code>) <strong>no vuelve a pasar</strong> por él, así que el 401 del refresh o del reintento llegaba directo al componente, sin logout ni aviso (la sesión seguía <code>autenticado()</code>). Solución: sacar la lógica a <code>manejarError</code> y encadenar el reintento con <strong>su propio</strong> <code>catchError(manejarError)</code>, como en el Bloque C.</p>
+</details>
+<details>
+<summary><b>Al agregar <code>*siTieneRol</code> fallan pruebas que antes pasaban: <code>TypeError: Cannot read properties of null (reading 'click')</code></b></summary>
+<p>Los componentes inyectan el <code>AuthService</code> real, que en la prueba arranca sin sesión, así que el botón no existe. En la rama fueron 12 (categoria-list 3, producto-list 2, venta-list 4, venta-detalle 1 y layout 2, este último con <code>expected [ '/inicio', …(3) ] to deeply equal [ '/inicio', …(4) ]</code>). Agrega <code>proveerAuthFalso()</code> a los <code>providers</code> (Bloque G). No &quot;arregles&quot; la prueba borrando la aserción: el botón <strong>tiene</strong> que existir para un ADMIN.</p>
+</details>
+<details>
+<summary><b>En Network aparece <code>refresh</code> dos veces. ¿Se rompió el refresh compartido?</b></summary>
+<p>No. Mira la columna <strong>Type</strong>: el primero es <code>preflight</code> y el segundo, <code>fetch</code>. Un <code>POST</code> con <code>Content-Type: application/json</code> hacia otro origen (4200 → 8080) exige un preflight CORS (<code>OPTIONS</code>). El del login no aparece porque ya estaba en la caché del navegador (<code>Access-Control-Max-Age: 3600</code>). Cuenta solo los de tipo <code>fetch</code>: es <strong>uno</strong>.</p>
+</details>
+<details>
+<summary><b>Arranqué con <code>expiracion-minutos=1</code> y no veo ningún 401</b></summary>
+<p>Es lo correcto. El cliente considera vencido el token a los <strong>50 s</strong> (exp − 10 s de margen) y renueva <strong>antes</strong> de enviar. El backend, en cambio, todavía lo acepta hasta <strong>exp + 60 s</strong> (tolerancia de relojes de la semana 10): en la rama, con el token viejo, recién a los 136 s del login se obtuvo <code>401 &quot;Token inválido o vencido: ... Jwt expired at 2026-12-07T23:23:39Z&quot;</code>. Para ver el camino del 401, daña la firma (Bloque H2).</p>
+</details>
+<details>
+<summary><b>Inicié sesión como vendedor y terminé en <code>/sin-permiso</code></b></summary>
+<p>Mira la URL del login: si dice <code>?returnUrl=%2Fventas%2Freporte</code>, el login te devolvió al reporte y el <code>rolGuard</code> te desvió. Le pasó a la rama al tomar la primera captura: el <code>ng serve</code> recién levantado tardó, el script abrió <code>/ventas/reporte</code> y el vendedor acabó en <code>/sin-permiso</code>. No es un error: el <code>returnUrl</code> <strong>también pasa por los guards</strong>.</p>
+</details>
+<details>
+<summary><b>Después de un 401 del login, el campo Contraseña queda en rojo</b></summary>
+<p>Pasa si haces <code>this.form.controls.password.reset()</code> en el <code>error</code>. Angular Material pinta el error cuando el formulario <strong>ya fue enviado</strong> (<code>ErrorStateMatcher</code> mira <code>form.submitted</code>, no solo <code>touched</code>), y la contraseña vacía es inválida. La rama quitó el <code>reset()</code>: la alerta <em>&quot;Usuario o contraseña incorrectos&quot;</em> basta.</p>
+</details>
+<details>
+<summary><b><code>/auth/refresh</code> sale con <code>Authorization: Bearer</code></b></summary>
+<p>Revisa que <code>SIN_TOKEN</code> tenga <strong>exactamente</strong> <code>'/api/v1/auth/refresh'</code> y que <code>environment.apiBaseUrl</code> sea <code>http://localhost:8080</code>, <strong>sin</strong> <code>/</code> al final. <code>necesitaToken</code> corta la URL por la longitud de <code>apiBaseUrl</code>; si sobra o falta una barra, la ruta no coincide y el interceptor le pone el Bearer. El backend de la semana 10 lo ignora (<code>BearerTokenResolver</code>), pero el frontend no debería mandarlo.</p>
+</details>
+<details>
+<summary><b>Abro la SPA en otra pestaña y me pide iniciar sesión otra vez</b></summary>
+<p>Es la consecuencia de usar <code>sessionStorage</code>: cada pestaña tiene el suyo. Es parte del trade-off (Teoría en corto). Si para tu caso es inaceptable, la alternativa no es <code>localStorage</code>, sino la cookie HttpOnly del reto 🥇.</p>
+</details>
+<details>
+<summary><b>Edité el token en <code>sessionStorage</code> y me puse <code>ADMIN</code>: ¡veo todos los botones!</b></summary>
+<p>Sí: <code>decodificarJwt</code> no verifica la firma, así que el menú y los botones creen lo que dice el payload. Pero la primera petición sale con ese token y el backend responde 401 por firma inválida. El interceptor renueva y, como el refreshToken es válido, recibes un token <strong>real</strong>… con tus roles reales, y los botones desaparecen. Es la demostración de que la SPA solo <strong>muestra</strong> y el backend <strong>decide</strong>.</p>
+</details>
+<h2>🏆 Retos por niveles</h2>
+<h3>🥉 Básico · Si ya iniciaste sesión, <code>/login</code> te lleva al inicio</h3>
+<p>Hoy un usuario con sesión puede abrir <code>/login</code> y ver el formulario otra vez. Crea un guard <code>invitadoGuard</code> para la ruta <code>login</code>: si ya hay sesión, redirige a <code>/inicio</code>. Agrega su prueba en <code>guards.spec.ts</code>.</p>
+<details>
+<summary>Pista</summary>
+<p>Es el <code>authGuard</code> al revés. Las dos ramas devuelven algo distinto: <code>true</code> o un <code>UrlTree</code>.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p><code>core/guards/invitado-guard.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/** /login solo para quien NO tiene sesión; con sesión, al inicio. */</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">invitadoGuard</span><span class="p">:</span> <span class="nx">CanActivateFn</span> <span class="o">=</span> <span class="p">()</span> <span class="o">=&gt;</span>
+  <span class="nf">inject</span><span class="p">(</span><span class="nx">AuthService</span><span class="p">).</span><span class="nf">autenticado</span><span class="p">()</span> <span class="p">?</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">Router</span><span class="p">).</span><span class="nf">createUrlTree</span><span class="p">([</span><span class="dl">'</span><span class="s1">/inicio</span><span class="dl">'</span><span class="p">])</span> <span class="p">:</span> <span class="kc">true</span><span class="p">;</span>
+</code></pre></div></div>
+<p>En <code>app.routes.ts</code>: <code>{ path: 'login', canActivate: [invitadoGuard], ... }</code>. Prueba (en <code>guards.spec.ts</code>, cambia la ruta de prueba a <code>{ path: 'login', component: Pagina, canActivate: [invitadoGuard] }</code>):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="nf">it</span><span class="p">(</span><span class="dl">'</span><span class="s1">con sesión, /login lleva a /inicio</span><span class="dl">'</span><span class="p">,</span> <span class="k">async </span><span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="nx">auth</span><span class="p">.</span><span class="nf">comoUsuario</span><span class="p">([</span><span class="dl">'</span><span class="s1">VENDEDOR</span><span class="dl">'</span><span class="p">]);</span>
+  <span class="k">await</span> <span class="nx">router</span><span class="p">.</span><span class="nf">navigateByUrl</span><span class="p">(</span><span class="dl">'</span><span class="s1">/login</span><span class="dl">'</span><span class="p">);</span>
+  <span class="nf">expect</span><span class="p">(</span><span class="nx">router</span><span class="p">.</span><span class="nx">url</span><span class="p">).</span><span class="nf">toBe</span><span class="p">(</span><span class="dl">'</span><span class="s1">/inicio</span><span class="dl">'</span><span class="p">);</span>
+<span class="p">});</span>
+</code></pre></div></div>
+<p>Ojo con <code>AuthService.logout()</code>: limpia el token <strong>antes</strong> de navegar a <code>/login</code>, así que el guard ya ve <code>autenticado() === false</code> y deja pasar.</p>
+</details>
+<h3>🥈 Intermedio · Que el vendedor ni siquiera descargue el reporte</h3>
+<p>Con <code>canActivateChild</code>, el router ya eligió la ruta del reporte antes de rechazarla. Haz que, para quien no tiene el rol, la ruta <strong>ni siquiera coincida</strong>, con un guard <code>canMatch</code> que lea el mismo <code>data.roles</code>. Comprueba en Network (filtro <strong>JS</strong>) que, como vendedor, al escribir <code>/ventas/reporte</code> no se descarga el chunk de <code>venta-reporte</code>.</p>
+<details>
+<summary>Pista</summary>
+<p>Un <code>CanMatchFn</code> recibe la <code>Route</code> (la configuración, no el snapshot), y su <code>data</code> está en <code>route.data</code>. También puede devolver un <code>UrlTree</code>.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p><code>core/guards/rol-match.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/** Igual que rolGuard, pero antes de elegir la ruta: si no hay rol, la ruta "no existe" y su chunk no se baja. */</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">rolMatch</span><span class="p">:</span> <span class="nx">CanMatchFn</span> <span class="o">=</span> <span class="p">(</span><span class="nx">route</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">roles</span> <span class="o">=</span> <span class="nx">route</span><span class="p">.</span><span class="nx">data</span><span class="p">?.[</span><span class="dl">'</span><span class="s1">roles</span><span class="dl">'</span><span class="p">]</span> <span class="kd">as </span><span class="k">readonly</span> <span class="nx">Rol</span><span class="p">[]</span> <span class="o">|</span> <span class="kc">undefined</span><span class="p">;</span>
+  <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="nx">roles</span><span class="p">?.</span><span class="nx">length</span> <span class="o">||</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">AuthService</span><span class="p">).</span><span class="nf">tieneRol</span><span class="p">(...</span><span class="nx">roles</span><span class="p">))</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="kc">true</span><span class="p">;</span>
+  <span class="p">}</span>
+  <span class="k">return</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">Router</span><span class="p">).</span><span class="nf">createUrlTree</span><span class="p">([</span><span class="dl">'</span><span class="s1">/sin-permiso</span><span class="dl">'</span><span class="p">]);</span>
+<span class="p">};</span>
+</code></pre></div></div>
+<p>En <code>app.routes.ts</code>, en cada ruta que tenga <code>data.roles</code>: <code>canMatch: [rolMatch]</code>. Puedes dejar también el <code>rolGuard</code> del layout como segunda red. Si devolvieras <code>false</code> en lugar del <code>UrlTree</code>, el router seguiría probando otras rutas y caería en <code>ventas/:id</code> (¡con <code>id = &quot;reporte&quot;</code>!) o en <code>**</code>: por eso conviene redirigir explícitamente. (Esta variante no está en la rama <code>semana-11</code>.)</p>
+</details>
+<h3>🥇 Avanzado · El refreshToken en una cookie HttpOnly</h3>
+<p>Saca el refreshToken del alcance de JavaScript: que el backend lo entregue en una cookie <code>HttpOnly; Secure; SameSite=Strict</code> limitada a <code>/api/v1/auth/refresh</code>, y que la SPA solo guarde el accessToken (en memoria o en <code>sessionStorage</code>). Toca los dos proyectos.</p>
+<details>
+<summary>Pista</summary>
+<p>Tres piezas: (1) el backend escribe la cabecera <code>Set-Cookie</code> en login y refresh y lee la cookie en refresh; (2) CORS debe permitir credenciales (<code>allowCredentials(true)</code>, con orígenes explícitos, nunca <code>*</code>); (3) la SPA manda <code>withCredentials: true</code> <strong>solo</strong> en el refresh (y en el login, para recibir la cookie).</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p>Backend (<code>AuthController</code>), al emitir tokens:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">private</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">TokenResponse</span><span class="o">&gt;</span> <span class="nf">conCookie</span><span class="o">(</span><span class="nc">TokenResponse</span> <span class="n">tokens</span><span class="o">)</span> <span class="o">{</span>
+    <span class="nc">ResponseCookie</span> <span class="n">cookie</span> <span class="o">=</span> <span class="nc">ResponseCookie</span><span class="o">.</span><span class="na">from</span><span class="o">(</span><span class="s">"sales_refresh"</span><span class="o">,</span> <span class="n">tokens</span><span class="o">.</span><span class="na">refreshToken</span><span class="o">())</span>
+            <span class="o">.</span><span class="na">httpOnly</span><span class="o">(</span><span class="kc">true</span><span class="o">).</span><span class="na">secure</span><span class="o">(</span><span class="kc">true</span><span class="o">).</span><span class="na">sameSite</span><span class="o">(</span><span class="s">"Strict"</span><span class="o">)</span>
+            <span class="o">.</span><span class="na">path</span><span class="o">(</span><span class="s">"/api/v1/auth/refresh"</span><span class="o">)</span>
+            <span class="o">.</span><span class="na">maxAge</span><span class="o">(</span><span class="nc">Duration</span><span class="o">.</span><span class="na">ofHours</span><span class="o">(</span><span class="mi">8</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">build</span><span class="o">();</span>
+    <span class="nc">TokenResponse</span> <span class="n">sinRefresh</span> <span class="o">=</span> <span class="k">new</span> <span class="nc">TokenResponse</span><span class="o">(</span><span class="n">tokens</span><span class="o">.</span><span class="na">accessToken</span><span class="o">(),</span> <span class="n">tokens</span><span class="o">.</span><span class="na">tokenType</span><span class="o">(),</span>
+            <span class="n">tokens</span><span class="o">.</span><span class="na">expiresIn</span><span class="o">(),</span> <span class="kc">null</span><span class="o">,</span> <span class="n">tokens</span><span class="o">.</span><span class="na">usuario</span><span class="o">());</span>   <span class="c1">// el refresh ya no viaja en el JSON</span>
+    <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">().</span><span class="na">header</span><span class="o">(</span><span class="nc">HttpHeaders</span><span class="o">.</span><span class="na">SET_COOKIE</span><span class="o">,</span> <span class="n">cookie</span><span class="o">.</span><span class="na">toString</span><span class="o">()).</span><span class="na">body</span><span class="o">(</span><span class="n">sinRefresh</span><span class="o">);</span>
+<span class="o">}</span>
+
+<span class="nd">@PostMapping</span><span class="o">(</span><span class="s">"/refresh"</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">TokenResponse</span><span class="o">&gt;</span> <span class="nf">refresh</span><span class="o">(</span><span class="nd">@CookieValue</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"sales_refresh"</span><span class="o">,</span> <span class="n">required</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span> <span class="nc">String</span> <span class="n">refresh</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">if</span> <span class="o">(</span><span class="n">refresh</span> <span class="o">==</span> <span class="kc">null</span><span class="o">)</span> <span class="k">throw</span> <span class="k">new</span> <span class="nc">BadCredentialsException</span><span class="o">(</span><span class="s">"Falta el refreshToken"</span><span class="o">);</span>
+    <span class="k">return</span> <span class="nf">conCookie</span><span class="o">(</span><span class="n">authService</span><span class="o">.</span><span class="na">refresh</span><span class="o">(</span><span class="k">new</span> <span class="nc">RefreshRequest</span><span class="o">(</span><span class="n">refresh</span><span class="o">)));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>En <code>CorsConfig</code>: <code>.allowCredentials(true)</code> con <code>allowedOrigins(&quot;http://localhost:4200&quot;)</code>.</p>
+<p>Frontend: <code>login</code> y <code>refrescar</code> agregan <code>{ withCredentials: true }</code>; <code>guardar()</code> ya no escribe <code>sales.refreshToken</code>; <code>puedeRefrescar()</code> no puede leer la cookie, así que pasa a ser &quot;hay sesión&quot; y el backend decide con 200 o 401. <code>restaurarSesion()</code> tampoco puede comprobar el refresh: puede restaurar el access y dejar que la primera petición renueve.</p>
+<p>Lo que se gana: un XSS ya no puede <strong>llevarse</strong> el refreshToken (sí puede usar la sesión mientras la página está abierta). Lo que cuesta: CORS con credenciales y pensar en CSRF. <code>SameSite=Strict</code> y el <code>path</code> limitado lo mitigan, y además la respuesta del refresh no la puede leer otro origen. <code>localhost:4200</code> y <code>localhost:8080</code> son el mismo <em>site</em>, por eso <code>Strict</code> funciona en desarrollo; Chrome acepta <code>Secure</code> en <code>http://localhost</code>. (Esta variante no está en la rama <code>semana-11</code> y no se probó de punta a punta: es un diseño a validar.)</p>
+</details>
+<h2>✅ Autoevaluación</h2>
+<details>
+<summary><b>1. ¿Por qué el <code>AuthService</code> guarda solo el token en un <code>signal</code> y calcula usuario, roles y <code>autenticado</code> con <code>computed</code>?</b></summary>
+<p>Para que haya <strong>una sola fuente de verdad</strong>. Si guardaras el usuario aparte, un refresh que trae un token con otros roles, o un logout, podría dejarlo desincronizado. Con <code>computed</code>, cuando cambia el token (login, refresh, logout) cambian solos el usuario, los roles, el menú, la barra y los botones. <code>asReadonly()</code> impide que otro código escriba el token.</p>
+</details>
+<details>
+<summary><b>2. Tres peticiones descubren a la vez que el token venció. ¿Qué evita tres <code>POST /auth/refresh</code>, y qué pasaría sin eso?</b></summary>
+<p><code>refrescar()</code> guarda la petición en curso en <code>refrescoEnCurso</code> y le aplica <code>shareReplay(1)</code>: la segunda y la tercera llamada reciben el <strong>mismo</strong> observable y esperan la misma respuesta. <code>finalize</code> lo limpia al terminar. Sin eso saldrían tres refresh: más carga, y con refreshToken de un solo uso (reto 🥇 de la semana 10), el segundo y el tercero fallarían y cerrarían la sesión sin motivo. La prueba <code>tres 401 simultáneos provocan UN solo refresh</code> lo verifica con <code>expectOne(REFRESH)</code>.</p>
+</details>
+<details>
+<summary><b>3. ¿Por qué el interceptor no pone el Bearer en <code>/auth/login</code>, <code>/auth/refresh</code> ni en peticiones a otros dominios?</b></summary>
+<p>A otros dominios, porque el accessToken es una <strong>credencial</strong>: un CDN o una API de terceros no tiene por qué recibirla, y si la registra en sus logs, cualquiera con acceso a ellos podría usarla. Al login, porque todavía no hay token (o hay uno viejo que no viene al caso). Al refresh, porque el refreshToken va en el cuerpo, y en la semana 10 un Bearer vencido en <code>/auth/refresh</code> provocaba 401 antes de llegar a <code>permitAll()</code>. <code>necesitaToken</code> compara con <code>environment.apiBaseUrl</code> y con la lista <code>SIN_TOKEN</code>.</p>
+</details>
+<details>
+<summary><b>4. Un VENDEDOR escribe <code>/ventas/reporte</code> en la barra. Otra persona abre <code>/login?returnUrl=https://sitio-falso.com</code>. ¿Qué pasa en cada caso y quién lo decide?</b></summary>
+<p>En el primero, <code>authGuard</code> deja pasar (hay sesión) y <code>rolGuard</code>, como <code>canActivateChild</code>, lee <code>data.roles = ['SUPERVISOR', 'ADMIN']</code>, ve que el vendedor no tiene ninguno y devuelve el <code>UrlTree</code> <code>/sin-permiso</code>. En el segundo, después del login, <code>destinoSeguro('https://sitio-falso.com')</code> devuelve <code>/inicio</code>, porque solo acepta rutas que empiezan con <code>/</code> y no con <code>//</code>. Así el login del sistema no sirve de trampolín para un phishing (open redirect).</p>
+</details>
+<details>
+<summary><b>5. Si ya ocultas "Anular" con <code>*siTieneRol</code> y bloqueas rutas con guards, ¿para qué sirven las reglas por rol del backend?</b></summary>
+<p>Son las <strong>únicas</strong> que protegen. Todo lo de la SPA corre en el navegador del usuario: puede quitar la directiva (como en el Bloque I), editar el payload o usar <code>curl</code>. En la rama, con el botón &quot;abierto&quot; a la fuerza, <code>PATCH /api/v1/ventas/6/anular</code> respondió <code>403 &quot;El usuario 'vendedor' no tiene permiso para esta operación&quot;</code> y la venta siguió <code>REGISTRADA</code>. Los guards y la directiva mejoran la <strong>experiencia</strong>: el usuario no ve opciones que terminarían en 403.</p>
+</details>
+<h2>🏠 Actividad autónoma (1.5 h)</h2>
+<p><strong>Demuestra con evidencia que tu SPA maneja la sesión de punta a punta.</strong></p>
+<p>Entrega en tu repositorio, en <code>sales-frontend/EVIDENCIAS-semana-11.md</code>:</p>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>Matriz de la SPA por rol:</strong> una tabla <code>Pantalla o acción | vendedor | supervisor | admin</code> con lo que <strong>viste</strong> (opción de menú, botón visible u oculto, <code>/sin-permiso</code>) para al menos: menú Reporte, <code>/ventas/reporte</code> por URL, botón Anular en la lista y en el detalle, Nuevo producto, editar/eliminar en el catálogo y <code>/ventas/nueva</code>. Compárala con la matriz de permisos del backend que hiciste en la semana 10.</li>
+<li><input type="checkbox" disabled="" /> <strong>Network comentado:</strong> tres capturas de la pestaña Network (filtro <code>api/v1</code>, con <em>Preserve log</em>): renovación preventiva con <strong>un solo</strong> refresh para varias peticiones, <code>401 → refresh → reintento</code>, y refresh rechazado que termina en <code>/login?returnUrl=…</code>. Explica cada fila, incluida la del preflight.</li>
+<li><input type="checkbox" disabled="" /> <strong>El orden de los interceptores:</strong> intercambia <code>authInterceptor</code> y <code>errorInterceptor</code> en <code>app.config.ts</code>, repite H2 y describe qué cambia (pista: ¿quién ve la respuesta del reintento?). Vuelve al orden original.</li>
+<li><input type="checkbox" disabled="" /> <strong>Almacenamiento:</strong> captura de <strong>Application → Session storage</strong> con las dos claves, y otra de una pestaña nueva sin ellas. En un párrafo, defiende <code>sessionStorage</code> frente a <code>localStorage</code> para una caja de minimarket que comparten dos turnos.</li>
+<li><input type="checkbox" disabled="" /> <strong>Pruebas:</strong> <code>Tests 114 passed (114)</code> (o más, si hiciste retos) y la salida de <code>npx ng build</code>.</li>
+<li><input type="checkbox" disabled="" /> <strong>Para pensar</strong> (un párrafo): un compañero propone &quot;como el payload del token ya trae los roles, quitemos las reglas por rol del backend y dejemos que Angular decida&quot;. Responde con lo que viste en el Bloque I.</li>
+</ul>
+<h2>🏁 Cierre</h2>
+<p><strong>Ya sé hacer…</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Explicar por qué la seguridad real vive en el backend y qué le toca a la SPA.</li>
+<li><input type="checkbox" disabled="" /> Elegir dónde guardar los tokens y defender el trade-off entre <code>sessionStorage</code>, <code>localStorage</code> y una cookie HttpOnly.</li>
+<li><input type="checkbox" disabled="" /> Modelar la sesión con un <code>signal</code> y derivar usuario, roles y <code>autenticado</code> con <code>computed</code> desde los claims del token.</li>
+<li><input type="checkbox" disabled="" /> Escribir un interceptor funcional que agrega el Bearer solo donde corresponde, renueva antes de que venza, comparte un único refresh y reintenta una sola vez.</li>
+<li><input type="checkbox" disabled="" /> Explicar por qué <code>catchError</code> no atrapa los errores del observable que él mismo devuelve.</li>
+<li><input type="checkbox" disabled="" /> Ordenar los interceptores <code>[traceId, auth, error]</code> y justificar ese orden.</li>
+<li><input type="checkbox" disabled="" /> Proteger rutas con <code>authGuard</code> y <code>rolGuard</code> leyendo <code>data.roles</code>, y redirigir con <code>UrlTree</code>.</li>
+<li><input type="checkbox" disabled="" /> Volver al <code>returnUrl</code> sin abrir un open redirect.</li>
+<li><input type="checkbox" disabled="" /> Mostrar u ocultar elementos por rol con una directiva estructural y con <code>@if</code> + <code>computed</code>.</li>
+<li><input type="checkbox" disabled="" /> Probar componentes que dependen de la sesión con un <code>AuthService</code> falso.</li>
+</ul>
+<p><strong>Guarda tu avance:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git add sales-frontend
+git commit <span class="nt">-m</span> <span class="s2">"Semana 11: login, interceptor con refresh compartido, guards y botones por rol"</span>
+git push
+</code></pre></div></div>
+<p>Compara tu trabajo con la solución: <code>git fetch origin &amp;&amp; git diff origin/semana-11 -- sales-frontend/src</code>.</p>
+<p><strong>La próxima semana:</strong> <strong>evaluación de la Unidad 2</strong>. Vas a integrar y sustentar la SPA segura completa: catálogo, ventas cabecera–detalle, reporte, login, roles y manejo de errores contra el backend con JWT. Llega con tu <code>EVIDENCIAS-semana-11.md</code> terminado y con las pruebas en verde.</p>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-11-seguridad-frontend.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

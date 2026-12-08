@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 16 · Evaluación final individual y sustentaciones · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Semana 16 · Evaluación final individual y sustentaciones</h1>
+<!-- gen:encabezado -->
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th align="center">Semana</th>
+<th>Fecha</th>
+<th>Rama de inicio</th>
+<th>Rama de llegada</th>
+<th>Tiempo total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3. Proyecto Integrador Full-Stack</td>
+<td align="center">16 de 16</td>
+<td>28-06-2027</td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-15"><code>semana-15</code></a></td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-16"><code>semana-16</code></a></td>
+<td>4 h (2 h teoría + 2 h práctica) + 1.5 h autónomas</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:encabezado -->
+<!-- gen:meditacion -->
+<h2>🙏 Meditación (3–5 min) · La buena obra continúa</h2>
+<blockquote>
+<p><strong>Filipenses 1:6 (RVR1960).</strong> «estando persuadido de esto, que el que comenzó en vosotros la buena obra, la perfeccionará hasta el día de Jesucristo;»</p>
+</blockquote>
+<p>Pablo escribe desde la prisión a una iglesia que amaba, y les dice algo esperanzador: la obra que Dios empezó en ellos no está terminada, y Él la llevará a su plenitud. El crecimiento es un proceso, no un evento.</p>
+<p>Llegas al final del curso con un sistema que hace dieciséis semanas no existía. Seguramente hay partes de las que te sientes orgulloso y otras que harías distinto. Eso es normal: el software nunca está &quot;terminado&quot;, siempre hay una versión siguiente. Lo importante es lo que aprendiste a hacer y en quién te estás convirtiendo como profesional.</p>
+<p>Esta promesa también es para ti. Tus errores de este ciclo no te definen; son parte de una obra en progreso. Mira hacia atrás con gratitud por lo aprendido y por quienes te ayudaron, y hacia adelante con la confianza de que tu formación, técnica y personal, continúa.</p>
+<p><strong>Para dialogar:</strong> ¿Qué es lo que más agradeces de este ciclo, y qué quieres seguir mejorando después del curso?</p>
+<p><strong>Para esta semana:</strong> Escribe una breve reflexión final con tres logros, dos mejoras pendientes y una persona a quien agradecer.</p>
+<p><sub>Esta meditación forma parte de las <a href="/271-LP2-corp-sales/curso/meditaciones.html">16 meditaciones del curso</a>.</sub></p>
+<!-- /gen:meditacion -->
+<h2>🎯 Objetivo de la evaluación</h2>
+<p>Es la última sesión del curso. Hoy no construyes un módulo nuevo: <strong>demuestras, tú solo, que dominas el Sistema de Ventas completo</strong> que levantaste en las semanas 1 a 14. Lo haces de dos maneras:</p>
+<ol>
+<li><strong>Un cambio en vivo.</strong> Sacas por sorteo un cambio pequeño de punta a punta (base de datos, backend, SPA y pruebas) y lo implementas sobre <strong>tu propio sistema</strong>, en el tiempo de la sesión.</li>
+<li><strong>Una sustentación individual.</strong> Haces una demo de 5 minutos del flujo completo (login → venta → reporte → anulación), explicas tu cambio y respondes preguntas sobre arquitectura, decisiones, seguridad, pruebas y despliegue.</li>
+</ol>
+<p>Al terminar debes poder demostrar, con tu código y tu pila corriendo, que sabes:</p>
+<ul>
+<li>Recorrer una funcionalidad por <strong>todas sus capas</strong>: tabla Oracle → entidad JPA → DTO y validación → servicio con <code>@Transactional</code> → controlador REST → servicio HTTP de Angular → componente y formulario reactivo.</li>
+<li>Agregar un cambio <strong>sin romper lo anterior</strong>: <code>./mvnw verify</code> (unitarias, integración y JaCoCo), <code>npx ng test --watch=false</code> y la suite E2E de Playwright en verde.</li>
+<li>Proteger cada operación por rol en <strong>las dos puntas</strong> (<code>SecurityConfig</code> y guards/menú/botones) y explicar por qué la del backend es la que protege.</li>
+<li>Levantar la pila de producción (<code>deploy/compose.yml</code>) en un solo comando y explicar qué hace cada contenedor.</li>
+<li>Explicar tus decisiones con lenguaje técnico preciso y reconocer con honestidad lo que harías distinto.</li>
+</ul>
+<blockquote>
+<p>[!IMPORTANT]
+Según la sección <a href="../../../README.md#evaluaci%C3%B3n">Evaluación del README</a>, la semana 16 cierra el curso con la <strong>evaluación final individual y las sustentaciones pendientes</strong>. Con la nota de hoy se califica la <strong>Competencia general (10 %)</strong>, y quien no sustentó el <strong>Producto de la Unidad 3</strong> (30 %) en la semana 15 lo sustenta hoy con esta misma guía. La nota mínima aprobatoria del curso es <strong>13</strong>.</p>
+</blockquote>
+<h2>🔁 Repaso integrador</h2>
+<p>Antes de empezar, explícale a tu compañero (3 minutos cada uno) <strong>qué piezas del sistema</strong> intervienen en esta respuesta real de la pila de producción, desde el clic en &quot;Registrar venta&quot; hasta Oracle, y por qué el stock del arroz <strong>no cambió</strong>:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-X</span> POST http://localhost:8088/api/v1/ventas <span class="nt">-H</span> <span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span> <span class="se">\</span>
+  <span class="nt">-H</span> <span class="s2">"Content-Type: application/json"</span> <span class="nt">-d</span> <span class="s1">'{"detalles":[{"productoId":3,"cantidad":999}]}'</span>
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"2026-12-07T23:54:24.856555719Z"</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Conflict"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"Stock insuficiente para Arroz extra 5 kg: disponible 38, solicitado 999"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/ventas"</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+<p>Si puedes nombrar, en orden, <strong>nginx</strong> (que reenvía <code>/api</code> al backend), la cadena de <strong>Spring Security</strong> con el JWT RS256, <code>CorrelationIdFilter</code>, <code>VentaController</code> con <code>@Valid</code>, <code>VentaServiceImpl.crear</code> con <code>@Transactional</code>, <code>ProductoService.descontarStock</code> (la API pública de <code>catalogo</code>), <code>StockInsuficienteException</code>, el <em>rollback</em>, <code>GlobalExceptionHandler</code>, y del lado de la SPA <code>authInterceptor</code> y el <code>VentaForm</code> que muestra el mensaje sin perder lo ingresado, estás listo. Si no, abre la explicación interactiva de esta semana y recorre el sistema completo.</p>
+<h2>🗺️ Ruta de la sesión</h2>
+<!-- gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th align="center">Duración</th>
+<th align="center">Reloj</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repaso integrador</td>
+<td align="center">30 min</td>
+<td align="center">0:00 – 0:30</td>
+</tr>
+<tr>
+<td>Verificación del producto</td>
+<td align="center">30 min</td>
+<td align="center">0:30 – 1:00</td>
+</tr>
+<tr>
+<td>Evaluación teórico-práctica</td>
+<td align="center">90 min</td>
+<td align="center">1:00 – 2:30</td>
+</tr>
+<tr>
+<td>Sustentaciones</td>
+<td align="center">80 min</td>
+<td align="center">2:30 – 3:50</td>
+</tr>
+<tr>
+<td>Retroalimentación y cierre</td>
+<td align="center">10 min</td>
+<td align="center">3:50 – 4:00</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th>Qué haces</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repaso integrador</td>
+<td>Repaso en parejas y <a href="#-checklist-previo-y-de-entrega">autochequeo</a> de la explicación interactiva.</td>
+</tr>
+<tr>
+<td>Verificación del producto</td>
+<td>El docente revisa tu pila: backend, SPA y pruebas en verde <strong>antes</strong> del sorteo. Sin base sana no hay cambio en vivo.</td>
+</tr>
+<tr>
+<td>Evaluación teórico-práctica</td>
+<td><strong>Sorteo</strong> del cambio (minuto 0) y <strong>cambio en vivo</strong> sobre tu sistema, con commits por paso. Desde la mitad del bloque el docente empieza a llamar a sustentar.</td>
+</tr>
+<tr>
+<td>Sustentaciones</td>
+<td>Pasas por turnos de <strong>10 minutos</strong> (guion fijo). Mientras esperas, terminas tu cambio y tus evidencias.</td>
+</tr>
+<tr>
+<td>Retroalimentación y cierre</td>
+<td>Resultados generales, errores frecuentes y cierre del curso.</td>
+</tr>
+</tbody>
+</table>
+<h2>🕒 Formato de la jornada</h2>
+<h3>Orden y horario por estudiante</h3>
+<ul>
+<li>El <strong>orden de sustentación</strong> se publica al inicio de la sesión: es el orden de la lista oficial, rotado a partir de un número sorteado en voz alta. Nadie elige su turno.</li>
+<li>Cada estudiante tiene un <strong>turno de 10 minutos</strong>: 5 de demo, 2 de explicación del cambio en vivo y 3 de preguntas. El docente controla el tiempo; al minuto 10 el turno termina, haya acabado o no.</li>
+<li>Las sustentaciones empiezan a la <strong>mitad de la evaluación teórico-práctica</strong> (reloj 1:45) y siguen durante todo el bloque de sustentaciones (hasta 3:50). Eso da lugar a unos <strong>12 turnos</strong>; si el grupo es más grande, el docente publica con anticipación una segunda franja o una segunda mesa.</li>
+<li>Si te llaman antes de terminar tu cambio, <strong>sustentas con lo que tengas</strong>: explicas qué falta y cómo lo harías. Después de tu turno puedes seguir trabajando hasta el cierre del bloque de sustentaciones (último <code>git push</code> a las 3:50).</li>
+<li>Llegar tarde no mueve tu turno: si no estás cuando te llaman, pasas al final de la lista y el criterio de comunicación y actitud baja un nivel.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th align="center">Reloj</th>
+<th>Qué pasa</th>
+<th>Tú</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">0:00 – 0:30</td>
+<td>Repaso integrador</td>
+<td>Repaso en parejas, autochequeo.</td>
+</tr>
+<tr>
+<td align="center">0:30 – 1:00</td>
+<td>Verificación del producto</td>
+<td>Muestras al docente: <code>docker compose ps</code>, pruebas en verde y login en la SPA.</td>
+</tr>
+<tr>
+<td align="center">1:00 – 1:05</td>
+<td>Sorteo</td>
+<td>Sacas tu cambio (C1 a C10) y creas tu rama.</td>
+</tr>
+<tr>
+<td align="center">1:05 – 2:30</td>
+<td>Cambio en vivo</td>
+<td>Implementas, pruebas y haces commits pequeños con el código del cambio.</td>
+</tr>
+<tr>
+<td align="center">1:45 – 3:50</td>
+<td>Sustentaciones (10 min por turno)</td>
+<td>Cuando te llamen: demo, cambio y preguntas.</td>
+</tr>
+<tr>
+<td align="center">3:50 – 4:00</td>
+<td>Retroalimentación y cierre</td>
+<td>Último <code>git push</code> antes de las 3:50.</td>
+</tr>
+</tbody>
+</table>
+<h3>El día de la evaluación, de principio a fin</h3>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart TD
+    A["Llegas con la pila lista&lt;br/&gt;(checklist previo)"] --&gt; B{"¿Pila y pruebas&lt;br/&gt;en verde?"}
+    B -- "no" --&gt; B1["Lo reportas en la verificación&lt;br/&gt;y lo arreglas antes del sorteo"]
+    B1 --&gt; B
+    B -- "sí" --&gt; C["Sorteo del cambio en vivo&lt;br/&gt;C1 a C10"]
+    C --&gt; D["Rama final-tu-codigo&lt;br/&gt;desde tu proyecto o semana-16"]
+    D --&gt; E["Implementas por capas:&lt;br/&gt;SQL, backend, SPA, pruebas"]
+    E --&gt; F{"¿Te llamaron&lt;br/&gt;a sustentar?"}
+    F -- "todavía no" --&gt; E
+    F -- "sí" --&gt; G["Turno de 10 min:&lt;br/&gt;demo 5, cambio 2, preguntas 3"]
+    G --&gt; H["Sigues hasta las 3:50:&lt;br/&gt;pruebas, README y evidencias"]
+    H --&gt; I["git push final"]
+    I --&gt; J["Retroalimentación&lt;br/&gt;y cierre del curso"]
+</code></pre></div></div>
+<h2>📚 Alcance evaluado: el Sistema de Ventas completo</h2>
+<p>Todo lo que se evalúa ya existe en tu proyecto y en la rama <code>semana-16</code> (copia de <code>semana-15</code>, el Proyecto Integrador). Lo construiste en estas semanas:</p>
+<table>
+<thead>
+<tr>
+<th align="center">Semana</th>
+<th>Lo que aporta al producto</th>
+<th>Lo que se puede sortear o preguntar hoy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">1–2</td>
+<td>Capas, <code>Producto</code>, CRUD REST, Bean Validation, <code>GlobalExceptionHandler</code>, MapStruct</td>
+<td>Un campo nuevo de punta a punta; una validación con mensaje</td>
+</tr>
+<tr>
+<td align="center">3</td>
+<td><code>Producto</code> → <code>Categoria</code>, 409 al eliminar con productos, N+1</td>
+<td>Relaciones, <code>ddl-auto: validate</code></td>
+</tr>
+<tr>
+<td align="center">4</td>
+<td>Módulo <code>ventas</code>: <code>Venta</code> / <code>DetalleVenta</code>, transacción y <em>rollback</em></td>
+<td>Reglas de negocio con 409 dentro de la transacción</td>
+</tr>
+<tr>
+<td align="center">5</td>
+<td>Paginación, reporte con JPQL y proyecciones a <code>record</code>, CORS</td>
+<td>Un filtro o un agregado nuevo en el reporte</td>
+</tr>
+<tr>
+<td align="center">7–9</td>
+<td>SPA Angular: <code>core</code>, <code>shared</code>, <code>features</code>, tablas, formulario cabecera–detalle</td>
+<td>Formularios reactivos, columnas, filtros en la pantalla</td>
+</tr>
+<tr>
+<td align="center">10–11</td>
+<td>JWT RS256, roles, <code>SecurityConfig</code>; login, interceptores, guards</td>
+<td>Una regla de rol nueva en las dos puntas</td>
+</tr>
+<tr>
+<td align="center">13</td>
+<td>Caché con Redis, perfil <code>prod</code>, Docker multi-etapa, nginx, <code>deploy/compose.yml</code></td>
+<td>Invalidación de caché, despliegue en un comando</td>
+</tr>
+<tr>
+<td align="center">14</td>
+<td>Pruebas de integración (<code>*IT</code> con Failsafe), cobertura con JaCoCo, E2E con Playwright, accesibilidad, CI en GitHub Actions y estabilización</td>
+<td>Un caso E2E nuevo; leer un reporte de cobertura; pipeline en verde</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>[!TIP]
+Los diagramas globales del sistema (módulos, modelo de datos, clases de backend y frontend, secuencias de login, venta, anulación, renovación del token, caché y despliegue) están en <a href="/271-LP2-corp-sales/curso/diagramas.html"><strong>Diagramas del Sistema de Ventas</strong></a>. Úsalos para preparar la parte de arquitectura de tu sustentación.</p>
+</blockquote>
+<h3>Diagrama de clases del sistema completo (resumen)</h3>
+<p>Solo las piezas que vas a nombrar en la demo. Los DTO de cada recurso, los mappers y los componentes de categorías se omiten; están en los <a href="/271-LP2-corp-sales/curso/diagramas.html#3-diagrama-de-clases--backend">diagramas globales</a>.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    namespace sales_frontend {
+        class AuthService {
+            &lt;&lt;Injectable root&gt;&gt;
+            +usuario Signal
+            +roles Signal
+            +login(LoginRequest c) Observable
+            +refrescar() Observable
+            +tieneRol(Rol roles) boolean
+        }
+        class authInterceptor {
+            &lt;&lt;HttpInterceptorFn&gt;&gt;
+            Bearer, refresh y reintento
+        }
+        class rolGuard {
+            &lt;&lt;CanActivateChildFn&gt;&gt;
+            lee data.roles
+        }
+        class VentaForm {
+            &lt;&lt;Component&gt;&gt;
+            FormArray detalles
+            +guardar() void
+        }
+        class VentaReporte {
+            &lt;&lt;Component&gt;&gt;
+            rango desde y hasta
+        }
+        class VentaList {
+            &lt;&lt;Component&gt;&gt;
+            +anular(Venta v) void
+        }
+        class VentaService {
+            &lt;&lt;Injectable root&gt;&gt;
+            +crear(VentaRequest r) Observable
+            +anular(number id) Observable
+            +reporte(string desde, string hasta) Observable
+        }
+    }
+    namespace sales_backend {
+        class SecurityConfig {
+            &lt;&lt;Configuration&gt;&gt;
+            reglas por rol
+        }
+        class VentaController {
+            &lt;&lt;RestController&gt;&gt;
+            /api/v1/ventas
+        }
+        class VentaServiceImpl {
+            &lt;&lt;Service&gt;&gt;
+            +crear(VentaRequest r, String vendedor) VentaResponse
+            +anular(Long id) VentaResponse
+            +reporte(LocalDate desde, LocalDate hasta) VentaReporte
+        }
+        class ProductoService {
+            &lt;&lt;interface&gt;&gt;
+            +descontarStock(Long id, Integer cantidad) void
+            +reponerStock(Long id, Integer cantidad) void
+        }
+        class VentaRepository {
+            &lt;&lt;JpaRepository&gt;&gt;
+            +agregar(EstadoVenta e, LocalDateTime i, LocalDateTime f) VentaAgregado
+        }
+        class Venta {
+            &lt;&lt;Entity&gt;&gt;
+            -EstadoVenta estado
+            -BigDecimal total
+            -String vendedor
+        }
+        class DetalleVenta {
+            &lt;&lt;Entity&gt;&gt;
+            -Long productoId
+            -Integer cantidad
+            -BigDecimal subtotal
+        }
+        class GlobalExceptionHandler {
+            &lt;&lt;RestControllerAdvice&gt;&gt;
+            400, 404, 409 en JSON
+        }
+    }
+
+    VentaForm --&gt; VentaService
+    VentaList --&gt; VentaService
+    VentaReporte --&gt; VentaService
+    rolGuard --&gt; AuthService
+    authInterceptor --&gt; AuthService
+    VentaService ..&gt; VentaController : HTTP con Bearer
+    SecurityConfig ..&gt; VentaController : protege
+    VentaController --&gt; VentaServiceImpl
+    VentaServiceImpl --&gt; VentaRepository
+    VentaServiceImpl --&gt; ProductoService : API pública de catalogo
+    VentaRepository ..&gt; Venta
+    Venta "1" *-- "1..*" DetalleVenta : detalles
+    GlobalExceptionHandler ..&gt; VentaController : traduce excepciones
+</code></pre></div></div>
+<h3>Diagrama de secuencia: el flujo de la demo</h3>
+<p>Es el guion de tus 5 minutos de demo, sobre la pila de producción (<code>http://localhost:8088</code>). Incluye los dos errores que debes <strong>provocar a propósito</strong>: el 409 por stock y el 403 del vendedor que intenta anular.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor V as Vendedor
+    actor S as Supervisor
+    participant SPA as SPA (nginx)
+    participant SEC as SecurityConfig + JWT
+    participant VC as VentaController
+    participant VS as VentaServiceImpl
+    participant R as Redis
+    participant DB as Oracle
+
+    V-&gt;&gt;SPA: /login (vendedor)
+    SPA-&gt;&gt;SEC: POST /api/v1/auth/login
+    SEC--&gt;&gt;SPA: 200 accessToken y refreshToken
+    V-&gt;&gt;SPA: Nueva venta (2 líneas)
+    SPA-&gt;&gt;SEC: POST /api/v1/ventas + Bearer
+    SEC-&gt;&gt;VC: rol VENDEDOR permitido
+    VC-&gt;&gt;VS: crear(request, "vendedor")
+    alt stock suficiente
+        VS-&gt;&gt;DB: INSERT venta y detalles, UPDATE stock (COMMIT)
+        VS-&gt;&gt;R: @CacheEvict reporte-ventas
+        VC--&gt;&gt;SPA: 201 venta REGISTRADA
+    else cantidad 999
+        VS--&gt;&gt;DB: ROLLBACK
+        VC--&gt;&gt;SPA: 409 "Stock insuficiente para ..."
+    end
+    V-&gt;&gt;SPA: clic en Anular (forzado o por curl)
+    SPA-&gt;&gt;SEC: PATCH /api/v1/ventas/N/anular
+    SEC--&gt;&gt;SPA: 403 "El usuario 'vendedor' no tiene permiso..."
+    S-&gt;&gt;SPA: /login (supervisor) y /ventas/reporte
+    SPA-&gt;&gt;SEC: GET /api/v1/ventas/reporte?desde&amp;hasta
+    SEC-&gt;&gt;VC: rol SUPERVISOR permitido
+    VC-&gt;&gt;VS: reporte(desde, hasta)
+    VS-&gt;&gt;R: GET reporte-ventas (fallo la primera vez)
+    VS-&gt;&gt;DB: agregados y resumen (JPQL)
+    VC--&gt;&gt;SPA: 200 VentaReporte
+    S-&gt;&gt;SPA: Anular venta N y confirmar
+    SPA-&gt;&gt;SEC: PATCH /api/v1/ventas/N/anular
+    SEC-&gt;&gt;VC: rol SUPERVISOR permitido
+    VC-&gt;&gt;VS: anular(N)
+    VS-&gt;&gt;DB: reponer stock, estado ANULADA (COMMIT)
+    VS-&gt;&gt;R: @CacheEvict reporte-ventas
+    VC--&gt;&gt;SPA: 200 venta ANULADA
+    Note over S,DB: El reporte vuelve a calcularse y ya no cuenta la venta anulada
+</code></pre></div></div>
+<!-- gen:enlaces -->
+<blockquote>
+<p>[!TIP]
+<strong>Explicación interactiva de la semana 16:</strong> <a href="https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-16/">ábrela en GitHub Pages</a>
+o, si clonaste el repositorio, con doble clic en <a href="/271-LP2-corp-sales/interactivo/semana-16/index.html"><code>docs/interactivo/semana-16/index.html</code></a>.</p>
+</blockquote>
+<!-- /gen:enlaces -->
+<h2>🎲 Evaluación individual: el cambio en vivo</h2>
+<h3>Reglas</h3>
+<ul>
+<li>El cambio se hace <strong>sobre tu propio sistema</strong>: el repositorio de tu equipo (en tu rama) o, si no lo tienes sano, la rama <code>semana-16</code> del curso. Si tu equipo cambió nombres (otro dominio, otra entidad), aplicas el cambio a la pieza <strong>equivalente</strong> y lo dices al empezar.</li>
+<li>El cambio se sortea al minuto 0 del bloque (papeles numerados o el <a href="/271-LP2-corp-sales/interactivo/semana-16/index.html#sorteo">simulador de la explicación interactiva</a>, proyectado). Puedes pedir <strong>un</strong> segundo sorteo, solo en ese momento; si lo haces, el criterio 1 de la rúbrica se califica como máximo en <strong>B</strong>.</li>
+<li>Tienes <strong>85 minutos</strong> (1:05 a 2:30) para la versión mínima y hasta las 3:50 para pruebas, README y evidencias.</li>
+<li>Todos los cambios tienen el mismo tamaño aproximado. Los que tocan menos capas piden <strong>una prueba más</strong>.</li>
+</ul>
+<h3>Punto de partida</h3>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git fetch origin
+git switch <span class="nt">-c</span> final-&lt;tu-codigo&gt; origin/semana-16      <span class="c"># o desde la rama de tu proyecto</span>
+
+<span class="nb">cd </span>sales-backend
+docker compose <span class="nt">-f</span> compose-dev.yml up <span class="nt">-d</span>                <span class="c"># Oracle (healthy) y Redis</span>
+./mvnw verify                                          <span class="c"># unitarias + *IT + JaCoCo: BUILD SUCCESS</span>
+./mvnw spring-boot:run                                 <span class="c"># en otra terminal: queda en el 8080</span>
+
+<span class="nb">cd</span> ../sales-frontend
+npm ci
+npx ng <span class="nb">test</span> <span class="nt">--watch</span><span class="o">=</span><span class="nb">false</span>                              <span class="c"># Vitest en verde</span>
+npx ng serve                                           <span class="c"># http://localhost:4200 -&gt; /login</span>
+npm run e2e                                            <span class="c"># Playwright contra ng serve, en verde</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!WARNING]
+Si algo de esto <strong>no</strong> está en verde antes del sorteo, avísalo en el bloque de verificación. No empieces un cambio sobre una base rota: no podrás distinguir tus errores de los que ya estaban, y la regla &quot;sin romper lo anterior&quot; se evalúa contra lo que mostraste a las 1:00.</p>
+</blockquote>
+<h3>Definición de terminado (vale para los 10 cambios)</h3>
+<p>Un cambio está <strong>terminado</strong> solo si cumple todo esto:</p>
+<ol>
+<li>Funciona de punta a punta <strong>en el navegador</strong> (no solo con <code>curl</code>).</li>
+<li>Respeta las capas: DTO y no entidades en la API; validación espejo en la SPA y en el backend; el componente no arma URL a mano (<code>ApiService</code>).</li>
+<li>Los errores llegan con el JSON de siempre del <code>GlobalExceptionHandler</code> y la SPA los muestra donde corresponde (400 bajo el campo; 403, 404 y 409 en una alerta con el mensaje del backend).</li>
+<li>Hay <strong>al menos una prueba nueva</strong> que falla sin tu cambio y pasa con él.</li>
+<li><code>./mvnw verify</code>, <code>npx ng test --watch=false</code> y <code>npm run e2e</code> siguen en verde; <code>ModularityTests</code> también.</li>
+<li>Commits pequeños con el código del cambio (por ejemplo <code>C4: regla de anulación solo del día</code>).</li>
+<li>Una sección &quot;Cambio en vivo (evaluación final)&quot; en el README de tu proyecto con qué pediste, qué tocaste y cómo se prueba.</li>
+</ol>
+<blockquote>
+<p>[!NOTE]
+El proyecto no usa Flyway ni Liquibase: las tablas se crean con los scripts <code>sales-backend/db/01…06_*.sql</code>, que Oracle ejecuta <strong>solo la primera vez</strong> que se crea el volumen. Una &quot;migración&quot; es un script nuevo <code>db/07_*.sql</code> (con <code>ALTER SESSION SET CONTAINER = FREEPDB1;</code> como los demás) que además aplicas a tu base ya creada:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker <span class="nb">exec</span> <span class="nt">-i</span> sales-oracle sqlplus <span class="nt">-s</span> / as sysdba &lt; db/07_&lt;nombre&gt;.sql
+</code></pre></div></div>
+<p>Si cambias la entidad y olvidas aplicar el script, <code>ddl-auto: validate</code> detiene el arranque del backend con un error de <em>schema validation</em>. Es justamente lo que tiene que pasar.</p>
+</blockquote>
+<h3>Los 10 cambios del sorteo</h3>
+<details>
+<summary><b>C1 · Código de barras en el producto (migración + DTO + formulario)</b></summary>
+<p><strong>Pedido del negocio:</strong> la caja quiere registrar el código de barras de cada producto. Es opcional, pero si se escribe debe tener entre 8 y 13 dígitos y no puede repetirse.</p>
+<p><strong>Capas:</strong> <code>db/07_producto_codigo.sql</code> (<code>ALTER TABLE SALES_APP.PRODUCTOS ADD (CODIGO VARCHAR2(13))</code> y un índice único) → <code>Producto</code> → <code>ProductoRequest</code> (<code>@Pattern(regexp = &quot;\\d{8,13}&quot;, message = &quot;El código debe tener entre 8 y 13 dígitos&quot;)</code>) → <code>ProductoResponse</code> y <code>ProductoMapper</code> → <code>ProductoServiceImpl</code> (409 si el código es de otro producto) → <code>producto.model.ts</code> → <code>ProductoForm</code> (control con <code>Validators.pattern</code>) → columna en <code>ProductoList</code>.</p>
+<p><strong>Criterios de aceptación</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> El backend arranca con <code>ddl-auto: validate</code> después de aplicar el script.</li>
+<li><input type="checkbox" disabled="" /> <code>POST /api/v1/productos</code> con <code>&quot;codigo&quot;:&quot;12AB&quot;</code> → 400 con <code>errores.codigo</code> = <code>El código debe tener entre 8 y 13 dígitos</code>; en la SPA el mensaje sale <strong>bajo el campo</strong> y no sale ninguna petición si la validación local ya lo detecta.</li>
+<li><input type="checkbox" disabled="" /> Guardar dos productos con el mismo código → 409 con un mensaje claro que la SPA muestra en la alerta.</li>
+<li><input type="checkbox" disabled="" /> Un producto sin código se sigue guardando (el campo es opcional) y la lista muestra la columna &quot;Código&quot;.</li>
+<li><input type="checkbox" disabled="" /> Prueba nueva: un caso en <code>ProductoControllerTest</code> (400 por patrón) <strong>y</strong> uno en <code>producto-form.spec.ts</code>.</li>
+</ul>
+</details>
+<details>
+<summary><b>C2 · Filtro por vendedor en el reporte de ventas</b></summary>
+<p><strong>Pedido del negocio:</strong> el supervisor quiere ver el reporte de un rango de fechas <strong>solo de un vendedor</strong>.</p>
+<p><strong>Capas:</strong> <code>VentaRepository.agregar</code> y <code>resumir</code> con <code>AND (:vendedor IS NULL OR v.vendedor = :vendedor)</code> → <code>VentaService.reporte(desde, hasta, vendedor)</code> → <code>VentaController</code> con <code>@RequestParam(required = false) String vendedor</code> → <code>VentaService.reporte(...)</code> de la SPA (no envía el parámetro vacío) → campo &quot;Vendedor&quot; en el componente <code>VentaReporte</code> (<code>venta-reporte.ts</code>).</p>
+<p><strong>Criterios de aceptación</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>GET /api/v1/ventas/reporte?desde=…&amp;hasta=…&amp;vendedor=vendedor</code> devuelve solo las ventas de <code>vendedor</code> y los agregados (<code>cantidadVentas</code>, <code>totalVendido</code>, <code>ticketPromedio</code>) cambian en consecuencia.</li>
+<li><input type="checkbox" disabled="" /> Sin <code>vendedor</code>, la respuesta es <strong>idéntica</strong> a la de antes del cambio.</li>
+<li><input type="checkbox" disabled="" /> La caché <code>reporte-ventas</code> no mezcla resultados: el reporte de <code>vendedor</code> y el general quedan en <strong>claves distintas</strong> (compruébalo con <code>redis-cli --scan --pattern &quot;sales::reporte-ventas*&quot;</code>).</li>
+<li><input type="checkbox" disabled="" /> En la SPA, escribir el vendedor y cambiar el rango hace <strong>una</strong> petición con <code>vendedor=</code> en Network.</li>
+<li><input type="checkbox" disabled="" /> Prueba nueva: un caso en el backend (servicio o controlador) que filtra por vendedor y uno en Vitest que comprueba el parámetro.</li>
+</ul>
+</details>
+<details>
+<summary><b>C3 · Nueva regla de rol: el SUPERVISOR administra categorías (pero no las elimina)</b></summary>
+<p><strong>Pedido del negocio:</strong> el supervisor de tienda debe poder crear y editar categorías; eliminar sigue siendo solo del ADMIN.</p>
+<p><strong>Capas:</strong> <code>SecurityConfig</code> (reglas por método <strong>antes</strong> de la regla general <code>CATALOGO</code> → ADMIN) → rutas <code>catalogo/categorias/nueva</code> y <code>:id/editar</code> con <code>SUPERVISOR_O_ADMIN</code> → botones de <code>CategoriaList</code> (crear y editar con <code>SUPERVISOR_O_ADMIN</code>, eliminar con <code>SOLO_ADMIN</code>).</p>
+<p><strong>Criterios de aceptación</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Como <code>supervisor</code>: <code>POST</code> y <code>PUT /api/v1/categorias</code> → 201 y 200; <code>DELETE</code> → 403 <code>El usuario 'supervisor' no tiene permiso para esta operación</code>.</li>
+<li><input type="checkbox" disabled="" /> Como <code>vendedor</code>: <code>POST /api/v1/categorias</code> → 403. Sin token → 401.</li>
+<li><input type="checkbox" disabled="" /> Productos <strong>no</strong> cambia: el supervisor sigue sin poder crear productos (403).</li>
+<li><input type="checkbox" disabled="" /> En la SPA, el supervisor ve &quot;Nueva categoría&quot; y &quot;Editar&quot;, no ve &quot;Eliminar&quot;; el vendedor no ve ninguno y <code>/catalogo/categorias/nueva</code> lo lleva a <code>/sin-permiso</code>.</li>
+<li><input type="checkbox" disabled="" /> Pruebas nuevas (cambio corto, pide dos): <code>CategoriaControllerTest</code> con <code>TokensDePrueba</code> para supervisor (201 y 403 en <code>DELETE</code>) y una prueba de la SPA que verifica los botones por rol con <code>proveerAuthFalso(['SUPERVISOR', 'VENDEDOR'])</code>.</li>
+</ul>
+</details>
+<details>
+<summary><b>C4 · Regla de negocio: solo se anulan ventas del día (409)</b></summary>
+<p><strong>Pedido del negocio:</strong> contabilidad cierra cada día; una venta de un día anterior ya no se puede anular.</p>
+<p><strong>Capas:</strong> <code>VentaServiceImpl.anular</code> (comparar <code>venta.getFecha().toLocalDate()</code> con la fecha de hoy y lanzar una excepción de conflicto <strong>antes</strong> de reponer stock) → <code>GlobalExceptionHandler</code> (409 con el JSON de siempre) → <code>VentaList</code> y <code>VentaDetalle</code> (el botón Anular se deshabilita con un <em>tooltip</em> si la venta no es de hoy; el 409 se muestra igual si llega).</p>
+<p><strong>Criterios de aceptación</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>PATCH /api/v1/ventas/{id}/anular</code> sobre una venta de ejemplo de noviembre (<code>db/04_ventas_ejemplo.sql</code>) → 409 <code>Solo se pueden anular ventas del día</code> y el stock <strong>no</strong> cambia.</li>
+<li><input type="checkbox" disabled="" /> Anular una venta registrada hoy sigue funcionando (200, stock repuesto).</li>
+<li><input type="checkbox" disabled="" /> El orden de las reglas se respeta: inexistente → 404; ya anulada → 409 <code>La venta N ya está anulada</code>; de otro día → 409 nuevo.</li>
+<li><input type="checkbox" disabled="" /> La suite E2E sigue en verde (sus ventas son de hoy y se anulan en el <code>afterEach</code>).</li>
+<li><input type="checkbox" disabled="" /> Prueba nueva: una prueba del servicio o una <code>*IT</code> que verifica el 409 <strong>y</strong> que el stock quedó igual.</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+Recuerda el error 7 de la semana 13: el contenedor corre con <code>TZ: America/Lima</code>. Si comparas fechas en UTC, una venta de las 8 p. m. queda en &quot;mañana&quot;.</p>
+</blockquote>
+</details>
+<details>
+<summary><b>C5 · Nueva validación: máximo 100 unidades por línea de venta</b></summary>
+<p><strong>Pedido del negocio:</strong> para evitar errores de digitación, ninguna línea puede tener más de 100 unidades.</p>
+<p><strong>Capas:</strong> <code>DetalleVentaRequest</code> (<code>@Max(value = 100, message = &quot;La cantidad máxima por línea es 100&quot;)</code>) → <code>VentaForm</code> (<code>Validators.max(100)</code> en el control <code>cantidad</code> de cada línea del <code>FormArray</code>, con su mensaje).</p>
+<p><strong>Criterios de aceptación</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>POST /api/v1/ventas</code> con <code>{&quot;detalles&quot;:[{&quot;productoId&quot;:1,&quot;cantidad&quot;:101}]}</code> → 400 con <code>errores[&quot;detalles[0].cantidad&quot;]</code> = <code>La cantidad máxima por línea es 100</code>.</li>
+<li><input type="checkbox" disabled="" /> Con cantidad 100 y stock suficiente → 201. Con cantidad 100 y stock insuficiente → 409 de stock (la validación no tapa la regla de negocio).</li>
+<li><input type="checkbox" disabled="" /> En la SPA, escribir 101 marca el campo con el mensaje, deshabilita &quot;Registrar venta&quot; y no sale ninguna petición.</li>
+<li><input type="checkbox" disabled="" /> Pruebas nuevas (cambio corto, pide dos): <code>VentaControllerTest</code> (400 con la clave <code>detalles[0].cantidad</code>) y <code>venta-form.spec.ts</code> (no envía con 101).</li>
+</ul>
+</details>
+<details>
+<summary><b>C6 · Nuevo caso E2E: el supervisor anula una venta y el stock vuelve</b></summary>
+<p><strong>Pedido del negocio:</strong> QA quiere que la anulación quede protegida por una prueba de navegador, como ya lo está el registro.</p>
+<p><strong>Capas:</strong> <code>sales-frontend/e2e/ventas.spec.ts</code> (o un archivo nuevo en <code>e2e/</code>) reutilizando <code>iniciarSesion</code> y <code>Api</code> de <code>e2e/utilidades.ts</code>. Si algún selector no es accesible (botón sin nombre, diálogo sin título), lo corriges en el HTML del componente.</p>
+<p><strong>Criterios de aceptación</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> La prueba prepara su venta <strong>por la API</strong> (no por la pantalla), lee el stock antes, inicia sesión como <code>supervisor</code> por la pantalla de login, anula desde la lista con el <code>ConfirmDialog</code> y verifica el estado <code>ANULADA</code> en pantalla.</li>
+<li><input type="checkbox" disabled="" /> Comprueba por la API que el stock volvió al valor inicial.</li>
+<li><input type="checkbox" disabled="" /> Un segundo caso: como <code>vendedor</code>, el botón Anular <strong>no</strong> está en la página.</li>
+<li><input type="checkbox" disabled="" /> Usa selectores por rol y nombre (<code>getByRole</code>, <code>getByLabel</code>), no clases CSS ni <code>nth-child</code>.</li>
+<li><input type="checkbox" disabled="" /> <code>npm run e2e</code> en verde dos veces seguidas (la prueba deja la base como la encontró). Muestras el reporte con <code>npm run e2e:reporte</code>.</li>
+</ul>
+</details>
+<details>
+<summary><b>C7 · Venta mayor del periodo en el reporte</b></summary>
+<p><strong>Pedido del negocio:</strong> además del total y el ticket promedio, la gerencia quiere ver la venta más alta del rango.</p>
+<p><strong>Capas:</strong> <code>VentaAgregado</code> (nuevo componente <code>ventaMayor</code>; el constructor de la consulta JPQL recibe <code>MAX(v.total)</code> con <code>COALESCE</code>) → <code>VentaRepository.agregar</code> → interfaz <code>VentaAgregado</code> de <code>venta.model.ts</code> → tarjeta nueva en el componente <code>VentaReporte</code> (<code>venta-reporte.ts</code>).</p>
+<p><strong>Criterios de aceptación</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>GET /api/v1/ventas/reporte?desde=…&amp;hasta=…</code> incluye <code>agregado.ventaMayor</code>; con un rango sin ventas vale <code>0</code> (no <code>null</code>).</li>
+<li><input type="checkbox" disabled="" /> Las ventas <code>ANULADAS</code> no cuentan (igual que el total).</li>
+<li><input type="checkbox" disabled="" /> La SPA muestra &quot;Venta mayor&quot; con el formato de moneda <code>S/</code> que ya usa el reporte.</li>
+<li><input type="checkbox" disabled="" /> La caché sigue funcionando: tras registrar una venta mayor, el reporte se recalcula (log <code>consulta real a la base</code>).</li>
+<li><input type="checkbox" disabled="" /> Prueba nueva: una <code>*IT</code> del repositorio (como <code>VentaRepositoryReporteIT</code>) con el valor esperado y una de Vitest para la tarjeta.</li>
+</ul>
+</details>
+<details>
+<summary><b>C8 · Validación de precio: máximo 2 decimales</b></summary>
+<p><strong>Pedido del negocio:</strong> se registró un producto a S/ 4.199 y la caja no puede cobrar milésimas.</p>
+<p><strong>Capas:</strong> <code>ProductoRequest.precio</code> (<code>@Digits(integer = 8, fraction = 2, message = &quot;El precio admite como máximo 2 decimales&quot;)</code>) → <code>ProductoForm</code> (validador propio o <code>Validators.pattern</code> con su mensaje bajo el campo).</p>
+<p><strong>Criterios de aceptación</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>POST</code> o <code>PUT /api/v1/productos</code> con <code>&quot;precio&quot;: 4.199</code> → 400 con <code>errores.precio</code> = <code>El precio admite como máximo 2 decimales</code>.</li>
+<li><input type="checkbox" disabled="" /> <code>4.19</code>, <code>4.1</code> y <code>4</code> se aceptan; un precio negativo sigue dando <code>El precio no puede ser negativo</code>.</li>
+<li><input type="checkbox" disabled="" /> La SPA muestra el mensaje bajo el campo y no envía; si el backend igual responde 400, el mensaje del servidor sale bajo el mismo campo.</li>
+<li><input type="checkbox" disabled="" /> Pruebas nuevas (cambio corto, pide dos): <code>ProductoControllerTest</code> (400) y <code>producto-form.spec.ts</code> (validador con 3 decimales y con 2).</li>
+</ul>
+</details>
+<details>
+<summary><b>C9 · Auditoría de la anulación: quién y cuándo (migración + DTO + detalle)</b></summary>
+<p><strong>Pedido del negocio:</strong> al anular, debe quedar registrado quién lo hizo y a qué hora.</p>
+<p><strong>Capas:</strong> <code>db/07_ventas_anulacion.sql</code> (<code>ALTER TABLE SALES_APP.VENTAS ADD (ANULADO_POR VARCHAR2(50), FECHA_ANULACION TIMESTAMP)</code>) → <code>Venta</code> → <code>VentaResponse</code> y <code>VentaMapper</code> → <code>VentaController.anular</code> recibe <code>Authentication</code> (como ya hace <code>crear</code>) → <code>VentaServiceImpl.anular(id, usuario)</code> → <code>venta.model.ts</code> → <code>VentaDetalle</code> muestra &quot;Anulada por … el …&quot;.</p>
+<p><strong>Criterios de aceptación</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Script aplicado y backend arrancando con <code>ddl-auto: validate</code>.</li>
+<li><input type="checkbox" disabled="" /> <code>PATCH /api/v1/ventas/{id}/anular</code> como <code>supervisor</code> → 200 con <code>anuladoPor: &quot;supervisor&quot;</code> y <code>fechaAnulacion</code> con la hora de Lima.</li>
+<li><input type="checkbox" disabled="" /> Una venta <code>REGISTRADA</code> tiene los dos campos en <code>null</code> y la SPA no muestra la línea.</li>
+<li><input type="checkbox" disabled="" /> El <code>username</code> sale del <strong>token</strong> (<code>authentication.getName()</code>), nunca del cuerpo de la petición.</li>
+<li><input type="checkbox" disabled="" /> Prueba nueva: <code>VentaAnularIT</code> (o el <code>VentaControllerTest</code>) verifica <code>anuladoPor</code>; un <code>venta-detalle.spec.ts</code> verifica la línea.</li>
+</ul>
+</details>
+<details>
+<summary><b>C10 · Exportar el reporte a CSV</b></summary>
+<p><strong>Pedido del negocio:</strong> el supervisor quiere abrir el reporte en una hoja de cálculo.</p>
+<p><strong>Capas:</strong> solo la SPA: botón &quot;Exportar CSV&quot; en el componente <code>VentaReporte</code> (<code>venta-reporte.ts</code>) que arma el archivo con las filas de <code>reporte().ventas</code> (sin otra petición al backend) y lo descarga con un <code>Blob</code>; función pura <code>aCsv(...)</code> en un archivo propio para poder probarla.</p>
+<p><strong>Criterios de aceptación</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> El archivo se llama <code>reporte-ventas-&lt;desde&gt;-&lt;hasta&gt;.csv</code> y tiene la cabecera <code>id;fecha;estado;total;detalles</code> y una fila por venta.</li>
+<li><input type="checkbox" disabled="" /> Los decimales usan punto, el separador es <code>;</code> y un texto con <code>;</code> va entre comillas.</li>
+<li><input type="checkbox" disabled="" /> El botón está deshabilitado si no hay reporte cargado o si no hay ventas.</li>
+<li><input type="checkbox" disabled="" /> No sale ninguna petición nueva en Network al exportar.</li>
+<li><input type="checkbox" disabled="" /> Pruebas nuevas (cambio de una sola capa, pide dos): Vitest de <code>aCsv</code> (cabecera, decimales, comillas) <strong>y</strong> un caso E2E que pulsa el botón y verifica el nombre del archivo descargado (<code>page.waitForEvent('download')</code>).</li>
+</ul>
+</details>
+<h2>🎤 Sustentación</h2>
+<h3>Guion del turno (10 minutos)</h3>
+<table>
+<thead>
+<tr>
+<th align="center">Minuto</th>
+<th>Qué haces</th>
+<th>Qué muestras</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">0:00 – 5:00</td>
+<td><strong>Demo del flujo completo</strong> sobre la pila de producción (<code>http://localhost:8088</code>), con DevTools → Network abierto</td>
+<td>1) Login como <code>vendedor</code> → nueva venta de 2 líneas → 201. 2) Misma venta con cantidad 999 → 409 y el formulario conserva los datos. 3) Como <code>vendedor</code>, el reporte te lleva a <code>/sin-permiso</code>. 4) Login como <code>supervisor</code> → reporte del día con la venta. 5) Anular la venta con confirmación → el stock vuelve y el reporte se recalcula.</td>
+</tr>
+<tr>
+<td align="center">5:00 – 7:00</td>
+<td><strong>Tu cambio en vivo</strong></td>
+<td>Qué pediste, qué capas tocaste (abre el diff), tu prueba nueva corriendo, y lo que falta si no terminaste.</td>
+</tr>
+<tr>
+<td align="center">7:00 – 10:00</td>
+<td><strong>Preguntas</strong></td>
+<td>El docente elige 2 o 3 preguntas del banco, de temas distintos, y puede pedirte un mini cambio de una línea.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>[!TIP]
+Practica la demo con cronómetro. Si te pasas de 5 minutos, recorta el login (deja la sesión de <code>vendedor</code> abierta en una pestaña y la de <code>supervisor</code> en otra: la sesión es <strong>por pestaña</strong>, <code>sessionStorage</code>). Ten a mano la terminal con <code>docker compose ps</code> para la pregunta de despliegue.</p>
+</blockquote>
+<h3>Banco de preguntas</h3>
+<p>El docente elige por tema. Responde con el código y el navegador abiertos: una respuesta que se demuestra vale más que una recitada.</p>
+<details>
+<summary><b>Arquitectura (1–5)</b></summary>
+<table>
+<thead>
+<tr>
+<th align="center">#</th>
+<th>Pregunta</th>
+<th>Qué se espera en la respuesta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">1</td>
+<td>Muéstrame el camino de &quot;Registrar venta&quot; desde el clic hasta Oracle.</td>
+<td>Nombra en orden <code>VentaForm</code> → <code>VentaService</code> (SPA) → interceptores → nginx <code>/api</code> → seguridad → <code>VentaController</code> → <code>VentaServiceImpl</code> → <code>ProductoService</code> → repositorios → Oracle, y la respuesta de vuelta. Abre al menos dos de esos archivos.</td>
+</tr>
+<tr>
+<td align="center">2</td>
+<td>¿Por qué <code>ventas</code> llama a <code>ProductoService</code> y no a <code>ProductoRepository</code>? ¿Qué lo impide?</td>
+<td>Monolito modular con Spring Modulith: <code>ventas</code> solo usa la API pública de <code>catalogo</code> (<code>@NamedInterface</code>); <code>ModularityTests</code> falla si se cruza la frontera. Menciona el beneficio: se puede cambiar el interior de <code>catalogo</code> sin tocar <code>ventas</code>.</td>
+</tr>
+<tr>
+<td align="center">3</td>
+<td>¿Por qué la API devuelve DTO (<code>record</code>) y no las entidades?</td>
+<td>Contrato estable, no se filtran campos internos (el hash de la contraseña), se evitan problemas de carga diferida y ciclos al serializar; MapStruct hace la conversión.</td>
+</tr>
+<tr>
+<td align="center">4</td>
+<td>¿Por qué <code>DetalleVenta</code> guarda el nombre y el precio del producto si ya tiene el <code>productoId</code>?</td>
+<td>Es una foto del momento de la venta: si mañana cambia el precio o el nombre, la venta histórica no debe cambiar. Distingue dato histórico de dato maestro.</td>
+</tr>
+<tr>
+<td align="center">5</td>
+<td>¿Cómo está organizada la SPA y dónde pondrías una pantalla nueva?</td>
+<td><code>core</code> (una sola vez: auth, interceptores, guards, <code>ApiService</code>), <code>shared</code> (reutilizable), <code>layout</code>, <code>features/&lt;funcionalidad&gt;</code> con modelo, servicio y componentes; ruta <em>lazy</em> con <code>loadComponent</code> y <code>data.roles</code>.</td>
+</tr>
+</tbody>
+</table>
+</details>
+<details>
+<summary><b>Decisiones de diseño y datos (6–9)</b></summary>
+<table>
+<thead>
+<tr>
+<th align="center">#</th>
+<th>Pregunta</th>
+<th>Qué se espera en la respuesta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">6</td>
+<td>¿Qué hace <code>@Transactional</code> en <code>crear</code> y qué pasaría sin ella cuando la segunda línea no tiene stock?</td>
+<td>Todo o nada: la excepción provoca <em>rollback</em> y el stock de la primera línea no se descuenta. Sin la transacción, la primera línea quedaría descontada sin venta. Lo demuestra con el 409 de la demo.</td>
+</tr>
+<tr>
+<td align="center">7</td>
+<td>¿Por qué el reporte usa una consulta JPQL con <code>SELECT new ...VentaAgregado(...)</code> y no un <code>findAll()</code> con sumas en Java?</td>
+<td>Oracle calcula <code>COUNT</code> y <code>SUM</code> y a Java llega una fila: menos datos por la red, menos memoria. Proyección a <code>record</code>, no entidad.</td>
+</tr>
+<tr>
+<td align="center">8</td>
+<td>¿Qué es el problema N+1 y dónde lo resolviste?</td>
+<td>Una consulta para la lista y una más por cada fila para la relación. Lo resolvió con <code>@EntityGraph</code> (o <code>JOIN FETCH</code>) en las consultas de ventas con detalles y productos con categoría; lo muestra en el log SQL.</td>
+</tr>
+<tr>
+<td align="center">9</td>
+<td>¿Por qué <code>ddl-auto: validate</code> y no <code>update</code>? ¿Qué pasa si agregas un campo a la entidad sin script?</td>
+<td>El esquema lo controlan los scripts versionados en <code>db/</code>; Hibernate solo comprueba que coincida y detiene el arranque si falta una columna. Con <code>update</code> el esquema cambiaría sin control ni historial.</td>
+</tr>
+</tbody>
+</table>
+</details>
+<details>
+<summary><b>Seguridad (10–15)</b></summary>
+<table>
+<thead>
+<tr>
+<th align="center">#</th>
+<th>Pregunta</th>
+<th>Qué se espera en la respuesta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">10</td>
+<td>¿Qué hay dentro del accessToken y por qué la SPA puede leerlo pero no falsificarlo?</td>
+<td>Payload base64url con <code>sub</code>, roles, <code>exp</code>; firmado con RS256 por la clave privada del backend. Si se cambia un rol, la firma no coincide y el backend responde 401. La SPA lo lee solo para mostrar y para saber cuándo vence.</td>
+</tr>
+<tr>
+<td align="center">11</td>
+<td>Un vendedor fuerza visible el botón Anular. ¿Qué pasa y quién lo detiene?</td>
+<td>403 desde <code>SecurityConfig</code> (<code>hasAnyRole(&quot;SUPERVISOR&quot;, &quot;ADMIN&quot;)</code> en <code>PATCH /api/v1/ventas/*/anular</code>); la venta sigue REGISTRADA. Ocultar en la SPA es experiencia de usuario, no protección.</td>
+</tr>
+<tr>
+<td align="center">12</td>
+<td>¿Por qué el accessToken dura 15 minutos y el refreshToken 8 horas? ¿Qué pasa con 3 peticiones a la vez y el token vencido?</td>
+<td>Equilibrio entre seguridad (ventana corta si se roba el token) y comodidad. <code>authInterceptor</code> renueva una sola vez (<code>shareReplay(1)</code>) y reintenta las tres.</td>
+</tr>
+<tr>
+<td align="center">13</td>
+<td>¿Por qué un usuario desactivado ve &quot;Usuario o contraseña incorrectos&quot;?</td>
+<td>Para no revelar qué cuentas existen (enumeración de usuarios). Mismo mensaje para usuario inexistente, contraseña errada o desactivado.</td>
+</tr>
+<tr>
+<td align="center">14</td>
+<td>En producción, ¿dónde están las claves del JWT y la contraseña de Oracle?</td>
+<td>Fuera de la imagen y fuera de git: secretos montados por Docker en <code>/run/secrets/</code> (generados con <code>generar-claves.sh</code>) y variables en <code>deploy/.env</code> (ignorado por git; se versiona solo <code>.env.example</code>).</td>
+</tr>
+<tr>
+<td align="center">15</td>
+<td>¿Por qué en producción no hay CORS y en desarrollo sí?</td>
+<td>En producción nginx sirve la SPA y reenvía <code>/api</code> al backend: mismo origen. En desarrollo la SPA está en el 4200 y el backend en el 8080: orígenes distintos, se necesita <code>CorsConfig</code>. Menciona el cuidado con <code>apiBaseUrl: ''</code> y <code>rutaDelBackend</code> para que el Bearer no salga a otros dominios.</td>
+</tr>
+</tbody>
+</table>
+</details>
+<details>
+<summary><b>Pruebas y calidad (16–20)</b></summary>
+<table>
+<thead>
+<tr>
+<th align="center">#</th>
+<th>Pregunta</th>
+<th>Qué se espera en la respuesta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">16</td>
+<td>¿Qué diferencia hay entre una prueba <code>*Test</code> y una <code>*IT</code> en tu backend? ¿Cuándo corre cada una?</td>
+<td><code>*Test</code>: unitarias o de capa (<code>@WebMvcTest</code>, Mockito), rápidas, con Surefire en <code>test</code>. <code>*IT</code>: contexto completo contra Oracle, con Failsafe en <code>integration-test</code>/<code>verify</code>. <code>./mvnw verify</code> corre ambas.</td>
+</tr>
+<tr>
+<td align="center">17</td>
+<td>Abre tu reporte de JaCoCo. ¿Qué clase tiene menos cobertura y te preocupa?</td>
+<td>Sabe dónde está (<code>target/site/jacoco/index.html</code>), distingue cobertura de líneas y de ramas, y argumenta: no es lo mismo una clase de configuración poco cubierta que una regla de negocio sin probar. Sabe que el umbral corta el build.</td>
+</tr>
+<tr>
+<td align="center">18</td>
+<td>¿Qué prueba una E2E de Playwright que no prueba Vitest?</td>
+<td>El sistema real integrado (navegador, SPA, backend, Oracle) sin mocks, como lo usa una persona. Es más lenta y frágil, por eso hay pocas y las unitarias son muchas (pirámide). Explica cómo deja la base limpia (anular en <code>afterEach</code>).</td>
+</tr>
+<tr>
+<td align="center">19</td>
+<td>¿Por qué tus pruebas E2E buscan elementos con <code>getByRole</code> y <code>getByLabel</code>?</td>
+<td>Son selectores accesibles y estables: si funcionan, un lector de pantalla también encuentra el control. Las clases CSS cambian con el diseño. Relaciona con la revisión de accesibilidad de la semana 14.</td>
+</tr>
+<tr>
+<td align="center">20</td>
+<td>¿Qué hace tu pipeline de GitHub Actions y qué pasa si alguien sube código que rompe una prueba?</td>
+<td>Explica los pasos de su <em>workflow</em> (compilar, pruebas del backend y de la SPA, lo que haya configurado su equipo) y que el commit o el <em>pull request</em> queda en rojo. Muestra una ejecución real en la pestaña Actions.</td>
+</tr>
+</tbody>
+</table>
+</details>
+<details>
+<summary><b>Despliegue y operación (21–24)</b></summary>
+<table>
+<thead>
+<tr>
+<th align="center">#</th>
+<th>Pregunta</th>
+<th>Qué se espera en la respuesta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center">21</td>
+<td>Levanta tu sistema desde cero. ¿Qué contenedores hay y por qué solo uno publica puerto?</td>
+<td><code>cd deploy &amp;&amp; docker compose up -d --build</code>; <code>oracle</code>, <code>redis</code>, <code>backend</code>, <code>frontend</code>. Solo nginx publica el 8088; backend, Oracle y Redis quedan en la red interna de compose (menos superficie de ataque).</td>
+</tr>
+<tr>
+<td align="center">22</td>
+<td>¿Qué gana la imagen del backend con un <code>Dockerfile</code> multi-etapa?</td>
+<td>La etapa de construcción (JDK, Maven, <code>~/.m2</code>, fuentes) no viaja: la imagen final solo lleva el JRE y el jar en capas, corre como usuario no root. Las capas de dependencias se cachean y la reconstrucción es rápida.</td>
+</tr>
+<tr>
+<td align="center">23</td>
+<td>Apaga Redis (<code>docker compose stop redis</code>). ¿Qué le pasa a la API?</td>
+<td>Sigue respondiendo: <code>CacheErrorHandler</code> registra un WARN y consulta la base; cada petición paga el <em>timeout</em> de Lettuce. El <em>healthcheck</em> usa <code>readiness</code> (estado y base de datos) para no marcar caído al backend por Redis.</td>
+</tr>
+<tr>
+<td align="center">24</td>
+<td>¿Cómo sabes que la caché del reporte no muestra datos viejos después de anular una venta?</td>
+<td><code>@CacheEvict(value = &quot;reporte-ventas&quot;, allEntries = true)</code> en <code>crear</code> y <code>anular</code>; lo demuestra con <code>redis-cli --scan --pattern &quot;sales::*&quot;</code> antes y después, o con el log <code>consulta real a la base</code>.</td>
+</tr>
+</tbody>
+</table>
+</details>
+<p><strong>Mini cambios de una línea</strong> (el docente puede pedir uno en el turno de preguntas):</p>
+<ul>
+<li>Cambia el mensaje de un <code>@NotBlank</code> y muestra dónde aparece en la SPA.</li>
+<li>Quita <code>@Transactional</code> de <code>crear</code>, repite la venta con 999 y explica lo que pasó con el stock (y vuelve a ponerla).</li>
+<li>Cambia el <code>data.roles</code> de <code>/ventas/reporte</code> a <code>SOLO_ADMIN</code> e inicia sesión como <code>supervisor</code>.</li>
+<li>Comenta la regla de <code>PATCH /api/v1/ventas/*/anular</code> en <code>SecurityConfig</code> y demuestra con <code>curl</code> que un vendedor puede anular (y vuelve a ponerla).</li>
+</ul>
+<h2>📊 Rúbrica</h2>
+<p>Cada criterio se califica en un nivel (A = 20, B = 15, C = 10, D = 5 puntos; 0 si no se presenta). La nota es la suma de <code>peso / 100 × puntos del nivel</code>, sobre 20. La columna <strong>Máx.</strong> muestra cuánto aporta cada criterio si alcanzas el nivel A.</p>
+<table>
+<thead>
+<tr>
+<th>Criterio</th>
+<th align="right">Peso</th>
+<th align="right">Máx.</th>
+<th>A · 20</th>
+<th>B · 15</th>
+<th>C · 10</th>
+<th>D · 5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Cambio en vivo: funcionalidad de punta a punta</td>
+<td align="right">25</td>
+<td align="right">5.0</td>
+<td>Cumple <strong>todos</strong> los criterios de aceptación de su cambio y la definición de terminado; funciona en el navegador y respeta las capas.</td>
+<td>Funciona de punta a punta, pero falla un criterio de aceptación (un mensaje, un caso borde, la SPA no muestra un error).</td>
+<td>Funciona solo en una capa (solo backend con <code>curl</code> o solo la pantalla), o rompe algo que antes funcionaba.</td>
+<td>Empezó el cambio, pero no funciona ni puede explicar qué falta.</td>
+</tr>
+<tr>
+<td>2. Cambio en vivo: pruebas y calidad del código</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>Las pruebas pedidas fallan sin el cambio y pasan con él; las tres suites en verde; commits pequeños con el código del cambio.</td>
+<td>Falta una de las pruebas pedidas o una suite tiene un fallo que explica.</td>
+<td>Sin pruebas nuevas, o un único commit al final.</td>
+<td>Suites en rojo por su cambio.</td>
+</tr>
+<tr>
+<td>3. Demo del sistema completo</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>En 5 minutos y sobre la pila de producción: login, venta, 409, 403, reporte y anulación con stock repuesto, con Network abierto.</td>
+<td>Completa, pero en desarrollo (<code>ng serve</code>) o se pasa del tiempo.</td>
+<td>Falta uno de los pasos o un error del flujo no se puede mostrar.</td>
+<td>La pila no arranca o solo muestra pantallas sueltas.</td>
+</tr>
+<tr>
+<td>4. Arquitectura y decisiones de diseño</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>Responde con precisión y con el código abierto; justifica decisiones (DTO, módulos, transacción, proyecciones) y sus alternativas.</td>
+<td>Responde bien con pequeñas imprecisiones.</td>
+<td>Responde de memoria, sin poder mostrarlo en su código.</td>
+<td>No puede explicar la estructura de su propio sistema.</td>
+</tr>
+<tr>
+<td>5. Seguridad, pruebas y despliegue</td>
+<td align="right">15</td>
+<td align="right">3.0</td>
+<td>Explica y demuestra JWT, roles en las dos puntas, tipos de prueba y la pila Docker; responde por qué, no solo qué.</td>
+<td>Explica bien dos de los tres temas y el tercero con dudas.</td>
+<td>Confunde conceptos centrales (por ejemplo, cree que ocultar un botón protege).</td>
+<td>No responde las preguntas de estos temas.</td>
+</tr>
+<tr>
+<td>6. Repositorio, README y evidencias</td>
+<td align="right">10</td>
+<td align="right">2.0</td>
+<td>Checklist de entrega completo: rama, README con el cambio, pila documentada, evidencias reales, topics del repositorio.</td>
+<td>Falta un elemento del checklist.</td>
+<td>Faltan varios elementos o las evidencias no son reales.</td>
+<td>Sin README del cambio ni evidencias.</td>
+</tr>
+<tr>
+<td>7. Comunicación, actitud e integridad</td>
+<td align="right">5</td>
+<td align="right">1.0</td>
+<td>Puntual, claro, ordenado, lenguaje técnico preciso, reconoce con honestidad lo que no logró.</td>
+<td>Pequeños problemas de orden o tiempo.</td>
+<td>Desordenado o fuera de tiempo; respuestas vagas.</td>
+<td>Llega tarde sin aviso o actitud no profesional.</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td align="right"><strong>100</strong></td>
+<td align="right"><strong>20.0</strong></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Subaspectos que el docente observa en la sustentación</strong> (criterios 3, 4, 5 y 7):</p>
+<table>
+<thead>
+<tr>
+<th>Subaspecto</th>
+<th>Qué se observa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Aporte individual</td>
+<td>Demuestras que <strong>tú</strong> entiendes y puedes cambiar el sistema completo, no solo la parte que hiciste en el equipo.</td>
+</tr>
+<tr>
+<td>Comunicación y orden</td>
+<td>Claridad, estructura, tiempo y lenguaje técnico.</td>
+</tr>
+<tr>
+<td>Presentación personal y actitud</td>
+<td>Puntualidad, vestimenta adecuada, actitud profesional, honestidad y coherencia con los valores institucionales.</td>
+</tr>
+<tr>
+<td>Repositorio y estándares</td>
+<td>Topics académicos, organización, commits (<a href="/271-LP2-corp-sales/proyecto-sello/">guía del Proyecto Sello</a>).</td>
+</tr>
+<tr>
+<td>Documentación</td>
+<td>README navegable y alineado con lo que muestras.</td>
+</tr>
+<tr>
+<td>Demo ejecutiva</td>
+<td>Introducción breve del producto (qué problema resuelve y para quién) antes de la demo.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>[!NOTE]
+El umbral de logro es <strong>70 % de los estudiantes en nivel B o superior</strong> en cada criterio técnico (<a href="/271-LP2-corp-sales/proyecto-sello/matriz-competencias.html">matriz de competencias</a>).</p>
+</blockquote>
+<h2>✅ Checklist previo y de entrega</h2>
+<p>Hazlo en casa y otra vez al llegar. En la explicación interactiva tienes este mismo checklist con casillas que se guardan en tu navegador.</p>
+<p><strong>Repositorio y ramas</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Tu repositorio remoto acepta <code>git push</code> y tiene los topics académicos del <a href="/271-LP2-corp-sales/proyecto-sello/#5-repositorio-acad%C3%A9mico-y-topics">Proyecto Sello</a>.</li>
+<li><input type="checkbox" disabled="" /> Tienes la rama de partida descargada (<code>git fetch origin</code>; la de tu proyecto o <code>semana-16</code>) y sabes crear <code>final-&lt;tu-codigo&gt;</code> desde ella.</li>
+<li><input type="checkbox" disabled="" /> El historial muestra commits pequeños y descriptivos de todo el ciclo (es tu evidencia de proceso).</li>
+</ul>
+<p><strong>Pila funcionando</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>java -version</code> dice 21, <code>node -v</code> dice 22, <code>docker ps</code> funciona.</li>
+<li><input type="checkbox" disabled="" /> Desarrollo: <code>docker compose -f compose-dev.yml up -d</code> deja <code>sales-oracle</code> <strong>(healthy)</strong> y <code>sales-redis</code>; el backend arranca en el 8080 y <code>ng serve</code> en el 4200.</li>
+<li><input type="checkbox" disabled="" /> Producción: <code>cd deploy &amp;&amp; cp .env.example .env &amp;&amp; ./generar-claves.sh &amp;&amp; docker compose up -d --build</code> deja los cuatro contenedores <strong>healthy</strong> y <code>http://localhost:8088</code> abre el login.</li>
+<li><input type="checkbox" disabled="" /> Sabes aplicar un script nuevo a la base ya creada: <code>docker exec -i sales-oracle sqlplus -s / as sysdba &lt; db/07_&lt;nombre&gt;.sql</code>.</li>
+</ul>
+<p><strong>Pruebas en verde</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> <code>./mvnw verify</code>: unitarias, <code>*IT</code>, <code>ModularityTests</code> y el umbral de JaCoCo, <code>BUILD SUCCESS</code>.</li>
+<li><input type="checkbox" disabled="" /> <code>npx ng test --watch=false</code> en verde y <code>npx ng build</code> sin errores ni avisos de presupuesto.</li>
+<li><input type="checkbox" disabled="" /> <code>npm run e2e</code> en verde contra <code>ng serve</code> (y, si lo configuraste, con <code>E2E_BASE_URL=http://localhost:8088</code>).</li>
+<li><input type="checkbox" disabled="" /> El último <em>workflow</em> de GitHub Actions de tu repositorio está en verde.</li>
+</ul>
+<p><strong>README y evidencias</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> El README del proyecto explica cómo levantar desarrollo y producción, los usuarios de prueba y cómo correr cada suite de pruebas.</li>
+<li><input type="checkbox" disabled="" /> Tienes una carpeta o archivo de evidencias con salidas <strong>reales</strong>: resumen de <code>./mvnw verify</code>, de Vitest y de Playwright, <code>docker compose ps</code> y capturas del flujo de la demo con Network.</li>
+<li><input type="checkbox" disabled="" /> Al terminar el cambio en vivo: sección &quot;Cambio en vivo (evaluación final)&quot; con el código del cambio (C1–C10), archivos tocados, cómo se prueba y lo que <strong>no</strong> te funcionó, si algo falló.</li>
+</ul>
+<p><strong>Demo y conceptos</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Practicaste la demo de 5 minutos con cronómetro, con dos pestañas (<code>vendedor</code> y <code>supervisor</code>).</li>
+<li><input type="checkbox" disabled="" /> Puedes responder al menos una pregunta de cada tema del banco sin mirar tus apuntes.</li>
+</ul>
+<p><strong>Entrega final</strong> (antes de las 3:50):</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git add <span class="nt">-A</span>
+git commit <span class="nt">-m</span> <span class="s2">"C&lt;n&gt;: pruebas, README y evidencias del cambio en vivo"</span>
+git push <span class="nt">-u</span> origin final-&lt;tu-codigo&gt;
+</code></pre></div></div>
+<h2>⚖️ Integridad académica</h2>
+<ul>
+<li>La evaluación es <strong>individual</strong>. Puedes consultar tus guías, la documentación oficial (Spring, Angular, Playwright, Docker) y <strong>tu propio</strong> repositorio.</li>
+<li>No está permitido copiar código de compañeros ni compartir el tuyo durante la sesión. Tampoco puedes pedirle a un asistente de IA que resuelva tu cambio. Si el docente autoriza alguna herramienta, decláralo en el README con lo que te ayudó a hacer.</li>
+<li>Reutilizar código de tu equipo y de tus semanas anteriores <strong>está permitido y se espera</strong>, pero debes poder explicar cada línea que muestres. En la sustentación se evalúa lo que <strong>tú</strong> entiendes, no lo que el equipo entregó.</li>
+<li>Si reutilizas un fragmento de una fuente externa, cítalo en un comentario o en el README.</li>
+<li>Tus commits del día son tu evidencia de proceso. Un cambio que aparece en un solo commit, o que no puedes explicar, se califica en <strong>D</strong> en los criterios 1 y 2, aunque funcione.</li>
+<li>Dos cambios con la misma estructura no trivial (nombres, comentarios, errores idénticos) se revisan en una sustentación ampliada. Se aplica el Reglamento de Estudios de la UPeU.</li>
+<li>Lo honesto se premia: decir &quot;esto no lo logré y así lo haría&quot; vale más que ocultarlo.</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+Hoy cierras un trabajo de dieciséis semanas. Que lo último que muestres sea lo mismo que esperas de un buen profesional: un sistema que funciona, un código que puedes explicar y la honestidad de decir qué falta.</p>
+</blockquote>
+<h2>🆘 ¿Te atascaste?</h2>
+<details>
+<summary><b>El backend no arranca después de agregar un campo a la entidad</b></summary>
+<p><code>ddl-auto: validate</code> compara la entidad con la tabla y detiene el arranque si falta la columna. Los scripts de <code>db/</code> solo se ejecutan cuando se <strong>crea</strong> el volumen de Oracle, así que tu <code>07_*.sql</code> no corrió solo. Aplícalo a mano con <code>docker exec -i sales-oracle sqlplus -s / as sysdba &lt; db/07_&lt;nombre&gt;.sql</code> (revisa que empiece con <code>ALTER SESSION SET CONTAINER = FREEPDB1;</code> y use el esquema <code>SALES_APP.</code>). Para la pila de producción, el mismo script con <code>docker compose exec -T oracle ...</code>, o recrea el volumen si no te importa perder los datos de prueba.</p>
+</details>
+<details>
+<summary><b>La app no arranca: <i>Can't configure requestMatchers after anyRequest</i></b></summary>
+<p>Agregaste tu regla nueva (C3) <strong>después</strong> de <code>.anyRequest().authenticated()</code>. Spring Security evalúa las reglas en orden: muévela antes. Y ojo con el orden entre tus reglas: la regla por método (<code>HttpMethod.POST</code> de categorías para SUPERVISOR) debe ir <strong>antes</strong> de la regla general <code>CATALOGO</code> → ADMIN, o nunca se alcanzará.</p>
+</details>
+<details>
+<summary><b><code>ModularityTests</code> falla después del cambio</b></summary>
+<p>Usaste desde un módulo un tipo interno de otro (por ejemplo, la entidad <code>Producto</code> desde <code>ventas</code>). Es el error 1 de la semana 13: <em>depends on non-exposed type ... within module 'catalogo'</em>. Usa la API pública (<code>ProductoService</code> y sus DTO) o declara el tipo en el módulo correcto. No abras dependencias nuevas entre módulos para &quot;salir del paso&quot;.</p>
+</details>
+<details>
+<summary><b>El reporte muestra datos viejos después de mi cambio (C2, C7)</b></summary>
+<p>El reporte está en la caché <code>reporte-ventas</code> de Redis, con TTL de unos minutos. Si cambiaste la <strong>forma</strong> del <code>VentaReporte</code> (C7), las entradas viejas en Redis tienen la forma anterior: lo más simple es reiniciar Redis (<code>docker restart sales-redis</code>; no tiene volumen, la caché empieza vacía) o borrar la clave exacta con <code>redis-cli DEL &quot;&lt;clave&gt;&quot;</code>, copiada de la salida de <code>--scan</code>. Si agregaste un parámetro (C2), la clave <code>SimpleKey [...]</code> ya lo incluye; compruébalo con <code>--scan</code>. Recuerda que la clave lleva un <strong>espacio</strong> después de cada coma.</p>
+</details>
+<details>
+<summary><b>Mis fechas salen corridas 5 horas (C4, C9)</b></summary>
+<p>Es el error 7 de la semana 13: <code>LocalDateTime.now()</code> usa la zona de la JVM. En la pila de producción, <code>backend</code> y <code>oracle</code> tienen <code>TZ: America/Lima</code> en <code>deploy/compose.yml</code>; si ejecutas otra cosa (una prueba, otro contenedor), revisa su zona antes de comparar &quot;hoy&quot;.</p>
+</details>
+<details>
+<summary><b>Mi prueba E2E pasa una vez y falla la segunda (C6, C10)</b></summary>
+<p>La prueba dejó la base distinta: el stock bajó o una venta quedó registrada. Las pruebas de <code>e2e/</code> comparten la base y corren en orden (<code>workers: 1</code>); prepara los datos por la API y límpialos en <code>afterEach</code> (anular repone el stock), como hace <code>ventas.spec.ts</code>. Si falla, el reporte de Playwright guarda la captura y la traza: <code>npm run e2e:reporte</code>.</p>
+</details>
+<details>
+<summary><b>Pruebas viejas de la SPA fallan con <code>Cannot read properties of null (reading 'click')</code></b></summary>
+<p>Es el error 2 de la semana 11: cambiaste qué botones ve cada rol (C3, C4) y la prueba arranca sin sesión o con otros roles. Usa <code>proveerAuthFalso([...])</code> con los roles que necesita cada caso.</p>
+</details>
+<details>
+<summary><b>El 400 de una línea de venta no aparece bajo el campo (C5)</b></summary>
+<p>La clave del error es <code>detalles[0].cantidad</code>, no <code>cantidad</code>. Para encontrar el control en el <code>FormArray</code>, convierte la clave en una ruta: <code>this.form.get(['detalles', 0, 'cantidad'])</code>. Si no te alcanza el tiempo, la validación local (<code>Validators.max(100)</code>) ya impide enviar y el 400 del backend se muestra en la alerta: explícalo en tu README.</p>
+</details>
+<details>
+<summary><b>La pila de producción no levanta o el backend se reinicia en bucle</b></summary>
+<p>Mira <code>docker compose logs backend</code>. Los errores reales de la semana 13 fueron: una clave duplicada en <code>application-prod.yml</code> (<em>found duplicate key health</em>), una propiedad de Hikari con unidades (<code>5s</code> en vez de milisegundos) y Logback intentando escribir <code>logs/sales.log</code> en la imagen. Si cambiaste código, reconstruye con <code>docker compose up -d --build</code>: sin <code>--build</code> corres la imagen anterior.</p>
+</details>
+<h2>👩‍🏫 Para el docente: organización y pistas de solución</h2>
+<details>
+<summary><b>Sorteo, turnos y pistas por cambio (resumen, sin código completo)</b></summary>
+<p><strong>Antes de la sesión</strong></p>
+<ul>
+<li>Publica la lista con el orden de sustentación rotado desde un número sorteado, y una segunda franja si el grupo supera los 12 estudiantes.</li>
+<li>Ten 10 papeles numerados (C1–C10) o proyecta la sección &quot;Sorteo&quot; de la explicación interactiva. Anota el cambio de cada estudiante y si pidió un segundo sorteo (tope B en el criterio 1).</li>
+<li>Ten a mano los usuarios de <code>db/05_seguridad.sql</code> (<code>admin/admin123</code>, <code>supervisor/super123</code>, <code>vendedor/vende123</code>).</li>
+</ul>
+<p><strong>Verificación del producto (0:30 – 1:00)</strong>: pide <code>docker compose ps</code> de la pila de producción, el resumen de <code>./mvnw verify</code> y de Vitest, y un login. Anota lo que <strong>no</strong> estaba en verde antes del sorteo para no cargarlo al cambio.</p>
+<p><strong>Pistas por cambio</strong></p>
+<table>
+<thead>
+<tr>
+<th>Cambio</th>
+<th>Lo esencial</th>
+<th>Señales de alerta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td>Script con <code>ALTER TABLE</code> + índice único; <code>@Pattern</code> en el DTO; 409 en el servicio con un <code>exists...AndIdNot</code></td>
+<td>Columna agregada con <code>update</code> en vez de script; validación solo en la SPA</td>
+</tr>
+<tr>
+<td>C2</td>
+<td>Parámetro opcional en JPQL (<code>:vendedor IS NULL OR ...</code>); la clave de la caché incluye el parámetro</td>
+<td>Filtrar en Java la lista completa; parámetro vacío enviado como <code>vendedor=</code></td>
+</tr>
+<tr>
+<td>C3</td>
+<td>Reglas por método antes de <code>CATALOGO</code>; rutas y botones con las constantes de roles</td>
+<td>Solo ocultar botones; regla después de <code>anyRequest()</code></td>
+</tr>
+<tr>
+<td>C4</td>
+<td>Regla <strong>antes</strong> de reponer stock, dentro de la transacción; excepción mapeada a 409</td>
+<td>Comparar con UTC; reponer stock y luego lanzar (el <em>rollback</em> lo salva, pero debe explicarlo)</td>
+</tr>
+<tr>
+<td>C5</td>
+<td><code>@Max</code> en <code>DetalleVentaRequest</code> (ya tiene <code>@Valid</code> en la lista); <code>Validators.max</code> en cada línea</td>
+<td>Validar solo en la SPA; no saber de dónde sale la clave <code>detalles[0].cantidad</code></td>
+</tr>
+<tr>
+<td>C6</td>
+<td>Datos por API, acciones por la pantalla, limpieza en <code>afterEach</code>, selectores por rol</td>
+<td><code>waitForTimeout</code>, selectores CSS, prueba que deja la base cambiada</td>
+</tr>
+<tr>
+<td>C7</td>
+<td>Nuevo componente del <code>record</code> y del constructor JPQL con <code>COALESCE(MAX(...), 0)</code></td>
+<td>Calcular el máximo en la SPA; olvidar las anuladas</td>
+</tr>
+<tr>
+<td>C8</td>
+<td><code>@Digits(integer, fraction)</code> y validador espejo</td>
+<td>Redondear en silencio en vez de rechazar</td>
+</tr>
+<tr>
+<td>C9</td>
+<td>Script + entidad + DTO; <code>Authentication</code> en <code>anular</code>; usuario del token</td>
+<td>Recibir el usuario en el cuerpo de la petición</td>
+</tr>
+<tr>
+<td>C10</td>
+<td>Función pura <code>aCsv</code> probada; <code>Blob</code> + <code>URL.createObjectURL</code>; nada de peticiones nuevas</td>
+<td>Un endpoint nuevo en el backend para algo que ya está en pantalla</td>
+</tr>
+</tbody>
+</table>
+<p><strong>En la sustentación</strong>: elige preguntas de <strong>temas distintos</strong> (por ejemplo, una de arquitectura, una de seguridad y una de pruebas o despliegue). Prioriza las que toquen la zona de su cambio: si sacó C3, pregunta la 11; si sacó C6, la 18 o la 19. Si la respuesta es buena pero de memoria, pide que la muestre en el código.</p>
+<p><strong>Cierre (3:50 – 4:00)</strong>: errores frecuentes del día y la reflexión final del curso (ver Cierre).</p>
+</details>
+<h2>🏁 Cierre del curso</h2>
+<p><strong>Ya sé hacer…</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Construir un backend REST por capas y módulos, con validación, errores uniformes, transacciones y reportes.</li>
+<li><input type="checkbox" disabled="" /> Construir una SPA Angular por funcionalidades, con formularios reactivos, tablas paginadas en el servidor y manejo de errores.</li>
+<li><input type="checkbox" disabled="" /> Proteger un sistema con JWT y roles en las dos puntas, y explicar quién protege de verdad.</li>
+<li><input type="checkbox" disabled="" /> Llevarlo a producción con Docker, caché y configuración por ambiente.</li>
+<li><input type="checkbox" disabled="" /> Demostrar que funciona con pruebas unitarias, de integración y E2E, y con evidencias reales.</li>
+<li><input type="checkbox" disabled="" /> Hacer un cambio de punta a punta en un sistema que conozco, sin romper lo anterior, y explicarlo ante otros.</li>
+</ul>
+<h3>Reflexión final</h3>
+<p>Hace dieciséis semanas, en la <a href="/271-LP2-corp-sales/curso/sesiones/semana-01-arquitectura-backend-rest.html">semana 1</a>, tu sistema era un controlador que devolvía una lista de productos. Hoy es un sistema de ventas con módulos, seguridad, una SPA, caché, contenedores y pruebas que se ejecutan solas. Ninguna de esas piezas apareció de golpe: cada semana le agregó una capa a lo de la anterior.</p>
+<p>Antes de irte, escribe en el README de tu proyecto (o en tu cuaderno) una reflexión breve, como pide la <a href="/271-LP2-corp-sales/curso/meditaciones/semana-16.html">meditación de esta semana</a>:</p>
+<ol>
+<li><strong>Tres logros</strong> de este ciclo de los que te sientas orgulloso (técnicos o personales).</li>
+<li><strong>Dos mejoras</strong> que harías a tu sistema si tuvieras una semana más, y por qué.</li>
+<li><strong>Una persona</strong> a quien agradecer, y qué aprendiste de ella.</li>
+</ol>
+<p>El software nunca está terminado: siempre hay una versión siguiente. Tu formación tampoco. Gracias por el esfuerzo de estas dieciséis semanas. 🙏</p>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-16-evaluacion-final.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

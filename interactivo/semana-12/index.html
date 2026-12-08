@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 12 · Evaluación U2: integración de la SPA segura · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Repasa la arquitectura completa de la SPA Angular y su seguridad con JWT, comprueba si estás listo para la evaluación de la Unidad 2 con un autochequeo que se guarda en tu navegador y pon a prueba lo aprendido con un quiz de repaso.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .flecha.activa { stroke: var(--acento); }
+    .diagrama .flecha.error.activa { stroke: var(--error); }
+    .diagrama .flecha.cruce { stroke-dasharray: 6 4; }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .nodo.nuevo rect { stroke-dasharray: 6 4; }
+    .diagrama .nodo.nuevo { opacity: .35; transition: opacity .3s; }
+    .diagrama .nodo.nuevo.activo { opacity: 1; }
+    .diagrama .carril { fill: none; stroke: var(--borde); stroke-width: 1.5; stroke-dasharray: 8 5; transition: stroke .3s; }
+    .diagrama .carril.activo { stroke: var(--acento); }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 12px; font-family: var(--fuente); font-weight: 600; }
+
+    /* Autochequeo */
+    .chequeo fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+    .chequeo legend { font-weight: 700; margin-bottom: .4rem; padding: 0; }
+    .chequeo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+    .chequeo label {
+      display: flex; gap: .6rem; align-items: flex-start; cursor: pointer;
+      padding: .55rem .7rem; min-height: 44px; border: 1px solid var(--borde); border-radius: 8px;
+      background: var(--superficie);
+    }
+    .chequeo label:has(input:checked) { border-color: var(--ok); background: var(--ok-suave); }
+    .chequeo input { margin-top: .3rem; width: 1.05rem; height: 1.05rem; flex: none; accent-color: var(--ok); }
+    .chequeo .donde { display: block; font-size: .82rem; color: var(--texto-suave); }
+    .resumen-chequeo { position: sticky; top: .5rem; }
+    .resumen-chequeo .cifra { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .resumen-chequeo .barra-progreso { height: 10px; border-radius: 5px; margin: .6rem 0 1rem; }
+    .resumen-chequeo ul { margin: .25rem 0 1rem; padding-left: 1.1rem; font-size: .92rem; }
+    .acciones-chequeo { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .tabla-simple { width: 100%; border-collapse: collapse; font-size: .9rem; margin: .5rem 0 1rem; }
+    .tabla-simple th, .tabla-simple td { padding: .4rem .5rem; border-bottom: 1px solid var(--borde); text-align: left; vertical-align: top; }
+    .tabla-simple th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: var(--texto-suave); }
+    .tabla-simple td:last-child { font-family: var(--mono); font-weight: 700; }
+    .tabla-simple code { overflow-wrap: anywhere; }
+    .alternativas button, .paso-panel p, .chequeo label { min-width: 0; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 2 · Semana 12 · Evaluación · <span data-dato="fecha"></span></span>
+      <h1>Evaluación U2: integración de la SPA segura</h1>
+      <p>Hoy demuestras lo que construiste en cinco semanas. Repasa la arquitectura completa del <code>sales-frontend</code> y su seguridad con JWT, marca en el autochequeo lo que ya tienes listo y comprueba con el quiz si dominas los conceptos que te preguntarán en la sustentación.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir el enunciado de la evaluación</a>
+        <a class="boton" data-enlace="rama" href="#">Ver la rama de partida <code>semana-12</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. Repaso: la arquitectura completa de la U2</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. Cada paso ilumina las piezas que intervienen. Las flechas rojas son el camino de un error.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama de la arquitectura (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 900 360" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Arquitectura de la SPA segura de la Unidad 2</title>
+          <desc id="svg-desc">A la izquierda, el navegador. En el carril de la SPA Angular: el Router con authGuard y rolGuard, el AuthService con signals, los componentes, los servicios HTTP con ApiService y la cadena de interceptores traceId, auth y error. Un nodo punteado marca la pantalla de usuarios de la evaluación. En el carril del backend: la cadena de seguridad que valida el JWT y los roles, los controladores, el GlobalExceptionHandler y Oracle. Las peticiones salen de los componentes, pasan por los servicios y los interceptores y llegan a la seguridad del backend; los errores vuelven por los interceptores hasta el componente.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <g data-carriles></g>
+          <g data-flechas></g>
+          <g data-nodos></g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Autochequeo ===================== -->
+    <section id="autochequeo" aria-labelledby="t-chequeo">
+      <h2 id="t-chequeo">2. Autochequeo de preparación</h2>
+      <p class="bajada">Es el mismo checklist previo de la guía. Marca solo lo que <strong>ya comprobaste</strong> en tu máquina. Tus marcas se guardan en este navegador y puedes volver cuando quieras.</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta chequeo" data-chequeo onsubmit="return false" aria-describedby="t-chequeo"></form>
+
+        <div class="tarjeta resumen-chequeo" aria-live="polite">
+          <h3>Tu preparación</h3>
+          <div class="cifra" data-chequeo-cifra>0 / 0</div>
+          <div class="barra-progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Porcentaje del autochequeo completado" data-chequeo-barra><span></span></div>
+          <div data-chequeo-estado></div>
+          <div data-chequeo-pendientes></div>
+          <div class="acciones-chequeo">
+            <button class="boton" type="button" data-chequeo-reiniciar>Desmarcar todo</button>
+            <a class="boton" data-enlace="guia" href="#">Ver el checklist en la guía</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">3. Quiz de repaso</h2>
+      <p class="bajada">Diez preguntas sobre las semanas 7 a 11, con las respuestas reales de la SPA y del backend. La retroalimentación es inmediata y tu mejor puntaje se guarda en este navegador.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 12;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    // ---------- Diagrama ----------
+    var A = 126, H = 52;
+    var nodos = [
+      { id: 'nav', x: 12, y: 154, titulo: 'Navegador', sub: 'usuario · DevTools' },
+      { id: 'router', x: 160, y: 40, titulo: 'Router', sub: 'authGuard · rolGuard' },
+      { id: 'auth', x: 318, y: 40, titulo: 'AuthService', sub: 'signals · sesión' },
+      { id: 'comp', x: 160, y: 154, titulo: 'Componentes', sub: 'List · Form · Login' },
+      { id: 'svc', x: 318, y: 154, titulo: 'Servicios HTTP', sub: 'ApiService · Http' },
+      { id: 'intc', x: 476, y: 154, titulo: 'Interceptores', sub: 'trace → auth → error' },
+      { id: 'nuevo', x: 160, y: 268, titulo: 'usuarios', sub: 'hoy: List · Form', clase: 'nuevo' },
+      { id: 'api', x: 634, y: 40, titulo: 'Controllers', sub: '/api/v1/...' },
+      { id: 'sec', x: 634, y: 154, titulo: 'Seguridad', sub: 'JWT · roles · 401/403' },
+      { id: 'exc', x: 634, y: 268, titulo: 'Errores JSON', sub: 'ExceptionHandler' },
+      { id: 'bd', x: 790, y: 120, ancho: 100, alto: 120, titulo: 'Oracle', sub: 'SALES_APP' }
+    ];
+    var flechas = {
+      f1: 'M140,168 L156,84',      // navegador -> router
+      f2: 'M140,180 L156,180',     // navegador -> componentes
+      f3: 'M286,66 L314,66',       // router -> AuthService
+      f4: 'M223,92 L223,150',      // router -> componentes (loadComponent)
+      f5: 'M262,152 L334,96',      // componentes -> AuthService
+      f6: 'M286,180 L314,180',     // componentes -> servicios
+      f7: 'M444,180 L472,180',     // servicios -> interceptores
+      f8: 'M520,152 L430,96',      // interceptores -> AuthService
+      f9: 'M602,172 L630,172',     // interceptores -> seguridad
+      f10: 'M697,152 L697,96',     // seguridad -> controllers
+      f11: 'M760,58 L840,58 L840,116',     // controllers -> Oracle
+      f12: 'M764,80 L776,80 L776,294 L764,294', // controllers -> errores
+      f13: 'M630,192 L606,192',    // seguridad -> interceptores (401/403)
+      f14: 'M632,284 L566,210',    // errores -> interceptores
+      f15: 'M520,206 L520,236 L250,236 L250,210', // interceptores -> componente (error)
+      f16: 'M286,288 L334,210'     // usuarios -> servicios
+    };
+    var ERRORES = ['f13', 'f14', 'f15'];
+
+    var gCarriles = document.querySelector('[data-carriles]');
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = {}, refFlecha = {}, refCarril = {};
+
+    function svg(etiqueta, atributos) {
+      var n = document.createElementNS(NS, etiqueta);
+      Object.keys(atributos).forEach(function (k) { n.setAttribute(k, atributos[k]); });
+      return n;
+    }
+
+    [['spa', 148, 22, 466, 318, 'SPA Angular · sales-frontend', 16], ['backend', 622, 22, 272, 318, 'Backend · sales-backend', 16]].forEach(function (c) {
+      var r = svg('rect', { x: c[1], y: c[2], width: c[3], height: c[4], rx: 12, 'class': 'carril' });
+      var t = svg('text', { x: c[1] + 4, y: c[6], 'class': 'rotulo' });
+      t.textContent = c[5];
+      gCarriles.appendChild(r); gCarriles.appendChild(t);
+      refCarril[c[0]] = r;
+    });
+
+    nodos.forEach(function (n) {
+      var w = n.ancho || A, h = n.alto || H;
+      var g = svg('g', { 'class': 'nodo' + (n.clase ? ' ' + n.clase : '') });
+      g.appendChild(svg('rect', { x: n.x, y: n.y, width: w, height: h, rx: 10 }));
+      var t = svg('text', { x: n.x + w / 2, y: n.y + h / 2 - 3 });
+      t.textContent = n.titulo;
+      var s = svg('text', { x: n.x + w / 2, y: n.y + h / 2 + 15, 'class': 'sub' });
+      s.textContent = n.sub;
+      g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo[n.id] = g;
+    });
+
+    Object.keys(flechas).forEach(function (k) {
+      var p = svg('path', { d: flechas[k], 'class': 'flecha' + (k === 'f16' ? ' cruce' : ''), 'marker-end': 'url(#punta)' });
+      gFlechas.appendChild(p);
+      refFlecha[k] = p;
+    });
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre><code>' + esc(texto) + '</code></pre>';
+    }
+
+    var pasos = [
+      { titulo: 'El mapa completo de la unidad', nodos: ['nav', 'router', 'auth', 'comp', 'svc', 'intc', 'api', 'sec', 'exc', 'bd'], carriles: ['spa', 'backend'], flechas: [],
+        html: '<p>En cinco semanas construiste una <strong>SPA Angular 22</strong> que consume el backend de la U1 y lo protegiste en las dos puntas: el backend emite y valida un <strong>JWT</strong> con roles (semana 10) y la SPA inicia sesión, pone el token en cada petición, lo renueva y decide qué mostrar según el rol (semana 11).</p>' +
+          '<p>Hoy agregas una pantalla nueva, <strong>Gestión de usuarios</strong>, solo para el ADMIN, sin romper nada de lo anterior. Este recorrido es el repaso de lo que vas a necesitar.</p>' },
+      { titulo: 'Arquitectura por carpetas', nodos: ['comp', 'svc', 'intc'], carriles: ['spa'], flechas: ['f6', 'f7'],
+        html: '<p>Semana 7: <code>core/</code> guarda lo que existe una sola vez (servicios <code>providedIn: \'root\'</code>, interceptores, guards), <code>shared/</code> lo reutilizable (<code>ConfirmDialog</code>, <code>NotificacionService</code>, validadores) y <code>features/</code> una carpeta por funcionalidad con su modelo, servicio y componentes.</p>' +
+          codigo('app.config.ts', '// Orden de ida (petición): traceId -> auth -> error -> backend; la respuesta vuelve al revés.\nprovideHttpClient(withInterceptors([traceIdInterceptor, authInterceptor, errorInterceptor])),') +
+          '<p>Tu carpeta nueva será <code>features/usuarios/</code>, con la misma forma que <code>features/catalogo/producto/</code>.</p>' },
+      { titulo: 'Rutas lazy dentro del layout', nodos: ['nav', 'router', 'comp'], carriles: ['spa'], flechas: ['f1', 'f4'],
+        html: '<p>Cada página es un <code>loadComponent</code>: un <em>chunk</em> que el navegador descarga solo al entrar. Todas cuelgan del <code>Layout</code> (barra, menú y <code>&lt;router-outlet&gt;</code>). Con <code>withComponentInputBinding()</code>, el <code>:id</code> de la ruta llega como <code>input()</code>: un solo formulario sirve para crear y editar.</p>' +
+          codigo('app.routes.ts', "{\n  path: 'catalogo/productos/:id/editar',\n  data: { roles: SOLO_ADMIN },\n  title: 'Editar producto · Sistema de Ventas',\n  loadComponent: () =>\n    import('./features/catalogo/producto/producto-form').then((m) => m.ProductoForm),\n},") +
+          '<p>Hoy agregas <code>usuarios</code>, <code>usuarios/nuevo</code> y <code>usuarios/:id/editar</code>, las tres con <code>SOLO_ADMIN</code>.</p>' },
+      { titulo: 'Un servicio HTTP por recurso', nodos: ['comp', 'svc'], carriles: ['spa'], flechas: ['f6'],
+        html: '<p>El componente no conoce URL: llama a un servicio que arma la petición con <code>ApiService.url(...)</code> (que lee <code>environment.apiBaseUrl</code>) y <code>HttpParams</code>. Los vacíos no se envían.</p>' +
+          codigo('producto-service.ts', "buscar(filtro: ProductoFiltro): Observable<Pagina<Producto>> {\n  let params = new HttpParams().set('page', filtro.page).set('size', filtro.size);\n  const q = filtro.q?.trim();\n  if (q) {\n    params = params.set('q', q);\n  }\n  ...\n  return this.http.get<Pagina<Producto>>(this.api.url(this.recurso), { params });\n}") +
+          '<p><code>UsuarioService.registrar</code> no apunta a <code>/api/v1/usuarios</code>: reutiliza el <code>POST /api/v1/auth/registro</code> que ya existe.</p>' },
+      { titulo: 'Paginación, orden y búsqueda en el servidor', nodos: ['comp', 'svc', 'intc', 'sec', 'api', 'bd'], carriles: ['spa', 'backend'], flechas: ['f6', 'f7', 'f9', 'f10', 'f11'],
+        html: '<p>Semana 8: <code>mat-paginator</code>, <code>matSort</code> y la caja de búsqueda solo cambian un <code>signal</code> con el filtro. Cada cambio entra a un <code>Subject</code> y <code>switchMap</code> cancela la consulta anterior si todavía no respondió. La búsqueda espera 300 ms (<code>debounceTime</code>) y no repite el mismo texto (<code>distinctUntilChanged</code>).</p>' +
+          codigo('Network', 'GET /api/v1/productos?page=0&size=10&sort=id,asc   <- 200\n{"content":[...],"page":0,"size":10,"totalElements":8,"totalPages":1,"first":true,"last":true}') +
+          '<p>El JSON es el <code>PaginaResponse</code> del backend y en la SPA es <code>Pagina&lt;T&gt;</code>. Tu lista de usuarios recibe la misma forma.</p>' },
+      { titulo: 'Formularios reactivos y el 400 bajo el campo', nodos: ['comp', 'svc', 'intc', 'sec', 'api', 'exc'], carriles: ['spa', 'backend'], flechas: ['f6', 'f7', 'f9', 'f10', 'f12', 'f14', 'f15'], error: true,
+        html: '<p>Semanas 7 a 9: <code>NonNullableFormBuilder</code> y <code>Validators</code> espejo del <code>Request</code> del backend. Si aun así el backend responde 400 con <code>errores</code>, cada mensaje va bajo su campo:</p>' +
+          codigo('producto-form.ts', "const errores = apiErrorDe(err)?.errores;\nif (err.status === 400 && errores) {\n  for (const [campo, mensaje] of Object.entries(errores)) {\n    const control = this.form.get(campo);\n    control?.setErrors({ servidor: mensaje });\n    control?.markAsTouched();\n  }\n}\nthis.error.set(mensajeDeError(err, 'No se pudo guardar el producto.'));") +
+          '<p><code>errorInterceptor</code> solo avisa 0 y 5xx; los 4xx los decide la pantalla. Los nombres de <code>errores</code> de <code>RegistroRequest</code> (<code>username</code>, <code>email</code>, <code>nombre</code>, <code>password</code>, <code>roles</code>) serán los de tus controles.</p>' },
+      { titulo: 'El backend emite el JWT', nodos: ['sec', 'api', 'bd'], carriles: ['backend'], flechas: ['f10', 'f11'],
+        html: '<p>Semana 10: <code>POST /api/v1/auth/login</code> verifica la contraseña con BCrypt y firma con RS256 un accessToken de 15 min y un refreshToken de 8 h. Los roles viajan <strong>dentro</strong> del accessToken:</p>' +
+          codigo('payload del accessToken (base64url, no cifrado)', '{"sub":"vendedor","tipo":"access","realm_access":{"roles":["VENDEDOR"]},"iss":"sales-backend",\n "exp":1796685280,"iat":1796684380,"nombre":"Valeria Vendedora","email":"vendedor@minimarket.pe"}') +
+          codigo('login con contraseña incorrecta  →  401', '{"timestamp":"2026-12-07T22:59:16.098407Z","status":401,"error":"Unauthorized",\n "message":"Usuario o contraseña incorrectos","path":"/api/v1/auth/login"}') +
+          '<p>El mismo mensaje sale para un usuario inexistente o <strong>desactivado</strong>: lo vas a ver hoy al desactivar a <code>cajero2</code>.</p>' },
+      { titulo: 'AuthService: la sesión en signals', nodos: ['auth', 'comp'], carriles: ['spa'], flechas: ['f5'],
+        html: '<p>Semana 11: el token vive en un <code>signal</code> privado (y en <code>sessionStorage</code>). <code>usuario</code>, <code>roles</code> y <code>autenticado</code> son <code>computed</code> que se recalculan solos al cambiar el token, y con ellos el menú y los botones.</p>' +
+          codigo('auth-service.ts', 'readonly roles = computed<Rol[]>(() => this.usuario()?.roles ?? []);\nreadonly autenticado = computed(() => this.usuario() !== null);') +
+          codigo('layout.ts', 'protected readonly opcionesVisibles = computed(() =>\n  this.opciones.filter((opcion) => !opcion.roles || this.auth.tieneRol(...opcion.roles)),\n);') +
+          '<p>La opción "Usuarios" del menú es una línea más en <code>opciones</code> con <code>roles: SOLO_ADMIN</code>.</p>' },
+      { titulo: 'Guards: authGuard y rolGuard', nodos: ['nav', 'router', 'auth'], carriles: ['spa'], flechas: ['f1', 'f3'],
+        html: '<p><code>authGuard</code> (sin sesión → <code>/login?returnUrl=…</code>) va en <code>canActivate</code> del layout; <code>rolGuard</code> lee <code>data.roles</code> y va una sola vez como <code>canActivateChild</code>. Los dos devuelven un <code>UrlTree</code> en vez de navegar.</p>' +
+          codigo('rol-guard.ts', "const roles = route.data['roles'] as readonly Rol[] | undefined;\nif (!roles?.length || inject(AuthService).tieneRol(...roles)) {\n  return true;\n}\nreturn inject(Router).createUrlTree(['/sin-permiso']);") +
+          codigo('vendedor escribe /ventas/reporte en la barra', 'url: /sin-permiso   (rolGuard; ninguna petición al backend)') },
+      { titulo: 'authInterceptor: token, renovación y reintento', nodos: ['comp', 'svc', 'intc', 'auth', 'sec'], carriles: ['spa', 'backend'], flechas: ['f6', 'f7', 'f8', 'f9'],
+        html: '<p>Pone <code>Authorization: Bearer …</code> solo a <em>nuestro</em> backend y nunca a <code>/auth/login</code> ni <code>/auth/refresh</code>. Si el token venció (claim <code>exp</code>, margen de 10 s), renueva <strong>antes</strong> de enviar; si igual llega un 401, renueva una vez y reintenta. Tres peticiones a la vez comparten un solo <code>refresh</code> (<code>shareReplay(1)</code>):</p>' +
+          codigo('Network (accessToken vencido, clic en Productos)', '23:24:57 POST /api/v1/auth/refresh  [sin Authorization]     <- 200\n23:24:57 GET /api/v1/categorias  [Authorization: Bearer …GfbW1TocFQ]\n23:24:57 GET /api/v1/productos/stock-bajo  [Authorization: Bearer …GfbW1TocFQ]\n23:24:57 GET /api/v1/productos?page=0&size=10&sort=id,asc  [Authorization: Bearer …GfbW1TocFQ]\n23:24:57   <- 200 / 200 / 200') +
+          '<p>Tu pantalla de usuarios hereda todo esto sin una línea extra: lo compruebas en el criterio CA-18.</p>' },
+      { titulo: '401 y 403: quién responde y quién avisa', nodos: ['sec', 'intc', 'comp', 'nav'], carriles: ['spa', 'backend'], flechas: ['f9', 'f13', 'f15'], error: true, nodoError: 'sec',
+        html: '<p>La cadena de seguridad responde antes del controlador, con el mismo JSON del <code>GlobalExceptionHandler</code>. Con sesión pero sin el rol:</p>' +
+          codigo('PATCH /api/v1/ventas/1/anular como vendedor  →  403', '{"timestamp":"2026-12-07T22:59:41.670369Z","status":403,"error":"Forbidden",\n "message":"El usuario \'vendedor\' no tiene permiso para esta operación",\n "path":"/api/v1/ventas/1/anular"}') +
+          '<table class="tabla-simple"><thead><tr><th scope="col">Situación</th><th scope="col">En la SPA</th></tr></thead><tbody>' +
+          '<tr><td>401 y el <code>refresh</code> también falla</td><td>Tu sesión expiró. Vuelve a iniciar sesión.</td></tr>' +
+          '<tr><td>403</td><td>No tienes permiso para realizar esta operación.</td></tr>' +
+          '</tbody></table>' +
+          '<p><strong>Ocultar no es proteger:</strong> ese 403 se obtuvo con el botón Anular visible a la fuerza. Por eso hoy la regla <code>/api/v1/usuarios/**</code> → ADMIN va en <code>SecurityConfig</code>, además del guard.</p>' },
+      { titulo: 'Lo que construyes hoy: gestión de usuarios', nodos: ['nuevo', 'svc', 'intc', 'sec', 'api', 'bd'], carriles: ['spa', 'backend'], flechas: ['f16', 'f7', 'f9', 'f10', 'f11'],
+        html: '<p>Una pantalla nueva solo para el ADMIN: lista paginada con búsqueda, formulario para crear y editar, y desactivar o reactivar con confirmación. En el backend, un <code>UsuarioController</code> pequeño en el módulo <code>seguridad</code>.</p>' +
+          codigo('lo nuevo, resumido', 'GET    /api/v1/usuarios?q=&page=&size=&sort=   200 · 401 · 403\nGET    /api/v1/usuarios/{id}                   200 · 404\nPUT    /api/v1/usuarios/{id}                   200 · 400 · 404 · 409\nPATCH  /api/v1/usuarios/{id}/activo            200 · 400 · 404 · 409\nPOST   /api/v1/auth/registro   (ya existía)     201 · 400 · 409\n\nSPA: /usuarios · /usuarios/nuevo · /usuarios/:id/editar   (data.roles = SOLO_ADMIN)') +
+          '<p>Ahora completa el autochequeo de abajo. Si algo no está marcado, todavía tienes tiempo de arreglarlo. 🎯</p>' }
+    ];
+
+    function mostrar(i, paso) {
+      var activos = paso.nodos || [];
+      var nodoError = paso.nodoError || 'exc';
+      nodos.forEach(function (n) {
+        var g = refNodo[n.id];
+        var activo = activos.indexOf(n.id) >= 0;
+        var esError = !!paso.error && n.id === nodoError && activo;
+        g.classList.toggle('activo', activo && !esError);
+        g.classList.toggle('error', esError);
+      });
+      Object.keys(refFlecha).forEach(function (k) {
+        var activa = (paso.flechas || []).indexOf(k) >= 0;
+        refFlecha[k].classList.toggle('activa', activa);
+        refFlecha[k].classList.toggle('error', activa && !!paso.error && ERRORES.indexOf(k) >= 0);
+      });
+      Object.keys(refCarril).forEach(function (k) {
+        refCarril[k].classList.toggle('activo', (paso.carriles || []).indexOf(k) >= 0);
+      });
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ---------- Autochequeo de preparación ----------
+    var CLAVE = 'semana-12-autochequeo';
+    var grupos = [
+      { titulo: 'Ambiente', items: [
+        { id: 'versiones', texto: '<code>java -version</code> dice 21, <code>node -v</code> dice 22 y <code>docker ps</code> muestra <code>sales-oracle</code> (healthy).' },
+        { id: 'backend', texto: 'El backend arranca en el 8080 y <code>/actuator/health</code> responde <code>UP</code>.' },
+        { id: 'serve', texto: '<code>npx ng serve</code> abre <code>http://localhost:4200</code> y me lleva a <code>/login</code>.' },
+        { id: 'puerto', texto: 'Si el 8080 está ocupado, sé cambiar el puerto del backend y el <code>apiBaseUrl</code> de la SPA (sin commitearlo).', comando: './mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081' },
+        { id: 'token-corto', texto: 'Sé arrancar el backend con tokens de 1 minuto.', comando: './mvnw spring-boot:run -Dspring-boot.run.arguments="--sales.jwt.expiracion-minutos=1"' }
+      ] },
+      { titulo: 'Base de código', items: [
+        { id: 'pruebas', texto: 'Tengo la rama <code>semana-12</code>: <code>./mvnw verify</code> da 107 pruebas y <code>npx ng test --watch=false</code> da 114, todo en verde.' },
+        { id: 'tres-usuarios', texto: 'Inicio sesión con <code>admin</code>, <code>supervisor</code> y <code>vendedor</code> y veo un menú distinto con cada uno.' },
+        { id: 'network', texto: 'Sé abrir DevTools → Network, filtrar por <code>api/v1</code> y ver la cabecera <code>Authorization</code>.' }
+      ] },
+      { titulo: 'Conceptos', items: [
+        { id: 'signals', texto: 'Puedo explicar <code>signal</code>, <code>computed</code> y por qué el menú cambia solo al cambiar de usuario.', donde: 'Repasa las semanas 7 y 11' },
+        { id: 'switchmap', texto: 'Sé por qué la lista usa un <code>Subject</code> con <code>switchMap</code> y la búsqueda un <code>debounceTime</code>.', donde: 'Repasa la semana 8' },
+        { id: 'formularios', texto: 'Sé armar un formulario con <code>NonNullableFormBuilder</code> y <code>Validators</code>, y mostrar un 400 bajo el campo.', donde: 'Repasa las semanas 7 a 9' },
+        { id: 'interceptores', texto: 'Sé en qué orden corren los tres interceptores y quién maneja cada código HTTP.', donde: 'Repasa la semana 11' },
+        { id: 'guards', texto: 'Sé qué devuelven <code>authGuard</code> y <code>rolGuard</code> cuando no dejan pasar y de dónde sale <code>data.roles</code>.', donde: 'Repasa la semana 11' },
+        { id: 'ocultar', texto: 'Sé por qué ocultar un botón no protege nada y quién responde el 403.', donde: 'Repasa las semanas 10 y 11' }
+      ] },
+      { titulo: 'Entrega', items: [
+        { id: 'push', texto: 'Mi repositorio remoto acepta <code>git push</code>.' },
+        { id: 'jq', texto: 'Tengo <code>jq</code> instalado o sé copiar el token a mano para los <code>curl</code>.' }
+      ] }
+    ];
+    var todos = [];
+    grupos.forEach(function (g) { g.items.forEach(function (it) { todos.push(it); }); });
+
+    var formChequeo = document.querySelector('[data-chequeo]');
+    var marcas = Curso.almacen.leer(CLAVE, {});
+    if (!marcas || typeof marcas !== 'object') marcas = {};
+
+    grupos.forEach(function (g) {
+      var fs = Curso.el('fieldset', {}, [Curso.el('legend', { texto: g.titulo })]);
+      var ul = Curso.el('ul');
+      g.items.forEach(function (it) {
+        var idInput = 'chk-' + it.id;
+        var input = Curso.el('input', { type: 'checkbox', id: idInput, name: it.id });
+        input.checked = !!marcas[it.id];
+        var extra = it.comando ? '<code>' + esc(it.comando) + '</code>' : (it.donde ? esc(it.donde) : '');
+        var cuerpo = Curso.el('span', { html: it.texto + (extra ? '<span class="donde">' + extra + '</span>' : '') });
+        var label = Curso.el('label', { 'for': idInput }, [input, cuerpo]);
+        ul.appendChild(Curso.el('li', {}, [label]));
+      });
+      fs.appendChild(ul);
+      formChequeo.appendChild(fs);
+    });
+
+    var cifra = document.querySelector('[data-chequeo-cifra]');
+    var barra = document.querySelector('[data-chequeo-barra]');
+    var estadoChequeo = document.querySelector('[data-chequeo-estado]');
+    var pendientes = document.querySelector('[data-chequeo-pendientes]');
+
+    function textoPlano(html) {
+      var d = document.createElement('div');
+      d.innerHTML = html;
+      return d.textContent;
+    }
+
+    function actualizarResumen() {
+      var hechos = todos.filter(function (it) { return !!marcas[it.id]; }).length;
+      var pct = Math.round(hechos / todos.length * 100);
+      cifra.textContent = hechos + ' / ' + todos.length;
+      barra.setAttribute('aria-valuenow', String(pct));
+      barra.firstElementChild.style.width = pct + '%';
+      var clase, icono, titulo, detalle;
+      if (hechos === todos.length) {
+        clase = 'ok'; icono = '✅'; titulo = '¡Listo para la evaluación!';
+        detalle = 'Llega con Oracle encendido, el backend y la SPA arriba y la rama descargada. Mucho éxito.';
+      } else if (pct >= 70) {
+        clase = 'aviso'; icono = '⚠️'; titulo = 'Casi listo.';
+        detalle = 'Resuelve lo pendiente antes de la sesión: cada punto que falte te quitará tiempo del caso práctico.';
+      } else {
+        clase = 'error'; icono = '⛔'; titulo = 'Todavía no estás listo.';
+        detalle = 'Empieza por el ambiente y la base de código: sin el backend y la SPA corriendo no puedes resolver el caso.';
+      }
+      estadoChequeo.innerHTML = '<div class="estado ' + clase + '"><span class="icono" aria-hidden="true">' + icono + '</span><div><strong>' + titulo + '</strong>' + detalle + '</div></div>';
+      var faltan = todos.filter(function (it) { return !marcas[it.id]; });
+      if (!faltan.length) { pendientes.innerHTML = ''; return; }
+      var lista = Curso.el('ul');
+      faltan.slice(0, 4).forEach(function (it) { lista.appendChild(Curso.el('li', { texto: textoPlano(it.texto) })); });
+      if (faltan.length > 4) lista.appendChild(Curso.el('li', { texto: 'y ' + (faltan.length - 4) + ' más…' }));
+      pendientes.innerHTML = '';
+      pendientes.appendChild(Curso.el('p', { texto: 'Pendiente:', style: 'margin:0;font-weight:600' }));
+      pendientes.appendChild(lista);
+    }
+
+    formChequeo.addEventListener('change', function (e) {
+      if (!e.target || e.target.type !== 'checkbox') return;
+      if (e.target.checked) marcas[e.target.name] = true; else delete marcas[e.target.name];
+      Curso.almacen.guardar(CLAVE, marcas);
+      actualizarResumen();
+    });
+
+    document.querySelector('[data-chequeo-reiniciar]').addEventListener('click', function () {
+      marcas = {};
+      Curso.almacen.borrar(CLAVE);
+      Array.prototype.forEach.call(formChequeo.querySelectorAll('input[type="checkbox"]'), function (x) { x.checked = false; });
+      actualizarResumen();
+    });
+
+    actualizarResumen();
+
+    // ---------- Quiz de repaso ----------
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'Un VENDEDOR con sesión escribe <code>/ventas/reporte</code> en la barra de direcciones. ¿Qué pasa?',
+          opciones: ['Ve el reporte vacío y un 403 en Network', '<code>rolGuard</code> devuelve un <code>UrlTree</code> a <code>/sin-permiso</code> y no sale ninguna petición', '<code>authGuard</code> lo manda a <code>/login</code>', 'El backend responde 401 y el interceptor cierra la sesión'], correcta: 1,
+          explicacion: 'La ruta declara <code>data: { roles: SUPERVISOR_O_ADMIN }</code> y <code>rolGuard</code> corre antes de cargar la página. Hoy harás lo mismo con <code>/usuarios</code> y <code>SOLO_ADMIN</code>.' },
+        { texto: 'El accessToken venció y la pantalla de productos dispara tres peticiones a la vez. ¿Cuántos <code>POST /api/v1/auth/refresh</code> salen?',
+          opciones: ['Tres, uno por petición', 'Uno: <code>refrescar()</code> comparte la petición en curso con <code>shareReplay(1)</code>', 'Ninguno: se reintenta con el mismo token', 'Dos: uno de prueba y uno real'], correcta: 1,
+          explicacion: 'Es el registro real de Network de la semana 11: un solo refresh 200 y luego las tres peticiones con el Bearer nuevo. Si ves dos <code>refresh</code> en DevTools, uno es el <em>preflight</em> de CORS.' },
+        { texto: '¿Por qué el accessToken vencido <strong>no</strong> produjo ningún 401 en ese mismo registro?',
+          opciones: ['Porque el backend ignora el <code>exp</code>', 'Porque el interceptor mira el claim <code>exp</code> y renueva antes de enviar', 'Porque <code>sessionStorage</code> borra el token vencido', 'Porque <code>errorInterceptor</code> oculta los 401'], correcta: 1,
+          explicacion: '<code>accessTokenVencido()</code> compara <code>exp</code> con la hora actual con 10 s de margen. El camino "401 → refresh → reintento" solo aparece si el token es rechazado por otra razón (por ejemplo, una firma dañada).' },
+        { texto: '¿Por qué <code>traceIdInterceptor</code> va <strong>antes</strong> que <code>authInterceptor</code> en <code>withInterceptors([...])</code>?',
+          opciones: ['Por orden alfabético', 'Para que el reintento tras un refresh salga con el mismo <code>X-Trace-ID</code>: es una sola operación', 'Porque el backend rechaza peticiones sin traza', 'Da igual el orden'], correcta: 1,
+          explicacion: 'El reintento se crea dentro de <code>authInterceptor</code> con <code>next(...)</code>, así que ya lleva la cabecera que <code>traceIdInterceptor</code> agregó antes. En el log del backend ves las dos peticiones con la misma traza.' },
+        { texto: 'El backend responde 400 con <code>"errores":{"email":"El correo no es válido"}</code> al registrar un usuario. ¿Quién debe mostrarlo y dónde?',
+          opciones: ['<code>errorInterceptor</code>, con un <em>snackbar</em>', 'El componente del formulario, bajo el campo <code>email</code> con <code>setErrors({ servidor: mensaje })</code>', '<code>authInterceptor</code>, porque viene del backend de seguridad', 'Nadie: un 400 no debería pasar si hay validación en la SPA'], correcta: 1,
+          explicacion: '<code>errorInterceptor</code> solo avisa 0 y 5xx; los 4xx se re-lanzan para que la pantalla los muestre donde corresponde. La validación de la SPA ayuda, pero el backend siempre tiene la última palabra.' },
+        { texto: 'En la semana 9, ¿qué validador detecta que un <code>FormArray</code> de detalles está vacío?',
+          opciones: ['<code>Validators.minLength(1)</code>', '<code>Validators.required</code>', '<code>Validators.min(1)</code>', 'Ninguno: hay que escribir uno propio'], correcta: 1,
+          explicacion: '<code>Validators.minLength(1)</code> no marca como inválido un arreglo vacío; <code>Validators.required</code> sí. Te sirve hoy para exigir "al menos un rol" en un <code>mat-select</code> múltiple.' },
+        { texto: 'Escondes el botón "Anular" con <code>*siTieneRol</code>. Un VENDEDOR lo fuerza visible y hace clic. ¿Qué pasa con la venta?',
+          opciones: ['Se anula: la SPA ya no puede impedirlo', 'Nada: el backend responde 403 <code>El usuario \'vendedor\' no tiene permiso para esta operación</code> y la venta sigue REGISTRADA', 'La SPA se cierra', 'Se anula, pero queda registrado en el log'], correcta: 1,
+          explicacion: 'Ocultar mejora la experiencia, pero quien protege es <code>SecurityConfig</code>. Es exactamente la prueba que se hizo en la semana 11. Hoy la regla <code>/api/v1/usuarios/**</code> → ADMIN es obligatoria.' },
+        { texto: 'La SPA lee el nombre y los roles del usuario decodificando el payload del JWT. ¿Es un riesgo?',
+          opciones: ['Sí: el payload está cifrado y la SPA rompe el cifrado', 'No para mostrar datos: el payload es base64url, cualquiera lo lee; la SPA no verifica la firma y no lo usa para decidir permisos reales', 'Sí: así cualquiera puede cambiarse el rol', 'No, porque el JWT no tiene roles'], correcta: 1,
+          explicacion: 'Si alguien cambia los roles del payload, la firma deja de coincidir y el backend responde 401 <code>Invalid signature</code>. La SPA decodifica solo para mostrar el nombre, el menú y saber cuándo vence.' },
+        { texto: 'Desactivas a <code>cajero2</code> mientras tiene una sesión abierta en otra computadora. ¿Qué pasa con esa sesión?',
+          opciones: ['Se cierra al instante', 'Su accessToken sigue sirviendo hasta que vence (máx. 15 min); el siguiente <code>refresh</code> responde 401 y el interceptor lo manda al login', 'Puede seguir trabajando 8 horas', 'El backend borra sus ventas'], correcta: 1,
+          explicacion: 'Con JWT sin estado no hay sesión que borrar en el servidor. <code>AuthServiceImpl.refresh</code> relee el usuario y rechaza al desactivado con <code>El usuario ya no existe o está desactivado</code>. Por eso el accessToken dura poco.' },
+        { texto: 'La SPA guarda los tokens en <code>sessionStorage</code> y no en <code>localStorage</code>. ¿Qué gana con eso?',
+          opciones: ['Que un XSS no pueda leerlos', 'Que la sesión es por pestaña y se borra al cerrarla: el refreshToken no queda días en el disco', 'Que el token viaja cifrado', 'Que el backend no necesita validar la firma'], correcta: 1,
+          explicacion: 'Los dos almacenes los puede leer cualquier JavaScript de la página. La diferencia es cuánto dura el daño. Por eso, en CA-16, puedes tener a <code>admin</code> en una pestaña y a <code>cajero2</code> en otra.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 1 · Arquitectura backend REST profesional · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Semana 1 · Arquitectura backend REST profesional</h1>
+<!-- gen:encabezado -->
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th align="center">Semana</th>
+<th>Fecha</th>
+<th>Rama de inicio</th>
+<th>Rama de llegada</th>
+<th>Tiempo total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Backend REST empresarial</td>
+<td align="center">1 de 16</td>
+<td>15-03-2027</td>
+<td>ninguna (creas el proyecto desde cero)</td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-01"><code>semana-01</code></a></td>
+<td>4 h (2 h teoría + 2 h práctica) + 1.5 h autónomas</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:encabezado -->
+<!-- gen:meditacion -->
+<h2>🙏 Meditación (3–5 min) · Edificar sobre la roca</h2>
+<blockquote>
+<p><strong>Mateo 7:24 (RVR1960).</strong> «Cualquiera, pues, que me oye estas palabras, y las hace, le compararé a un hombre prudente, que edificó su casa sobre la roca.»</p>
+</blockquote>
+<p>Jesús termina el Sermón del Monte con una imagen de construcción. Dos casas pueden verse iguales desde afuera; la diferencia está en lo que no se ve: el fundamento. Hoy empiezas un backend que crecerá durante dieciséis semanas, y lo que decidas ahora —capas con una sola responsabilidad, DTO en lugar de entidades, un contrato versionado— es el fundamento que sostendrá todo lo demás. Nadie aplaude un buen cimiento, pero cuando llegan las lluvias (más usuarios, nuevos requisitos, un error en producción) es lo único que importa.</p>
+<p>Fíjate en que el hombre prudente no es el que solo escucha, sino el que <em>oye y hace</em>. En programación pasa lo mismo: saber qué es una buena arquitectura no basta; hay que practicarla cuando nadie revisa el código. La educación que busca UPeU es integral: forma tu carácter mientras forma tu oficio, y ambos se construyen con decisiones pequeñas y constantes.</p>
+<p><strong>Para dialogar:</strong> ¿Qué &quot;fundamentos invisibles&quot; (hábitos, valores, conocimientos) quieres poner este ciclo, en tu código y en tu vida?</p>
+<p><strong>Para esta semana:</strong> Antes de escribir una clase, pregúntate en qué capa va y por qué. Si no puedes explicarlo, todavía no la escribas.</p>
+<p><sub>Esta meditación forma parte de las <a href="/271-LP2-corp-sales/curso/meditaciones.html">16 meditaciones del curso</a>.</sub></p>
+<!-- /gen:meditacion -->
+<h2>🎯 Meta de hoy</h2>
+<p>Al terminar vas a tener <strong><code>sales-backend</code> corriendo</strong>: un proyecto Spring Boot conectado a Oracle mediante JPA, con endpoint de salud, dos recursos REST versionados (<code>/api/v1/categorias</code> y <code>/api/v1/productos</code>) que devuelven <strong>DTO</strong>, y su contrato <strong>OpenAPI</strong> publicado en Swagger.</p>
+<p>Es la base de todo el <strong>Producto de la Unidad 1</strong> (backend REST del Sistema de Ventas). Todo lo que hagas hasta la semana 16 se construye encima de esta estructura.</p>
+<h2>🔥 Reto de arranque</h2>
+<p>Tu compañero te pasa esta respuesta de un backend en producción y te dice: <em>&quot;pedí una ruta que no existe y me devolvió esto&quot;</em>.</p>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="w">
+  </span><span class="nl">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-07T20:08:16.177Z"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"status"</span><span class="p">:</span><span class="w"> </span><span class="mi">404</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Not Found"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"trace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"org.springframework.web.servlet.resource.NoResourceFoundException: No static resource api/v1/clientes ...</span><span class="se">\n\t</span><span class="s2">at org.springframework.web.servlet.resource.ResourceHttpRequestHandler.handleRequest(...)</span><span class="se">\n\t</span><span class="s2">at ..."</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/api/v1/clientes"</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+<p>Piensa en parejas durante 3 minutos:</p>
+<ol>
+<li>¿Qué información le está regalando este backend a un atacante?</li>
+<li>¿Qué parte de la respuesta sí es útil para el cliente?</li>
+<li>¿Qué le falta a la ruta para saber si es un contrato estable?</li>
+</ol>
+<blockquote>
+<p>[!NOTE]
+Hoy vas a construir exactamente este backend y vas a ver esa traza con tus propios ojos. Arreglarla con un manejador global de excepciones es parte de la semana 2. Lo que sí resuelves hoy es la pregunta 3: <strong>versionar</strong> el contrato (<code>/api/v1</code>).</p>
+</blockquote>
+<h2>🗺️ Ruta de la sesión</h2>
+<!-- gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th align="center">Duración</th>
+<th align="center">Reloj</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reto de arranque</td>
+<td align="center">10 min</td>
+<td align="center">0:00 – 0:10</td>
+</tr>
+<tr>
+<td>Teoría en corto + explicación interactiva</td>
+<td align="center">70 min</td>
+<td align="center">0:10 – 1:20</td>
+</tr>
+<tr>
+<td>Práctica guiada paso a paso</td>
+<td align="center">105 min</td>
+<td align="center">1:20 – 3:05</td>
+</tr>
+<tr>
+<td>Retos por niveles</td>
+<td align="center">35 min</td>
+<td align="center">3:05 – 3:40</td>
+</tr>
+<tr>
+<td>Autoevaluación y cierre</td>
+<td align="center">20 min</td>
+<td align="center">3:40 – 4:00</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:ruta -->
+<h2>📚 Teoría en corto</h2>
+<p><strong>Un backend REST profesional se organiza en capas con una sola responsabilidad cada una.</strong> El <em>controlador</em> traduce HTTP a llamadas Java y no tiene lógica de negocio. El <em>servicio</em> contiene las reglas y define el límite de la transacción. El <em>repositorio</em> es la única puerta hacia la base de datos. La <em>entidad</em> es el espejo de una tabla. Ninguna capa se salta a otra.</p>
+<p><strong>La entidad nunca sale por la API.</strong> Lo que viaja al cliente es un <strong>DTO</strong> (<em>Data Transfer Object</em>): un objeto pensado para el contrato y no para la tabla. Si mañana agregas una columna interna (costo, usuario que modificó), con DTO no se filtra a la respuesta. Además, evitas que la serialización JSON dispare consultas perezosas por accidente. En <code>sales-backend</code> los DTO iniciales son <code>record</code> de Java.</p>
+<p><strong>El ORM (JPA con Hibernate) conecta objetos y tablas mediante un driver JDBC</strong> (<code>ojdbc11</code> para Oracle). Con <code>ddl-auto: validate</code>, Hibernate <strong>no crea tablas</strong>: verifica al arrancar que las entidades coincidan con el esquema real. Si no coinciden, la aplicación no arranca, y es mejor enterarse ahí que en producción.</p>
+<p><strong>La configuración depende del ambiente.</strong> <code>application.yml</code> tiene lo común y activa el perfil <code>dev</code>. <code>application-dev.yml</code> tiene la conexión de tu laptop. En la semana 13 aparecerá <code>application-prod.yml</code>.</p>
+<p><strong>El contrato se versiona y se documenta.</strong> Todas las rutas empiezan con <code>/api/v1</code>. Así, si algún día cambias el formato, publicas <code>/api/v2</code> sin romper a los clientes actuales. SpringDoc genera el contrato OpenAPI (<code>/v3/api-docs</code>) y Swagger UI a partir de tu código.</p>
+<p><strong>Los módulos se protegen solos.</strong> Spring Modulith trata cada paquete directo bajo <code>pe.edu.upeu.sales</code> (por ahora solo <code>catalogo</code>) como un módulo, y <code>ModularityTests</code> falla si un módulo usa las clases internas de otro.</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart LR
+    C["Cliente&lt;br/&gt;curl · Swagger · SPA"] --&gt;|"GET /api/v1/categorias"| CT["CategoriaController&lt;br/&gt;HTTP ↔ Java"]
+    CT --&gt; SV["CategoriaService&lt;br/&gt;reglas + @Transactional"]
+    SV --&gt; RP["CategoriaRepository&lt;br/&gt;JpaRepository"]
+    RP --&gt;|"Hibernate + ojdbc11"| DB[("Oracle&lt;br/&gt;SALES_APP.CATEGORIAS")]
+    DB -.-&gt;|"filas"| RP
+    RP -.-&gt;|"List&amp;lt;Categoria&amp;gt; (entidad)"| SV
+    SV -.-&gt;|"List&amp;lt;CategoriaResponse&amp;gt; (DTO)"| CT
+    CT -.-&gt;|"200 OK + JSON"| C
+</code></pre></div></div>
+<p><strong>Las clases de hoy.</strong> Cada recurso (<code>categoria</code>, <code>producto</code>) repite la misma forma: controlador → servicio (interfaz +
+implementación) → repositorio → entidad, y hacia afuera solo sale el DTO (<code>record</code>).</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+  direction LR
+  class CategoriaController {
+    +listar() ResponseEntity~List~CategoriaResponse~~
+  }
+  class CategoriaService {
+    &lt;&lt;interface&gt;&gt;
+    +listar() List~CategoriaResponse~
+  }
+  class CategoriaServiceImpl {
+    -CategoriaRepository categoriaRepository
+    +listar() List~CategoriaResponse~
+    -toResponse(Categoria c) CategoriaResponse
+  }
+  class CategoriaRepository {
+    &lt;&lt;interface&gt;&gt;
+    JpaRepository~Categoria, Long~
+  }
+  class Categoria {
+    &lt;&lt;Entity&gt;&gt;
+    -Long id
+    -String nombre
+    -String descripcion
+  }
+  class CategoriaResponse {
+    &lt;&lt;record&gt;&gt;
+    Long id
+    String nombre
+    String descripcion
+  }
+  class Producto {
+    &lt;&lt;Entity&gt;&gt;
+    -Long id
+    -String nombre
+    -BigDecimal precio
+    -Integer stock
+  }
+  class ProductoResponse {
+    &lt;&lt;record&gt;&gt;
+    Long id
+    String nombre
+    BigDecimal precio
+    Integer stock
+  }
+  class ProductoController
+  class ProductoService {
+    &lt;&lt;interface&gt;&gt;
+  }
+  class HelloController {
+    +holaMundo() String
+  }
+  CategoriaController --&gt; CategoriaService
+  CategoriaServiceImpl ..|&gt; CategoriaService
+  CategoriaServiceImpl --&gt; CategoriaRepository
+  CategoriaRepository ..&gt; Categoria : administra
+  CategoriaServiceImpl ..&gt; CategoriaResponse : crea
+  ProductoController --&gt; ProductoService
+  ProductoService ..&gt; ProductoResponse
+  ProductoService ..&gt; Producto
+</code></pre></div></div>
+<p><strong>La secuencia de una petición</strong>, incluido lo que pasa si Oracle no está disponible:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+  autonumber
+  actor C as Cliente (curl / Swagger)
+  participant CT as CategoriaController
+  participant SV as CategoriaServiceImpl
+  participant RP as CategoriaRepository
+  participant DB as Oracle (SALES_APP)
+  C-&gt;&gt;CT: GET /api/v1/categorias
+  CT-&gt;&gt;SV: listar()
+  Note over SV: @Transactional(readOnly = true)
+  SV-&gt;&gt;RP: findAll()
+  alt Oracle disponible
+    RP-&gt;&gt;DB: select c1_0.id, c1_0.descripcion, c1_0.nombre from categorias c1_0
+    DB--&gt;&gt;RP: 3 filas
+    RP--&gt;&gt;SV: List~Categoria~
+    SV-&gt;&gt;SV: toResponse() por cada entidad
+    SV--&gt;&gt;CT: List~CategoriaResponse~
+    CT--&gt;&gt;C: 200 OK + JSON
+  else Oracle caído
+    RP--xSV: CannotCreateTransactionException
+    CT--&gt;&gt;C: 500 (tras ~30 s de espera del pool Hikari)
+  end
+</code></pre></div></div>
+<!-- gen:enlaces -->
+<blockquote>
+<p>[!TIP]
+<strong>Explicación interactiva de la semana 1:</strong> <a href="https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-01/">ábrela en GitHub Pages</a>
+o, si clonaste el repositorio, con doble clic en <a href="/271-LP2-corp-sales/interactivo/semana-01/index.html"><code>docs/interactivo/semana-01/index.html</code></a>.</p>
+</blockquote>
+<!-- /gen:enlaces -->
+<h2>🛠️ Práctica guiada</h2>
+<blockquote>
+<p>[!IMPORTANT]
+Requisitos: <strong>Java 21</strong> (<code>java -version</code> debe decir 21), <strong>Docker</strong> encendido y un IDE (IntelliJ IDEA o VS Code). <strong>No instales Maven</strong>: el proyecto trae Maven Wrapper.</p>
+</blockquote>
+<h3>Bloque A · Crear el proyecto</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A1.</strong> Entra a <a href="https://start.spring.io">start.spring.io</a> y configura:</p>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Project / Language</td>
+<td>Maven / Java</td>
+</tr>
+<tr>
+<td>Spring Boot</td>
+<td>4.0.x</td>
+</tr>
+<tr>
+<td>Group / Artifact</td>
+<td><code>pe.edu.upeu</code> / <code>sales-backend</code></td>
+</tr>
+<tr>
+<td>Package name</td>
+<td><code>pe.edu.upeu.sales</code></td>
+</tr>
+<tr>
+<td>Java</td>
+<td>21</td>
+</tr>
+<tr>
+<td>Dependencias</td>
+<td>Spring Web, Spring Data JPA, Validation, Spring Boot Actuator, Oracle Driver, Spring Modulith, Lombok, Spring Boot DevTools</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A2.</strong> Descarga, descomprime en la raíz de tu repositorio y abre la carpeta <code>sales-backend</code> en tu IDE.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A3.</strong> Agrega a mano SpringDoc al <code>pom.xml</code>, dentro de <code>&lt;dependencies&gt;</code>:</p>
+<div class="language-xml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="xml"><span class="nt">&lt;dependency&gt;</span>
+    <span class="nt">&lt;groupId&gt;</span>org.springdoc<span class="nt">&lt;/groupId&gt;</span>
+    <span class="nt">&lt;artifactId&gt;</span>springdoc-openapi-starter-webmvc-ui<span class="nt">&lt;/artifactId&gt;</span>
+    <span class="nt">&lt;version&gt;</span>3.0.2<span class="nt">&lt;/version&gt;</span>
+<span class="nt">&lt;/dependency&gt;</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A4.</strong> Si Initializr agregó <code>spring-modulith-starter-jpa</code>, cámbialo por <code>spring-modulith-starter-core</code>. Ver <a href="#-te-atascaste">¿Te atascaste?</a> para saber por qué.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control A.</strong> <code>./mvnw -q compile</code> (en Windows: <code>.\mvnw.cmd -q compile</code>) termina sin errores. La primera vez tarda porque descarga dependencias.</p>
+</blockquote>
+<h3>Bloque B · Base de datos y ambiente DEV</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B1.</strong> Crea <code>sales-backend/compose-dev.yml</code>:</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml"><span class="na">name</span><span class="pi">:</span> <span class="s">sales-backend-dev</span>
+
+<span class="na">services</span><span class="pi">:</span>
+  <span class="na">oracle</span><span class="pi">:</span>
+    <span class="na">image</span><span class="pi">:</span> <span class="s">gvenzl/oracle-free:23-slim</span>
+    <span class="na">container_name</span><span class="pi">:</span> <span class="s">sales-oracle</span>
+    <span class="na">restart</span><span class="pi">:</span> <span class="s">unless-stopped</span>
+    <span class="na">ports</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="s2">"</span><span class="s">1521:1521"</span>
+    <span class="na">environment</span><span class="pi">:</span>
+      <span class="na">ORACLE_PASSWORD</span><span class="pi">:</span> <span class="m">123456</span>
+      <span class="na">APP_USER</span><span class="pi">:</span> <span class="s">SALES_APP</span>
+      <span class="na">APP_USER_PASSWORD</span><span class="pi">:</span> <span class="m">123456</span>
+    <span class="na">volumes</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="s">oracle-data:/opt/oracle/oradata</span>
+      <span class="c1"># Se ejecuta solo la primera vez que se crea el volumen.</span>
+      <span class="pi">-</span> <span class="s">./db:/container-entrypoint-initdb.d:ro</span>
+    <span class="na">healthcheck</span><span class="pi">:</span>
+      <span class="na">test</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">CMD"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">healthcheck.sh"</span><span class="pi">]</span>
+      <span class="na">interval</span><span class="pi">:</span> <span class="s">10s</span>
+      <span class="na">timeout</span><span class="pi">:</span> <span class="s">5s</span>
+      <span class="na">retries</span><span class="pi">:</span> <span class="m">10</span>
+      <span class="na">start_period</span><span class="pi">:</span> <span class="s">60s</span>
+
+<span class="na">volumes</span><span class="pi">:</span>
+  <span class="na">oracle-data</span><span class="pi">:</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B2.</strong> Crea <code>sales-backend/db/01_catalogo.sql</code>. Copia el archivo completo de la <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/semana-01/sales-backend/db/01_catalogo.sql">rama <code>semana-01</code></a>. Este es su núcleo:</p>
+<div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="sql"><span class="k">ALTER</span> <span class="k">SESSION</span> <span class="k">SET</span> <span class="n">CONTAINER</span> <span class="o">=</span> <span class="n">FREEPDB1</span><span class="p">;</span>
+
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">CATEGORIAS</span> <span class="p">(</span>
+    <span class="n">ID</span>          <span class="n">NUMBER</span><span class="p">(</span><span class="mi">19</span><span class="p">)</span> <span class="k">GENERATED</span> <span class="k">BY</span> <span class="k">DEFAULT</span> <span class="k">AS</span> <span class="k">IDENTITY</span> <span class="k">PRIMARY</span> <span class="k">KEY</span><span class="p">,</span>
+    <span class="n">NOMBRE</span>      <span class="n">VARCHAR2</span><span class="p">(</span><span class="mi">80</span> <span class="nb">CHAR</span><span class="p">)</span>  <span class="k">NOT</span> <span class="k">NULL</span><span class="p">,</span>
+    <span class="n">DESCRIPCION</span> <span class="n">VARCHAR2</span><span class="p">(</span><span class="mi">200</span> <span class="nb">CHAR</span><span class="p">),</span>
+    <span class="k">CONSTRAINT</span> <span class="n">UK_CATEGORIAS_NOMBRE</span> <span class="k">UNIQUE</span> <span class="p">(</span><span class="n">NOMBRE</span><span class="p">)</span>
+<span class="p">);</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B3.</strong> Levanta Oracle y espera a que quede sano:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="nb">cd </span>sales-backend
+docker compose <span class="nt">-f</span> compose-dev.yml up <span class="nt">-d</span>
+docker ps
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control B.</strong> <code>docker ps</code> muestra <code>sales-oracle</code> con estado <strong><code>(healthy)</code></strong>, no solo <code>Up</code>. Con <code>docker logs sales-oracle</code> deberías ver:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">CONTAINER: running /container-entrypoint-initdb.d/01_catalogo.sql ...
+CONTAINER: DONE: running /container-entrypoint-initdb.d/01_catalogo.sql
+DATABASE IS READY TO USE!
+</code></pre></div></div>
+</blockquote>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B4.</strong> Deja <code>src/main/resources/application.yml</code> solo con lo común:</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml"><span class="na">spring</span><span class="pi">:</span>
+  <span class="na">application</span><span class="pi">:</span>
+    <span class="na">name</span><span class="pi">:</span> <span class="s">sales-backend</span>
+  <span class="na">profiles</span><span class="pi">:</span>
+    <span class="na">active</span><span class="pi">:</span> <span class="s">dev</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B5.</strong> Crea <code>src/main/resources/application-dev.yml</code>:</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml"><span class="na">server</span><span class="pi">:</span>
+  <span class="na">port</span><span class="pi">:</span> <span class="m">8080</span>
+
+<span class="na">spring</span><span class="pi">:</span>
+  <span class="na">datasource</span><span class="pi">:</span>
+    <span class="na">url</span><span class="pi">:</span> <span class="s">jdbc:oracle:thin:@localhost:1521/FREEPDB1</span>
+    <span class="na">username</span><span class="pi">:</span> <span class="s">SALES_APP</span>
+    <span class="na">password</span><span class="pi">:</span> <span class="m">123456</span>
+    <span class="na">driver-class-name</span><span class="pi">:</span> <span class="s">oracle.jdbc.OracleDriver</span>
+  <span class="na">jpa</span><span class="pi">:</span>
+    <span class="na">open-in-view</span><span class="pi">:</span> <span class="kc">false</span>
+    <span class="na">hibernate</span><span class="pi">:</span>
+      <span class="na">ddl-auto</span><span class="pi">:</span> <span class="s">validate</span>
+    <span class="na">properties</span><span class="pi">:</span>
+      <span class="na">hibernate</span><span class="pi">:</span>
+        <span class="na">format_sql</span><span class="pi">:</span> <span class="kc">true</span>
+    <span class="na">show-sql</span><span class="pi">:</span> <span class="kc">true</span>
+
+<span class="na">springdoc</span><span class="pi">:</span>
+  <span class="na">swagger-ui</span><span class="pi">:</span>
+    <span class="na">path</span><span class="pi">:</span> <span class="s">/swagger-ui.html</span>
+
+<span class="na">logging</span><span class="pi">:</span>
+  <span class="na">level</span><span class="pi">:</span>
+    <span class="na">pe.edu.upeu.sales</span><span class="pi">:</span> <span class="s">DEBUG</span>
+
+<span class="na">management</span><span class="pi">:</span>
+  <span class="na">endpoints</span><span class="pi">:</span>
+    <span class="na">web</span><span class="pi">:</span>
+      <span class="na">exposure</span><span class="pi">:</span>
+        <span class="na">include</span><span class="pi">:</span> <span class="s">health,info,metrics</span>
+  <span class="na">endpoint</span><span class="pi">:</span>
+    <span class="na">health</span><span class="pi">:</span>
+      <span class="na">show-details</span><span class="pi">:</span> <span class="s">always</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+En DEV las credenciales van en texto plano porque son valores de tu laptop, no secretos. En la semana 13 pasarán a variables de entorno.</p>
+</blockquote>
+<h3>Bloque C · Endpoint de verificación y contrato</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C1.</strong> Crea <code>pe/edu/upeu/sales/HelloController.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@RestController</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">HelloController</span> <span class="o">{</span>
+
+    <span class="nd">@GetMapping</span><span class="o">(</span><span class="s">"/api/v1/hello"</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">String</span> <span class="nf">holaMundo</span><span class="o">()</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="s">"Hola Sistema de Ventas"</span><span class="o">;</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C2.</strong> Crea <code>pe/edu/upeu/sales/OpenApiConfig.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Configuration</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">OpenApiConfig</span> <span class="o">{</span>
+
+    <span class="nd">@Bean</span>
+    <span class="nc">OpenAPI</span> <span class="nf">salesOpenApi</span><span class="o">()</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="k">new</span> <span class="nf">OpenAPI</span><span class="o">().</span><span class="na">info</span><span class="o">(</span><span class="k">new</span> <span class="nc">Info</span><span class="o">()</span>
+                <span class="o">.</span><span class="na">title</span><span class="o">(</span><span class="s">"Sistema de Ventas API"</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">version</span><span class="o">(</span><span class="s">"v1"</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">description</span><span class="o">(</span><span class="s">"Contrato REST del backend del sistema de ventas (LP2)"</span><span class="o">));</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C3.</strong> Arranca la aplicación (y déjala corriendo en esa terminal):</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">./mvnw spring-boot:run          <span class="c"># Windows: .\mvnw.cmd spring-boot:run</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control C.</strong> En otra terminal:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-i</span> http://localhost:8080/api/v1/hello
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">HTTP/1.1 200
+...
+Hola Sistema de Ventas
+</code></pre></div></div>
+<p>Y <code>curl http://localhost:8080/actuator/health</code> responde <code>&quot;status&quot;:&quot;UP&quot;</code> con el componente <code>&quot;db&quot;:{&quot;details&quot;:{&quot;database&quot;:&quot;Oracle&quot;, ...},&quot;status&quot;:&quot;UP&quot;}</code>. <strong>Esa es tu prueba de que el ORM llegó a Oracle.</strong></p>
+</blockquote>
+<h3>Bloque D · Primer módulo: <code>catalogo</code></h3>
+<p>Estructura que vas a crear (un paquete por recurso y, dentro, uno por capa):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">pe/edu/upeu/sales/catalogo/
+├── categoria/{controller,dto,entity,repository,service}
+└── producto/{controller,dto,entity,repository,service}
+</code></pre></div></div>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D1. Entidad.</strong> <code>catalogo/categoria/entity/Categoria.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Entity</span>
+<span class="nd">@Table</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"CATEGORIAS"</span><span class="o">)</span>
+<span class="nd">@Getter</span>
+<span class="nd">@Setter</span>
+<span class="nd">@NoArgsConstructor</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">Categoria</span> <span class="o">{</span>
+    <span class="nd">@Id</span>
+    <span class="nd">@GeneratedValue</span><span class="o">(</span><span class="n">strategy</span> <span class="o">=</span> <span class="nc">GenerationType</span><span class="o">.</span><span class="na">IDENTITY</span><span class="o">)</span>
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"ID"</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">Long</span> <span class="n">id</span><span class="o">;</span>
+
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"NOMBRE"</span><span class="o">,</span> <span class="n">nullable</span> <span class="o">=</span> <span class="kc">false</span><span class="o">,</span> <span class="n">unique</span> <span class="o">=</span> <span class="kc">true</span><span class="o">,</span> <span class="n">length</span> <span class="o">=</span> <span class="mi">80</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">String</span> <span class="n">nombre</span><span class="o">;</span>
+
+    <span class="nd">@Column</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"DESCRIPCION"</span><span class="o">,</span> <span class="n">length</span> <span class="o">=</span> <span class="mi">200</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">String</span> <span class="n">descripcion</span><span class="o">;</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D2. DTO.</strong> <code>catalogo/categoria/dto/CategoriaResponse.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">record</span> <span class="nf">CategoriaResponse</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">String</span> <span class="n">nombre</span><span class="o">,</span> <span class="nc">String</span> <span class="n">descripcion</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D3. Repositorio.</strong> <code>catalogo/categoria/repository/CategoriaRepository.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">interface</span> <span class="nc">CategoriaRepository</span> <span class="kd">extends</span> <span class="nc">JpaRepository</span><span class="o">&lt;</span><span class="nc">Categoria</span><span class="o">,</span> <span class="nc">Long</span><span class="o">&gt;</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D4. Servicio</strong> (interfaz + implementación). El mapeo de entidad a DTO vive aquí:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">interface</span> <span class="nc">CategoriaService</span> <span class="o">{</span>
+    <span class="nc">List</span><span class="o">&lt;</span><span class="nc">CategoriaResponse</span><span class="o">&gt;</span> <span class="nf">listar</span><span class="o">();</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Service</span>
+<span class="nd">@RequiredArgsConstructor</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">CategoriaServiceImpl</span> <span class="kd">implements</span> <span class="nc">CategoriaService</span> <span class="o">{</span>
+    <span class="kd">private</span> <span class="kd">final</span> <span class="nc">CategoriaRepository</span> <span class="n">categoriaRepository</span><span class="o">;</span>
+
+    <span class="nd">@Override</span>
+    <span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+    <span class="kd">public</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">CategoriaResponse</span><span class="o">&gt;</span> <span class="nf">listar</span><span class="o">()</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="n">categoriaRepository</span><span class="o">.</span><span class="na">findAll</span><span class="o">().</span><span class="na">stream</span><span class="o">().</span><span class="na">map</span><span class="o">(</span><span class="k">this</span><span class="o">::</span><span class="n">toResponse</span><span class="o">).</span><span class="na">toList</span><span class="o">();</span>
+    <span class="o">}</span>
+
+    <span class="kd">private</span> <span class="nc">CategoriaResponse</span> <span class="nf">toResponse</span><span class="o">(</span><span class="nc">Categoria</span> <span class="n">categoria</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="k">new</span> <span class="nf">CategoriaResponse</span><span class="o">(</span><span class="n">categoria</span><span class="o">.</span><span class="na">getId</span><span class="o">(),</span> <span class="n">categoria</span><span class="o">.</span><span class="na">getNombre</span><span class="o">(),</span> <span class="n">categoria</span><span class="o">.</span><span class="na">getDescripcion</span><span class="o">());</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D5. Controlador.</strong> <code>catalogo/categoria/controller/CategoriaController.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Tag</span><span class="o">(</span><span class="n">name</span> <span class="o">=</span> <span class="s">"Categorías"</span><span class="o">)</span>
+<span class="nd">@RestController</span>
+<span class="nd">@RequestMapping</span><span class="o">(</span><span class="s">"/api/v1/categorias"</span><span class="o">)</span>
+<span class="nd">@RequiredArgsConstructor</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">CategoriaController</span> <span class="o">{</span>
+    <span class="kd">private</span> <span class="kd">final</span> <span class="nc">CategoriaService</span> <span class="n">categoriaService</span><span class="o">;</span>
+
+    <span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Lista las categorías registradas"</span><span class="o">)</span>
+    <span class="nd">@GetMapping</span>
+    <span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">List</span><span class="o">&lt;</span><span class="nc">CategoriaResponse</span><span class="o">&gt;&gt;</span> <span class="nf">listar</span><span class="o">()</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">categoriaService</span><span class="o">.</span><span class="na">listar</span><span class="o">());</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D6.</strong> Repite D1–D5 para <strong>Producto</strong>: tabla <code>PRODUCTOS</code>, campos <code>nombre</code> (120), <code>precio</code> (<code>BigDecimal</code>, <code>precision = 10, scale = 2</code>) y <code>stock</code> (<code>Integer</code>); DTO <code>ProductoResponse(Long id, String nombre, BigDecimal precio, Integer stock)</code>; ruta <code>/api/v1/productos</code>.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control D.</strong> DevTools reinicia la app sola al guardar. Si no, detenla con <code>Ctrl+C</code> y vuelve a arrancarla.</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl http://localhost:8080/api/v1/categorias
+</code></pre></div></div>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">[{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"Bebidas"</span><span class="p">,</span><span class="nl">"descripcion"</span><span class="p">:</span><span class="s2">"Gaseosas, jugos y agua"</span><span class="p">},{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"Abarrotes"</span><span class="p">,</span><span class="nl">"descripcion"</span><span class="p">:</span><span class="s2">"Arroz, azúcar, aceite y menestras"</span><span class="p">},{</span><span class="nl">"id"</span><span class="p">:</span><span class="mi">3</span><span class="p">,</span><span class="nl">"nombre"</span><span class="p">:</span><span class="s2">"Limpieza"</span><span class="p">,</span><span class="nl">"descripcion"</span><span class="p">:</span><span class="s2">"Detergentes y artículos de aseo"</span><span class="p">}]</span><span class="w">
+</span></code></pre></div></div>
+<p><code>curl http://localhost:8080/api/v1/productos</code> devuelve 5 productos, empezando por <code>{&quot;id&quot;:1,&quot;nombre&quot;:&quot;Agua mineral 625 ml&quot;,&quot;precio&quot;:1.5,&quot;stock&quot;:120}</code>. Fíjate en que <code>ID_CATEGORIA</code> existe en la tabla pero <strong>no</strong> aparece: la entidad todavía no lo mapea. Eso llega en la semana 3.</p>
+</blockquote>
+<h3>Bloque E · Contrato publicado y pruebas</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E1.</strong> Abre <a href="http://localhost:8080/swagger-ui.html">http://localhost:8080/swagger-ui.html</a>. Te redirige (<code>302</code>) a <code>/swagger-ui/index.html</code> y verás los grupos <strong>Categorías</strong> y <strong>Productos</strong>. Ejecuta cada <code>GET</code> con <em>Try it out</em>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E2.</strong> Descarga el contrato: <code>curl http://localhost:8080/v3/api-docs -o openapi-v1.json</code>. Debe empezar con <code>{&quot;openapi&quot;:&quot;3.1.0&quot;,&quot;info&quot;:{&quot;title&quot;:&quot;Sistema de Ventas API&quot;, ... &quot;version&quot;:&quot;v1&quot;}</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E3.</strong> Crea <code>src/test/java/pe/edu/upeu/sales/ModularityTests.java</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">class</span> <span class="nc">ModularityTests</span> <span class="o">{</span>
+
+    <span class="nc">ApplicationModules</span> <span class="n">modules</span> <span class="o">=</span> <span class="nc">ApplicationModules</span><span class="o">.</span><span class="na">of</span><span class="o">(</span><span class="nc">SalesBackendApplication</span><span class="o">.</span><span class="na">class</span><span class="o">);</span>
+
+    <span class="nd">@Test</span>
+    <span class="kt">void</span> <span class="nf">verifiesModularStructure</span><span class="o">()</span> <span class="o">{</span>
+        <span class="n">modules</span><span class="o">.</span><span class="na">verify</span><span class="o">();</span>
+    <span class="o">}</span>
+
+    <span class="nd">@Test</span>
+    <span class="kt">void</span> <span class="nf">writesModuleDocumentation</span><span class="o">()</span> <span class="o">{</span>
+        <span class="k">new</span> <span class="nf">Documenter</span><span class="o">(</span><span class="n">modules</span><span class="o">).</span><span class="na">writeDocumentation</span><span class="o">();</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E4.</strong> Agrega una prueba de la capa web que <strong>no necesita Oracle</strong>, <code>HelloControllerTest</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@WebMvcTest</span><span class="o">(</span><span class="nc">HelloController</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+<span class="kd">class</span> <span class="nc">HelloControllerTest</span> <span class="o">{</span>
+
+    <span class="nd">@Autowired</span>
+    <span class="kd">private</span> <span class="nc">MockMvc</span> <span class="n">mockMvc</span><span class="o">;</span>
+
+    <span class="nd">@Test</span>
+    <span class="kt">void</span> <span class="nf">hello_respondeOkConSaludo</span><span class="o">()</span> <span class="kd">throws</span> <span class="nc">Exception</span> <span class="o">{</span>
+        <span class="n">mockMvc</span><span class="o">.</span><span class="na">perform</span><span class="o">(</span><span class="n">get</span><span class="o">(</span><span class="s">"/api/v1/hello"</span><span class="o">))</span>
+                <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">status</span><span class="o">().</span><span class="na">isOk</span><span class="o">())</span>
+                <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">content</span><span class="o">().</span><span class="na">string</span><span class="o">(</span><span class="s">"Hola Sistema de Ventas"</span><span class="o">));</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+En Spring Boot 4, <code>@WebMvcTest</code> se importa de <code>org.springframework.boot.webmvc.test.autoconfigure</code>. La rama trae además <code>CategoriaControllerTest</code> y <code>ProductoControllerTest</code>, que simulan el servicio con <code>@MockitoBean</code>.</p>
+</blockquote>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E5.</strong> Corre todo:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">./mvnw clean <span class="nb">test</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control E.</strong> <code>BUILD SUCCESS</code>. En la rama <code>semana-01</code> son 6 pruebas en 5 clases: <code>ModularityTests</code> (2), <code>HelloControllerTest</code>, <code>CategoriaControllerTest</code>, <code>ProductoControllerTest</code> y <code>SalesBackendApplicationTests</code>. Esta última levanta el contexto completo y <strong>sí necesita Oracle</strong> encendido.</p>
+</blockquote>
+<h2>🆘 ¿Te atascaste?</h2>
+<details>
+<summary><b><code>Unsupported class file major version</code> o <code>release version 21 not supported</code></b></summary>
+<p>Estás compilando con un JDK anterior. <code>./mvnw</code> usa el JDK de <code>JAVA_HOME</code>. Verifica con <code>java -version</code> y apunta <code>JAVA_HOME</code> a un JDK 21. En macOS: <code>export JAVA_HOME=$(/usr/libexec/java_home -v 21)</code>.</p>
+</details>
+<details>
+<summary><b><code>Schema validation: missing table [categorias]</code> al arrancar</b></summary>
+<p><code>ddl-auto: validate</code> encontró una entidad sin tabla. Lo más común es que el script de <code>db/</code> no se ejecutó porque el volumen ya existía de antes, ya que <strong>solo corre la primera vez</strong>. Recrea el volumen (borra los datos de DEV):</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">docker compose <span class="nt">-f</span> compose-dev.yml down <span class="nt">-v</span>
+docker compose <span class="nt">-f</span> compose-dev.yml up <span class="nt">-d</span>
+</code></pre></div></div>
+</details>
+<details>
+<summary><b>La aplicación no arranca y menciona la tabla <code>EVENT_PUBLICATION</code></b></summary>
+<p>Tienes <code>spring-modulith-starter-jpa</code>, que guarda eventos entre módulos en una tabla que no existe. Este curso no usa eventos todavía: cámbialo por <code>spring-modulith-starter-core</code> (paso A4).</p>
+</details>
+<details>
+<summary><b><code>ORA-12541: No se puede conectar. No hay ningún listener en host localhost port 1521</code></b></summary>
+<p>Oracle no está escuchando en <code>localhost:1521</code>. Revisa <code>docker ps</code>: el contenedor debe estar <strong>healthy</strong>. La primera vez tarda 1 o 2 minutos. Si el puerto 1521 está ocupado por otra instancia de Oracle, detenla o cambia el puerto en ambos archivos (<code>compose-dev.yml</code> y <code>application-dev.yml</code>).</p>
+</details>
+<details>
+<summary><b><code>ORA-01017: invalid username/password</code></b></summary>
+<p>El usuario <code>SALES_APP</code> se crea solo al crear el volumen. Si cambiaste <code>APP_USER_PASSWORD</code> después, el volumen viejo conserva la clave anterior. Recrea el volumen con <code>down -v</code>.</p>
+</details>
+<details>
+<summary><b><code>ModularityTests</code> falla con <i>Module 'x' depends on non-exposed type</i></b></summary>
+<p>Una clase de un módulo usa una clase interna (<code>entity</code>, <code>repository</code>) de otro módulo. Hoy solo existe <code>catalogo</code>, así que revisa que no hayas creado paquetes extra directamente bajo <code>pe.edu.upeu.sales</code>.</p>
+</details>
+<h2>🏆 Retos por niveles</h2>
+<h3>🥉 Básico · Endpoint de información</h3>
+<p>Haz que <code>GET /actuator/info</code> devuelva el nombre y la versión de la API.</p>
+<details>
+<summary>Pista</summary>
+<p>Actuator lee propiedades que empiezan con <code>info.</code> si activas <code>management.info.env.enabled</code>.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p>En <code>application-dev.yml</code>:</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml"><span class="na">management</span><span class="pi">:</span>
+  <span class="na">info</span><span class="pi">:</span>
+    <span class="na">env</span><span class="pi">:</span>
+      <span class="na">enabled</span><span class="pi">:</span> <span class="kc">true</span>
+
+<span class="na">info</span><span class="pi">:</span>
+  <span class="na">app</span><span class="pi">:</span>
+    <span class="na">nombre</span><span class="pi">:</span> <span class="s">Sistema de Ventas API</span>
+    <span class="na">version</span><span class="pi">:</span> <span class="s">v1</span>
+</code></pre></div></div>
+<p><code>curl http://localhost:8080/actuator/info</code> → <code>{&quot;app&quot;:{&quot;nombre&quot;:&quot;Sistema de Ventas API&quot;,&quot;version&quot;:&quot;v1&quot;}}</code>.</p>
+</details>
+<h3>🥈 Intermedio · Un segundo ambiente</h3>
+<p>Crea un perfil <code>demo</code> que arranque en el puerto <strong>8081</strong> con el log de <code>pe.edu.upeu.sales</code> en <code>INFO</code>, sin tocar el perfil <code>dev</code>.</p>
+<details>
+<summary>Pista</summary>
+<p>Los perfiles se combinan: <code>application-dev.yml</code> + <code>application-demo.yml</code>, y el último activado gana.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p><code>src/main/resources/application-demo.yml</code>:</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml"><span class="na">server</span><span class="pi">:</span>
+  <span class="na">port</span><span class="pi">:</span> <span class="m">8081</span>
+<span class="na">logging</span><span class="pi">:</span>
+  <span class="na">level</span><span class="pi">:</span>
+    <span class="na">pe.edu.upeu.sales</span><span class="pi">:</span> <span class="s">INFO</span>
+</code></pre></div></div>
+<p>Arranca con <code>./mvnw spring-boot:run -Dspring-boot.run.profiles=dev,demo</code>. En el log verás <code>The following 2 profiles are active: &quot;dev&quot;, &quot;demo&quot;</code> y Tomcat en el puerto 8081.</p>
+</details>
+<h3>🥇 Avanzado · Contrato agrupado por versión</h3>
+<p>Haz que Swagger muestre un desplegable con el grupo <strong>v1</strong>, que incluya solo las rutas <code>/api/v1/**</code>. Esto prepara el terreno para una futura <code>v2</code>.</p>
+<details>
+<summary>Pista</summary>
+<p>SpringDoc expone <code>GroupedOpenApi</code>, que se construye con <code>.group(...)</code> y <code>.pathsToMatch(...)</code>.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p>En <code>OpenApiConfig</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Bean</span>
+<span class="nc">GroupedOpenApi</span> <span class="nf">apiV1</span><span class="o">()</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="nc">GroupedOpenApi</span><span class="o">.</span><span class="na">builder</span><span class="o">()</span>
+            <span class="o">.</span><span class="na">group</span><span class="o">(</span><span class="s">"v1"</span><span class="o">)</span>
+            <span class="o">.</span><span class="na">pathsToMatch</span><span class="o">(</span><span class="s">"/api/v1/**"</span><span class="o">)</span>
+            <span class="o">.</span><span class="na">build</span><span class="o">();</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>El contrato del grupo queda en <code>/v3/api-docs/v1</code>.</p>
+</details>
+<h2>✅ Autoevaluación</h2>
+<details>
+<summary><b>1. ¿Por qué el controlador devuelve <code>CategoriaResponse</code> y no <code>Categoria</code>?</b></summary>
+<p>Porque la entidad representa la tabla y el DTO representa el contrato. Devolver el DTO evita filtrar columnas internas y desacopla la API de cambios en la base. Además, impide que Jackson recorra relaciones perezosas (consultas extra o ciclos infinitos, que verás en la semana 3).</p>
+</details>
+<details>
+<summary><b>2. ¿Qué hace <code>ddl-auto: validate</code> y por qué no usamos <code>update</code>?</b></summary>
+<p><code>validate</code> compara entidades y tablas al arrancar y falla si no coinciden, sin modificar nada. <code>update</code> altera el esquema por su cuenta, lo que en un equipo (y con BD2 diseñando el modelo) produce esquemas distintos en cada laptop y cambios no versionados. El esquema se versiona como script (<code>db/</code>).</p>
+</details>
+<details>
+<summary><b>3. ¿Dónde va <code>@Transactional(readOnly = true)</code> y qué aporta?</b></summary>
+<p>En el <strong>servicio</strong>, que es el que define el límite de la operación. <code>readOnly</code> le indica a Hibernate que no rastree cambios (menos trabajo) y documenta la intención. El controlador no debe abrir transacciones.</p>
+</details>
+<details>
+<summary><b>4. Tienes <code>/api/v1/productos</code> y necesitas cambiar <code>precio</code> por un objeto <code>{monto, moneda}</code>. ¿Qué haces?</b></summary>
+<p>Es un cambio que rompe el contrato. Publicas <code>/api/v2/productos</code> con el nuevo DTO y mantienes <code>v1</code> mientras los clientes migran. El versionado en la ruta existe justamente para eso.</p>
+</details>
+<details>
+<summary><b>5. <code>/actuator/health</code> dice <code>UP</code> pero <code>db</code> no aparece. ¿Qué concluyes?</b></summary>
+<p>Que no estás viendo los detalles: falta <code>management.endpoint.health.show-details: always</code>, o se está usando otro perfil. Sin el componente <code>db</code> no tienes evidencia de que el ORM se conectó. Esa evidencia es la que pide la práctica.</p>
+</details>
+<h2>🏠 Actividad autónoma (1.5 h)</h2>
+<p><strong>Documenta la configuración reproducible, los perfiles de ejecución y el contrato de la API.</strong></p>
+<p>Entrega en tu repositorio, en <code>sales-backend/EVIDENCIAS-semana-01.md</code>:</p>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>Reproducibilidad:</strong> los comandos exactos, desde cero, para levantar Oracle, la app y las pruebas, con la salida de <code>java -version</code> y <code>docker ps</code>. Pídele a un compañero que los siga en su máquina y anota qué tuvo que corregir.</li>
+<li><input type="checkbox" disabled="" /> <strong>Perfiles:</strong> una tabla con cada archivo <code>application*.yml</code>, qué propiedades define y cuándo se activa (<code>dev</code> y, si hiciste el reto, <code>demo</code>).</li>
+<li><input type="checkbox" disabled="" /> <strong>Contrato:</strong> el archivo <code>openapi-v1.json</code> exportado (paso E2) y una tabla <code>Método | Ruta | Respuesta | Ejemplo</code> de los 4 endpoints (<code>hello</code>, <code>categorias</code>, <code>productos</code>, <code>actuator/health</code>).</li>
+<li><input type="checkbox" disabled="" /> <strong>Captura</strong> de Swagger UI con los grupos Categorías y Productos.</li>
+</ul>
+<h2>🏁 Cierre</h2>
+<p><strong>Ya sé hacer…</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Crear un backend Spring Boot 4 con Maven Wrapper y Java 21.</li>
+<li><input type="checkbox" disabled="" /> Conectarlo a Oracle mediante JPA y comprobarlo con <code>/actuator/health</code>.</li>
+<li><input type="checkbox" disabled="" /> Separar la configuración común (<code>application.yml</code>) de la del ambiente (<code>application-dev.yml</code>).</li>
+<li><input type="checkbox" disabled="" /> Construir un recurso REST por capas que devuelve DTO y no entidades.</li>
+<li><input type="checkbox" disabled="" /> Versionar y documentar el contrato con OpenAPI.</li>
+<li><input type="checkbox" disabled="" /> Verificar los límites de módulos con Spring Modulith.</li>
+</ul>
+<p><strong>Guarda tu avance:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git add sales-backend
+git commit <span class="nt">-m</span> <span class="s2">"Semana 1: backend base conectado a Oracle con categorías y productos"</span>
+git push
+</code></pre></div></div>
+<p>Compara tu trabajo con la solución: <code>git fetch origin &amp;&amp; git diff origin/semana-01 -- sales-backend/src</code>.</p>
+<p><strong>La próxima semana:</strong> CRUD REST completo de <code>Producto</code>, con crear, editar y eliminar, validaciones y <strong>manejo global de excepciones</strong>. Ahí vas a eliminar esa traza del reto de arranque.</p>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-01-arquitectura-backend-rest.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

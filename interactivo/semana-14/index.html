@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 14 · Integración y estabilización · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Recorre la pirámide de pruebas del Sistema de Ventas (unitarias, integración, cobertura, E2E, humo y CI), juega un bug bash con los errores reales de la rama semana-14 y simula qué comando corre qué pruebas.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .conector { stroke: var(--borde); stroke-width: 2; fill: none; }
+    .diagrama .conector.activa { stroke: var(--acento); stroke-width: 3; }
+    .diagrama .zona { fill: none; stroke: var(--texto-suave); stroke-width: 1.5; stroke-dasharray: 7 5; }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 11px; font-family: var(--fuente); }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    [hidden] { display: none !important; }
+    pre.compacto { white-space: pre-wrap; word-break: break-word; }
+    main :not(pre) > code { overflow-wrap: anywhere; }
+    .lab .opciones code { white-space: normal; overflow-wrap: anywhere; }
+    .interruptor { display: flex; gap: .5rem; align-items: flex-start; font-size: .92rem; margin: .2rem 0 .6rem; }
+    .interruptor input { accent-color: var(--acento); width: 18px; height: 18px; margin-top: .2rem; flex: none; }
+    .interruptor input:disabled + span { opacity: .55; }
+    pre.log { max-height: 280px; overflow: auto; font-size: .74rem; }
+
+    /* Bug bash */
+    .bugs { display: grid; gap: .4rem; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); margin: 0 0 1rem; padding: 0; list-style: none; }
+    .bugs button {
+      width: 100%; text-align: left; font: inherit; font-size: .88rem; padding: .5rem .7rem; min-height: 44px;
+      border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); color: var(--texto); cursor: pointer;
+    }
+    .bugs button:hover { border-color: var(--acento); }
+    .bugs button[aria-pressed="true"] { border-color: var(--acento); background: var(--acento-suave); }
+    .bugs button .marca-bug { float: right; margin-left: .3rem; }
+    .bugs button.resuelto { border-left: 4px solid var(--ok); }
+    .bugs button.fallado { border-left: 4px solid var(--aviso); }
+    .etapa { margin: 0 0 .9rem; }
+    .etapa > h4 { margin: 0 0 .35rem; font-size: .95rem; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .04em; }
+    .marcador-bash { font-weight: 700; margin: 0 0 .6rem; }
+
+    /* Pirámide */
+    .piramide { list-style: none; padding: 0; margin: .3rem 0 1rem; display: grid; gap: .3rem; justify-items: center; }
+    .piramide li {
+      text-align: center; padding: .4rem .5rem; border-radius: 8px; font-size: .84rem; line-height: 1.35;
+      border: 1px dashed var(--borde); color: var(--texto-suave); background: var(--superficie);
+    }
+    .piramide li strong { display: block; color: var(--texto); }
+    .piramide li:nth-child(1) { width: 46%; }
+    .piramide li:nth-child(2) { width: 62%; }
+    .piramide li:nth-child(3) { width: 80%; }
+    .piramide li:nth-child(4) { width: 100%; }
+    .piramide li.corre { border-style: solid; border-color: var(--ok); background: var(--ok-suave); color: var(--texto); }
+    .piramide li.falla { border-style: solid; border-color: var(--error); background: var(--error-suave); color: var(--texto); }
+    .piramide li.duda { border-style: solid; border-color: var(--aviso); background: var(--aviso-suave); color: var(--texto); }
+    @media (max-width: 480px) { .piramide li:nth-child(n) { width: 100%; } }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 3 · Semana 14 · <span data-dato="fecha"></span></span>
+      <h1>Integración y estabilización</h1>
+      <p>Sigue un <em>pull request</em> por la pirámide de pruebas del Sistema de Ventas: unitarias, integración con Oracle y HTTP real, cobertura con JaCoCo, E2E con Playwright, prueba de humo y CI. Después juega un <strong>bug bash</strong> con los bugs reales de la rama y descubre qué comando corre qué pruebas, y por qué falla.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-14</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. Un pull request recorre la pirámide</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. El círculo marca dónde está la acción; verde es "pasó", rojo es "falló" (a propósito o no).</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama de pruebas y CI (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 900 300" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Pruebas e integración continua del Sistema de Ventas</title>
+          <desc id="svg-desc">A la izquierda, el pull request. En el centro, dentro de un recuadro punteado, el workflow de GitHub Actions: Surefire con las pruebas unitarias, Failsafe con las de integración, Oracle como service container, JaCoCo y el job del frontend. A la derecha, en otro recuadro, lo que corre en tu PC contra la pila de deploy: Playwright con axe-core, la pila en el puerto 8088 y la prueba de humo smoke.sh.</desc>
+          <rect class="zona" x="160" y="12" width="400" height="280" rx="14"></rect>
+          <text class="rotulo" x="180" y="285">GitHub Actions · .github/workflows/ci.yml</text>
+          <rect class="zona" x="575" y="12" width="315" height="280" rx="14"></rect>
+          <text class="rotulo" x="595" y="285">Tu PC · deploy/ (no corre en el CI)</text>
+          <g data-conectores></g>
+          <g data-nodos></g>
+          <g class="paquete" data-paquete>
+            <circle r="16" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>PR</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. Bug bash ===================== -->
+    <section id="bugbash" aria-labelledby="t-bugbash">
+      <h2 id="t-bugbash">2. Laboratorio: bug bash</h2>
+      <p class="bajada">Nueve bugs que aparecieron de verdad mientras se construía la rama <code>semana-14</code>. Elige uno, mira el <strong>síntoma</strong> (salida real), elige el <strong>diagnóstico</strong> y descubre la <strong>corrección</strong> y cómo se comprobó.</p>
+
+      <div class="tarjeta lab">
+        <p class="marcador-bash" data-bash-marcador aria-live="polite"></p>
+        <ul class="bugs" data-bash-lista aria-label="Bugs para diagnosticar"></ul>
+
+        <div data-bash-detalle>
+          <h3 data-bash-titulo></h3>
+          <div class="etapa">
+            <h4>1 · Síntoma</h4>
+            <p data-bash-contexto></p>
+            <pre class="compacto" data-bash-sintoma tabindex="0" aria-label="Síntoma real"></pre>
+          </div>
+          <div class="etapa">
+            <h4 id="bash-pregunta-titulo">2 · Diagnóstico: ¿cuál es la causa?</h4>
+            <div class="alternativas" role="group" aria-labelledby="bash-pregunta-titulo" data-bash-opciones></div>
+            <div class="retro" data-bash-retro aria-live="polite"></div>
+          </div>
+          <div class="etapa" data-bash-solucion hidden>
+            <h4>3 · Corrección</h4>
+            <div data-bash-correccion></div>
+            <h4 style="margin-top:.8rem">4 · Verificación</h4>
+            <div data-bash-verificacion></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Simulador ===================== -->
+    <section id="simulador" aria-labelledby="t-sim">
+      <h2 id="t-sim">3. Laboratorio: ¿qué comando corre qué pruebas?</h2>
+      <p class="bajada">Elige un comando y prepara el entorno. Verás qué pisos de la pirámide se ejecutan, la salida y el resultado. Las salidas marcadas como <strong>real</strong> son de la rama; las marcadas como <strong>esperado</strong> no se midieron y se deducen de la configuración.</p>
+
+      <div class="rejilla-2 lab">
+        <form class="tarjeta" data-sim onsubmit="return false">
+          <fieldset class="campo">
+            <legend>Comando</legend>
+            <div class="opciones">
+              <label><input type="radio" name="cmd" value="test" checked> <code>./mvnw test</code></label>
+              <label><input type="radio" name="cmd" value="verify"> <code>./mvnw clean verify</code></label>
+              <label><input type="radio" name="cmd" value="una"> <code>./mvnw verify -Dit.test=FlujoVentaIT</code></label>
+              <label><input type="radio" name="cmd" value="umbral"> <code>./mvnw verify -Djacoco.lineas.minimo=0.90</code></label>
+              <label><input type="radio" name="cmd" value="e2e"> <code>E2E_BASE_URL=http://localhost:8088 npm run e2e</code></label>
+              <label><input type="radio" name="cmd" value="smoke"> <code>cd deploy &amp;&amp; ./smoke.sh</code></label>
+              <label><input type="radio" name="cmd" value="ci"> CI: job <code>backend</code> en un PR</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="campo">
+            <legend>Entorno</legend>
+            <label class="interruptor"><input type="checkbox" name="oracle" checked> <span>Oracle de desarrollo (<code>sales-oracle</code>) arriba</span></label>
+            <label class="interruptor"><input type="checkbox" name="renombradas" checked> <span>Las 6 pruebas que usan Oracle ya se llaman <code>*IT</code> (si no, como en la semana 13: <code>VentaAnularTest</code>…)</span></label>
+            <label class="interruptor"><input type="checkbox" name="pila" checked> <span>Pila de <code>deploy/</code> levantada (puerto 8088)</span></label>
+            <label class="interruptor"><input type="checkbox" name="backend" checked> <span>El contenedor <code>backend</code> de la pila responde</span></label>
+            <label class="interruptor"><input type="checkbox" name="grepq"> <span>CI: la espera de Oracle usa <code>grep -q</code> (con <code>pipefail</code>)</span></label>
+          </fieldset>
+        </form>
+
+        <div class="tarjeta">
+          <div data-sim-resumen aria-live="polite"></div>
+          <h3>Pisos que se ejecutan</h3>
+          <ol class="piramide" data-sim-piramide aria-label="Pirámide de pruebas"></ol>
+          <h3>Salida</h3>
+          <pre class="compacto log" data-sim-salida tabindex="0" aria-label="Salida del comando"></pre>
+          <p class="bajada" data-sim-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 4. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">4. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 14;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre class="compacto"><code>' + esc(texto) + '</code></pre>';
+    }
+
+    // =====================================================================
+    // 1. Recorrido
+    // =====================================================================
+    var nodos = [
+      { id: 'pr', x: 15, y: 115, w: 120, h: 70, titulo: 'Pull request', sub: 'o ejecución manual' },
+      { id: 'sf', x: 180, y: 40, w: 170, h: 60, titulo: 'Surefire · *Test', sub: '104 unitarias, sin Oracle' },
+      { id: 'fs', x: 375, y: 40, w: 170, h: 60, titulo: 'Failsafe · *IT', sub: '20 · HTTP real' },
+      { id: 'jc', x: 180, y: 125, w: 170, h: 60, titulo: 'JaCoCo', sub: '85.8 % líneas · 60.3 % ramas' },
+      { id: 'or', x: 375, y: 125, w: 170, h: 60, titulo: 'Oracle (service)', sub: 'oracle-free:23-slim' },
+      { id: 'fe', x: 180, y: 210, w: 365, h: 60, titulo: 'Job frontend', sub: 'npm ci · Prettier · Vitest 126 · ng build' },
+      { id: 'pw', x: 595, y: 40, w: 275, h: 60, titulo: 'Playwright + axe-core', sub: '14 escenarios · Chrome instalado' },
+      { id: 'pila', x: 595, y: 125, w: 275, h: 60, titulo: 'Pila :8088', sub: 'nginx · backend · Oracle · Redis' },
+      { id: 'sm', x: 595, y: 210, w: 275, h: 60, titulo: 'deploy/smoke.sh', sub: '14 checks · exit 0 o 1' }
+    ];
+    var conectores = {
+      'pr-sf': 'M135,140 L180,70',
+      'pr-fe': 'M135,160 L180,240',
+      'sf-fs': 'M350,70 L375,70',
+      'fs-or': 'M460,100 L460,125',
+      'fs-jc': 'M375,100 L350,125',
+      'pw-pila': 'M732,100 L732,125',
+      'sm-pila': 'M732,210 L732,185'
+    };
+    var posPaquete = {};
+    nodos.forEach(function (n) { posPaquete[n.id] = [n.x + n.w - 14, n.y + 4]; });
+
+    var gNodos = document.querySelector('[data-nodos]');
+    var gCon = document.querySelector('[data-conectores]');
+    var refNodo = {}, refCon = {};
+
+    nodos.forEach(function (n) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo');
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', n.x); r.setAttribute('y', n.y);
+      r.setAttribute('width', n.w); r.setAttribute('height', n.h); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', n.x + n.w / 2); t.setAttribute('y', n.y + n.h / 2 - 3); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', n.x + n.w / 2); s.setAttribute('y', n.y + n.h / 2 + 15); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo[n.id] = g;
+    });
+    Object.keys(conectores).forEach(function (k) {
+      var p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', conectores[k]);
+      p.setAttribute('class', 'conector');
+      gCon.appendChild(p);
+      refCon[k] = p;
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var colores = { info: 'var(--acento)', ok: 'var(--ok)', error: 'var(--error)', aviso: 'var(--aviso)', sql: '#7c3aed' };
+
+    var pasos = [
+      { titulo: 'Un pull request dispara el CI', activos: ['pr', 'sf', 'fe'], con: ['pr-sf', 'pr-fe'], en: 'pr', carga: 'info', etiqueta: 'PR',
+        html: '<p>El workflow <strong>no</strong> corre en cada <code>push</code>: solo en <em>pull requests</em> y a mano. Lo que importa es que nada entre a <code>main</code> sin pasar las pruebas. Los dos jobs (backend y frontend) corren en paralelo.</p>' +
+          codigo('.github/workflows/ci.yml', 'on:\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\n# Si llega otro commit al mismo PR, se cancela la ejecución anterior (ahorra minutos).\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true') },
+      { titulo: 'Oracle como service container (y un bug de bash)', activos: ['or'], con: [], en: 'or', carga: 'aviso', etiqueta: '⏳',
+        html: '<p>El job del backend trae su propio <code>gvenzl/oracle-free:23-slim</code>. Pero <em>healthy</em> llega antes de que termine de crear <code>SALES_APP</code>, así que se espera el mensaje final del log:</p>' +
+          codigo('ci.yml · Esperar a que Oracle termine de crear SALES_APP', 'for i in $(seq 1 60); do\n  if docker logs "${{ job.services.oracle.id }}" 2>&1 | grep "DATABASE IS READY TO USE" >/dev/null; then\n    echo "Oracle listo"; exit 0\n  fi\n  sleep 5\ndone') +
+          '<p>La primera versión usaba <code>grep -q</code>: con <code>pipefail</code>, <code>grep -q</code> sale al primer <em>match</em>, <code>docker logs</code> muere con SIGPIPE (141) y el <code>if</code> ve un fallo. En la simulación, el bucle agotó sus 60 intentos (5 min 28 s) con Oracle listo. Con <code>&gt;/dev/null</code>: <code>Oracle listo (10s)</code>.</p>' },
+      { titulo: 'Las tablas, con sqlplus dentro del contenedor', activos: ['or'], con: [], en: 'or', carga: 'sql', etiqueta: 'SQL',
+        html: '<p>Un <em>service container</em> arranca <strong>antes</strong> del checkout: no puede montar <code>sales-backend/db</code> como hacía compose. Los 6 scripts se ejecutan después, como SYS:</p>' +
+          codigo('ci.yml · Crear tablas y datos de ejemplo', 'for script in db/*.sql; do\n  echo "== $script"\n  # WHENEVER SQLERROR: sin esto sqlplus sigue y termina con código 0 aunque un CREATE falle.\n  { echo "WHENEVER SQLERROR EXIT SQL.SQLCODE"; cat "$script"; echo; echo "EXIT"; } \\\n    | docker exec -i "${{ job.services.oracle.id }}" sqlplus -s / as sysdba\ndone') +
+          codigo('salida de la simulación local', '== db/01_catalogo.sql\nCommit complete.\n...\n== db/06_ventas_vendedor.sql\nCommit complete.') },
+      { titulo: 'Surefire: 104 unitarias que no necesitan Oracle', activos: ['sf'], con: [], en: 'sf', carga: 'ok', etiqueta: '104',
+        html: '<p><code>./mvnw verify</code> empieza por la fase <code>test</code>: Surefire toma las clases <code>*Test</code> (controllers con <code>@WebMvcTest</code>, Mockito, cachés, JWT) y excluye la etiqueta <code>integracion</code>.</p>' +
+          '<p>Por eso las 6 pruebas que levantaban el contexto contra Oracle se <strong>renombraron</strong> con <code>git mv</code>: <code>SalesBackendApplicationTests</code>, <code>ProductoEliminarTest</code>, <code>AuthIntegracionTest</code>, <code>VentaRepositoryReporteTest</code>, <code>VentaAnularTest</code> y <code>VentaRollbackTest</code> ahora terminan en <code>IT</code>.</p>' +
+          codigo('salida real', '[INFO] --- surefire:3.5.6:test (default-test) ---\n[INFO] Tests run: 104, Failures: 0, Errors: 0, Skipped: 0') },
+      { titulo: 'Failsafe: FlujoVentaIT con tres usuarios reales', activos: ['fs', 'or'], con: ['sf-fs', 'fs-or'], en: 'fs', carga: 'info', etiqueta: 'HTTP',
+        html: '<p><code>@SpringBootTest(webEnvironment = RANDOM_PORT)</code> arranca Tomcat en un puerto libre y <code>RestTestClient</code> hace peticiones <strong>HTTP reales</strong>. <code>ApiDePrueba.login</code> hace el <code>POST /api/v1/auth/login</code> de admin, supervisor y vendedor: tokens firmados por el backend, nada simulado.</p>' +
+          codigo('FlujoVentaIT · pasos 1 y 2', '// 1) ADMIN crea "Yogurt IT <nanoTime>" con stock 10 (categoría 4, Lácteos) -> 201\n// 2) VENDEDOR vende 3 -> 201, total 10.50, REGISTRADA, vendedor "vendedor"\nassertThat(stockDe(productoCreado)).isEqualTo(7);') +
+          '<p>No es <code>@Transactional</code>: el servidor atiende en otro hilo con su propia transacción. <code>@AfterEach</code> borra detalles, ventas y el producto con <code>JdbcTemplate</code>.</p>' },
+      { titulo: 'Los errores también son parte del flujo: 409 y 403', activos: ['fs', 'or'], con: ['fs-or'], en: 'fs', carga: 'error', etiqueta: '409',
+        html: '<p>Pedir 8 cuando quedan 7: el service lanza la excepción, Oracle hace <em>rollback</em> y el stock no cambia.</p>' +
+          codigo('FlujoVentaIT · pasos 3 a 8', '.expectStatus().isEqualTo(409)\n.jsonPath("$.message").isEqualTo("Stock insuficiente para " + nombre + ": disponible 7, solicitado 8");\n// 4) el reporte de hoy cuenta N + 1\n// 5) VENDEDOR anula -> 403 "El usuario \'vendedor\' no tiene permiso para esta operación"\n// 6) SUPERVISOR anula -> 200 ANULADA, stock 10, reporte vuelve a N\n// 7) anular otra vez -> 409    8) DELETE del producto con ventas -> 409') +
+          codigo('salida real', '[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.932 s -- in pe.edu.upeu.sales.integracion.FlujoVentaIT') },
+      { titulo: 'ErroresHttpIT: un solo formato para todos los errores', activos: ['fs'], con: ['fs-or'], en: 'fs', carga: 'ok', etiqueta: '{ }',
+        html: '<p>Seis pruebas que no modifican datos: 401 (sin token, token alterado, clave incorrecta), 403, 409, 400, 404, 405 y 415. Todas pasan por el mismo método:</p>' +
+          codigo('ErroresHttpIT.formatoUniforme', 'Map<String, Object> json = JsonPath.read(cuerpo, "$");\nassertThat(json).containsOnlyKeys("timestamp", "status", "error", "message", "path");') +
+          '<p>El 415 era un bug real: respondía el <code>/error</code> de Spring Boot <strong>sin</strong> <code>message</code>. Ahora:</p>' +
+          codigo('curl con Content-Type: text/plain (salida real)', '{"timestamp":"2026-12-08T00:35:23.593265Z","status":415,"error":"Unsupported Media Type","message":"El tipo de contenido text/plain no está soportado; envía application/json","path":"/api/v1/categorias"}') +
+          codigo('salida real', '[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0') },
+      { titulo: 'JaCoCo: 85.8 % de líneas, 60.3 % de ramas', activos: ['jc'], con: ['fs-jc'], en: 'jc', carga: 'ok', etiqueta: '%',
+        html: '<p><code>prepare-agent</code> pone el agente en <code>argLine</code>: Surefire y Failsafe escriben en el mismo <code>target/jacoco.exec</code>. En <code>verify</code>, el reporte y el umbral (80 % líneas, 55 % ramas).</p>' +
+          '<table class="tabla-scroll" style="width:100%;font-size:.86rem;border-collapse:collapse"><thead><tr><th scope="col" style="text-align:left">Medición</th><th scope="col">Solo unitarias</th><th scope="col">+ integración</th></tr></thead><tbody>' +
+          '<tr><td>Líneas</td><td>64.6 %</td><td><strong>85.8 %</strong></td></tr><tr><td>Ramas</td><td>48.7 %</td><td><strong>60.3 %</strong></td></tr></tbody></table>' +
+          '<p>Las IT suben <strong>21 puntos</strong>: services y seguridad solo corren "de verdad" con el contexto completo. Lo menos cubierto: el <code>CacheErrorHandler</code> (0/9, solo corre con Redis caído) y <code>AuthServiceImpl</code> (27/48).</p>' +
+          codigo('salida real', '[INFO] --- jacoco:0.8.13:check (umbral) ---\n[INFO] All coverage checks have been met.\n[INFO] BUILD SUCCESS') },
+      { titulo: 'El umbral falla a propósito', activos: ['jc'], con: [], en: 'jc', carga: 'error', etiqueta: '✕', caido: 'jc',
+        html: '<p>Si nunca viste fallar el umbral, no sabes si funciona. Súbelo a 90 % desde la línea de comandos:</p>' +
+          codigo('./mvnw verify -Djacoco.lineas.minimo=0.90 (salida real)', '[INFO] Tests run: 104, Failures: 0, Errors: 0, Skipped: 0\n[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0\n[WARNING] Rule violated for bundle sales-backend: lines covered ratio is 0.85, but expected minimum is 0.90\n[INFO] BUILD FAILURE') +
+          '<p>Todas las pruebas pasaron y el build igual falló. El umbral no certifica calidad: evita que la cobertura <strong>baje sin que nadie se entere</strong>.</p>' },
+      { titulo: 'El job del frontend', activos: ['fe'], con: ['pr-fe'], en: 'fe', carga: 'ok', etiqueta: '126',
+        html: '<p>Node 22 con caché de npm y cinco pasos: dependencias exactas, formato, tipos de las E2E, pruebas unitarias y build con presupuestos.</p>' +
+          codigo('simulación en un clon limpio (salida real)', '$ npm ci\nadded 301 packages in 4s\n$ npm run format:check\nAll matched files use Prettier code style!\n$ npm run e2e:tipos\n> tsc -p e2e/tsconfig.json\n$ npx ng build\n                    | Initial total | 353.52 kB |                95.11 kB') +
+          '<p><code>ng test</code>: <strong>126 pruebas en 24 archivos</strong> (6 nuevas del <code>idValidoGuard</code>, 2 del layout y 1 de <code>api-error</code>). Las E2E <strong>no</strong> corren en el CI: necesitan la pila completa.</p>' },
+      { titulo: 'Playwright + axe-core contra la pila de producción', activos: ['pw', 'pila'], con: ['pw-pila'], en: 'pw', carga: 'info', etiqueta: 'E2E',
+        html: '<p>Un Chrome de verdad (<code>channel: \'chrome\'</code>, sin descargar navegadores) contra <code>http://localhost:8088</code>, una prueba a la vez (<code>workers: 1</code>: comparten el stock).</p>' +
+          codigo('E2E_BASE_URL=http://localhost:8088 npm run e2e (salida real, resumida)', 'Running 14 tests using 1 worker\n  ✓   1 … › Accesibilidad (axe-core) › login, también con el mensaje de error (1.8s)\n  ...\n  ✓  14 … › pedir más que el stock muestra el 409 del backend y no registra nada (2.1s)\n  14 passed (22.9s)') +
+          '<p>Antes de los arreglos, axe-core encontró <code>landmark-one-main</code>, <code>region</code>, <code>page-has-heading-one</code>, <code>empty-table-header</code> y <code>aria-progressbar-name</code>. Después: <strong>0 violaciones en 9 pantallas</strong>.</p>' },
+      { titulo: 'La prueba de humo, y el backend que se cae', activos: ['sm', 'pila'], con: ['sm-pila'], en: 'pila', carga: 'error', etiqueta: '503', caido: 'pila',
+        html: '<p>Con la pila sana: <code>Resultado: 14 OK, 0 con falla</code> y código de salida <strong>0</strong> en unos 2 s. Con <code>docker compose stop backend</code>, nginx ya no devuelve su página HTML 502/504: responde un <strong>503 JSON</strong> en 8 ms.</p>' +
+          codigo('curl -s -i http://localhost:8088/api/v1/productos (salida real)', 'HTTP/1.1 503 Service Temporarily Unavailable\nContent-Type: application/json\nRetry-After: 30\n\n{"timestamp":"2026-12-08T00:27:56+00:00","status":503,"error":"Service Unavailable","message":"El servidor no está disponible en este momento. Intenta de nuevo en unos minutos.","path":"/api/v1/productos"}') +
+          codigo('./smoke.sh ; echo $? (salida real)', '  FALLA backend: unhealthy\n  FALLA readiness: sin respuesta\n  OK    GET / -> 200 (index.html de la SPA)\n  ...\nResultado: 5 OK, 7 con falla\n1') +
+          '<p>Ese <strong>1</strong> es lo que un pipeline de despliegue necesita para alertar o revertir. 🎯</p>' }
+    ];
+
+    function mostrar(i, paso) {
+      nodos.forEach(function (n) {
+        var g = refNodo[n.id];
+        g.classList.toggle('activo', paso.activos.indexOf(n.id) >= 0 && paso.caido !== n.id);
+        g.classList.toggle('error', paso.caido === n.id);
+      });
+      Object.keys(refCon).forEach(function (k) { refCon[k].classList.toggle('activa', paso.con.indexOf(k) >= 0); });
+      var p = posPaquete[paso.en];
+      paquete.setAttribute('transform', 'translate(' + p[0] + ',' + p[1] + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // =====================================================================
+    // 2. Bug bash
+    // =====================================================================
+    var BUGS = [
+      { id: '415', titulo: 'Un 415 sin "message"',
+        contexto: 'Un compañero envía texto plano en lugar de JSON (backend de la semana 13):',
+        sintoma: '$ curl -s -X POST http://localhost:8080/api/v1/productos -H "Authorization: Bearer $TOKEN" \\\n    -H "Content-Type: text/plain" -d \'hola\'\n{"timestamp":"2026-12-08T00:03:32.122Z","status":415,"error":"Unsupported Media Type","path":"/api/v1/productos"}',
+        opciones: [
+          'El controller no tiene <code>@Valid</code> y por eso no valida el cuerpo',
+          'Ningún <code>@ExceptionHandler</code> atrapa <code>HttpMediaTypeNotSupportedException</code>: responde el <code>/error</code> de Spring Boot, que no trae <code>message</code>',
+          'Spring Security rechaza <code>text/plain</code> antes de llegar al controller'
+        ], correcta: 1,
+        explicacion: 'El JSON tiene la forma del <code>/error</code> de Spring Boot (sin <code>message</code>), no la de <code>GlobalExceptionHandler.construir</code>. La SPA, sin <code>message</code>, mostraría su texto genérico.',
+        correccion: codigo('GlobalExceptionHandler.java', '@ExceptionHandler(HttpMediaTypeNotSupportedException.class)\npublic ResponseEntity<Map<String, Object>> handleMediaType(HttpMediaTypeNotSupportedException ex,\n                                                           HttpServletRequest request) {\n    MediaType tipo = ex.getContentType();\n    String recibido = tipo == null ? "(ninguno)" : tipo.getType() + "/" + tipo.getSubtype();   // sin ";charset=..."\n    return construir(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "El tipo de contenido " + recibido\n            + " no está soportado; envía " + MediaType.APPLICATION_JSON_VALUE, request);\n}') +
+          '<p>La primera versión usaba <code>tipo.toString()</code> y la prueba falló: <code>but was ...text/plain;charset=UTF-8...</code>.</p>',
+        verificacion: codigo('curl después (salida real)', '{"timestamp":"2026-12-08T00:35:23.593265Z","status":415,"error":"Unsupported Media Type","message":"El tipo de contenido text/plain no está soportado; envía application/json","path":"/api/v1/categorias"}') +
+          '<p>Y queda fijo en <code>GlobalExceptionHandlerTest.contentTypeEquivocado_devuelve415ConMensaje</code> y en <code>ErroresHttpIT</code>.</p>' },
+      { id: '500', titulo: 'Un bug muestra el stack trace',
+        contexto: 'Un service lanza una excepción que nadie esperaba. En la prueba, el mock simula un error de Oracle:',
+        sintoma: 'when(categoriaService.listar()).thenThrow(new IllegalStateException("ORA-12345 detalle interno"));\n\n# Semana 13: la excepción llega al /error de Spring Boot. En desarrollo (con DevTools)\n# esa respuesta incluye el stack trace: clases, rutas internas... y el ORA-12345.',
+        opciones: [
+          'Falta un <code>try/catch</code> en cada método del controller',
+          'Oracle devuelve el stack trace junto con el error',
+          'No hay una "última red" (<code>@ExceptionHandler(Exception.class)</code>): lo que nadie atrapa termina en el <code>/error</code> de Spring Boot'
+        ], correcta: 2,
+        explicacion: 'Los <code>try/catch</code> por controller duplicarían código y se olvidarían. Un solo handler de último recurso en el <code>@RestControllerAdvice</code> atrapa todo lo demás, registra el detalle y responde genérico.',
+        correccion: codigo('GlobalExceptionHandler.java', '@ExceptionHandler(Exception.class)\npublic ResponseEntity<Map<String, Object>> handleInesperado(Exception ex, HttpServletRequest request) {\n    if (ex instanceof ErrorResponse conocido) { ... }   // 406, 413...: se respeta su código\n    String traza = MDC.get("traceId");\n    log.error("Error inesperado en {} {}", request.getMethod(), request.getRequestURI(), ex);\n    return construir(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor"\n            + (traza == null ? "" : ". Código de traza: " + traza), request);\n}'),
+        verificacion: codigo('GlobalExceptionHandlerTest', '.andExpect(status().isInternalServerError())\n.andExpect(jsonPath("$.message", containsString("Error interno del servidor")))\n.andExpect(content().string(not(containsString("ORA-12345"))))\n.andExpect(jsonPath("$.trace").doesNotExist());') +
+          codigo('el log de esa prueba (salida real)', 'ERROR p.e.u.s.e.GlobalExceptionHandler - Error inesperado en GET /api/v1/categorias') +
+          '<p>El cliente recibe el código de traza; el detalle queda solo en el log.</p>' },
+      { id: '403', titulo: 'La red nueva convierte un 403 en 500',
+        contexto: 'Con <code>@ExceptionHandler(Exception.class)</code> recién agregado, un service lanza <code>AccessDeniedException</code> (por ejemplo, una regla "solo puedes ver tus ventas"). La prueba simula el caso:',
+        sintoma: 'when(categoriaService.listar()).thenThrow(new AccessDeniedException("no"));\nmockMvc.perform(get("/api/v1/categorias").with(vendedor()))\n        .andExpect(status().isForbidden());     // ¿qué respondería sin un handler propio?',
+        opciones: [
+          'Respondería 403 igual: Spring Security siempre traduce <code>AccessDeniedException</code>',
+          'Respondería 500: el <code>handleInesperado</code> atraparía la excepción antes que el filtro de seguridad',
+          'Respondería 401 porque el token se invalida'
+        ], correcta: 1,
+        explicacion: 'Spring Security traduce a 403 lo que se lanza en sus <strong>filtros</strong>. Una excepción lanzada dentro del controller o del service pasa primero por el <code>@RestControllerAdvice</code>: con un handler de <code>Exception</code> y sin uno de <code>AccessDeniedException</code>, ganaría el 500. Es un bug creado por el propio arreglo anterior, y la prueba lo deja fijo.',
+        correccion: codigo('GlobalExceptionHandler.java', '@ExceptionHandler(AccessDeniedException.class)\npublic ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex,\n                                                              HttpServletRequest request) {\n    return construir(HttpStatus.FORBIDDEN, "No tienes permiso para esta operación", request);\n}'),
+        verificacion: codigo('GlobalExceptionHandlerTest.accessDeniedDentroDelService_devuelve403Uniforme', '.andExpect(status().isForbidden())\n.andExpect(jsonPath("$.status").value(403))\n.andExpect(jsonPath("$.message").value("No tienes permiso para esta operación"));') },
+      { id: 'nan', titulo: '/ventas/abc llama a la API con NaN',
+        contexto: 'Recorriendo la SPA con un script de Playwright que registra cada petición (backend en 8081):',
+        sintoma: '--- /ventas/abc\n[http 400] GET http://localhost:8081/api/v1/ventas/NaN\n    url=/ventas/abc h1= alert=El parámetro \'id\' tiene un valor inválido: NaN',
+        opciones: [
+          'El backend debería aceptar ids de texto en <code>/ventas/{id}</code>',
+          'El router de Angular tiene un bug con parámetros de texto',
+          '<code>Number(\'abc\')</code> es <code>NaN</code> y ninguna validación detiene el <code>:id</code> antes de llamar a la API'
+        ], correcta: 2,
+        explicacion: 'El backend hizo bien en responder 400. El problema es que la petición nunca debió salir: un <code>:id</code> que no es un entero positivo no puede existir, y el usuario ve un mensaje técnico.',
+        correccion: codigo('core/guards/id-valido-guard.ts', 'export const idValidoGuard: CanActivateFn = (route) => {\n  const id = route.paramMap.get(\'id\');\n  return id !== null && /^[1-9]\\d*$/.test(id)\n    ? true\n    : inject(Router).createUrlTree([\'/no-encontrado\']);\n};') +
+          '<p>En las 3 rutas con <code>:id</code>: <code>canActivate: [idValidoGuard]</code>.</p>',
+        verificacion: '<p><code>id-valido-guard.spec.ts</code> prueba <code>abc</code>, <code>0</code>, <code>-3</code>, <code>1.5</code> y <code>1e3</code>. Y la E2E de permisos vigila la red:</p>' +
+          codigo('e2e/permisos.spec.ts', 'page.on(\'request\', (r) => { if (r.url().includes(\'NaN\')) llamadasNaN.push(r.url()); });\nawait page.goto(\'/ventas/abc\');\nawait expect(page).toHaveURL(\'/no-encontrado\');\nexpect(llamadasNaN).toEqual([]);') },
+      { id: '404', titulo: 'Una URL inexistente te manda al inicio',
+        contexto: 'El mismo recorrido, ahora con una URL que no existe (sesión de admin):',
+        sintoma: '--- /noexiste\n    url=/inicio h1=Bienvenido, Ana Administradora alert=        <- redirección silenciosa',
+        opciones: [
+          'La ruta comodín <code>{ path: \'**\', redirectTo: \'\' }</code> redirige al inicio sin avisar nada',
+          'nginx reescribe las URL desconocidas a <code>/inicio</code>',
+          'El <code>authGuard</code> redirige todo lo que no conoce'
+        ], correcta: 0,
+        explicacion: 'Desde la semana 7, el comodín del final mandaba todo al inicio. El usuario que pegó un enlace roto no se entera de que el enlace estaba mal (nginx sí devuelve <code>index.html</code>, pero quien decide la ruta es Angular).',
+        correccion: codigo('app.routes.ts (dentro de las rutas hijas del layout)', '{\n  path: \'**\',\n  title: \'Página no encontrada · Sistema de Ventas\',\n  loadComponent: () =>\n    import(\'./features/no-encontrado/no-encontrado\').then((m) => m.NoEncontrado),\n},') +
+          '<p>Y se borra el <code>{ path: \'**\', redirectTo: \'\' }</code> del final. Al estar dentro del layout, se ve con el menú y sigue protegida por el <code>authGuard</code>.</p>',
+        verificacion: codigo('e2e/permisos.spec.ts', 'await page.goto(\'/esto/no/existe\');\nawait expect(page.getByRole(\'heading\', { name: \'Página no encontrada\' })).toBeVisible();') },
+      { id: '502', titulo: 'Backend caído: la página HTML de nginx',
+        contexto: 'Pila de producción en 8088 con <code>docker compose stop backend</code>:',
+        sintoma: '# Primera petición: nginx espera 5 s (proxy_connect_timeout) y responde\n504 Gateway Time-out     (página HTML de nginx)\n# Las siguientes:\n502 Bad Gateway          (página HTML de nginx)\n# La SPA no encuentra JSON y muestra:\nError interno del servidor.',
+        opciones: [
+          'El backend devuelve HTML cuando se apaga',
+          'nginx responde con su propia página de error, que no tiene el formato JSON de la API, y la SPA trata cualquier 5xx sin <code>message</code> como "Error interno"',
+          'Angular no sabe leer respuestas 5xx'
+        ], correcta: 1,
+        explicacion: 'Con el backend apagado, quien responde es nginx. Su página de error es HTML, así que <code>mensajeDeError</code> no encuentra <code>message</code> y cae en el texto de los 500. Y "Error interno" es engañoso: no es un bug, el servidor no está.',
+        correccion: codigo('sales-frontend/nginx.conf', 'location /api/ {\n    ...\n    error_page 502 503 504 = @api_no_disponible;\n}\nlocation @api_no_disponible {\n    default_type application/json;\n    add_header Cache-Control "no-store" always;\n    add_header Retry-After "30" always;\n    return 503 \'{"timestamp":"$time_iso8601","status":503,"error":"Service Unavailable","message":"El servidor no está disponible en este momento. Intenta de nuevo en unos minutos.","path":"$uri"}\';\n}') +
+          '<p>Y en <code>api-error.ts</code>, los 502/503/504 sin JSON muestran el mismo mensaje.</p>',
+        verificacion: codigo('curl -s -i http://localhost:8088/api/v1/productos (salida real)', 'HTTP/1.1 503 Service Temporarily Unavailable\nContent-Type: application/json\nCache-Control: no-store\nRetry-After: 30\n\n{"timestamp":"2026-12-08T00:27:56+00:00","status":503,...,"path":"/api/v1/productos"}\ntiempo: 0.007882s') },
+      { id: 'a11y', titulo: 'axe-core encuentra problemas de accesibilidad',
+        contexto: 'Primera ejecución de <code>e2e/accesibilidad.spec.ts</code> (WCAG 2.1 A/AA + best-practice), salida real resumida:',
+        sintoma: 'violaciones de accesibilidad en login\n+ "page-has-heading-one (moderate): Page should contain a level-one heading -> html"\nviolaciones de accesibilidad en inicio\n+ "landmark-one-main (moderate): Document should have one main landmark -> html"\n+ "region (moderate): All page content should be contained by landmarks -> .marca | .usuario-texto | mat-sidenav-content"\nviolaciones de accesibilidad en ventas\n+ "empty-table-header (minor): Table header text should not be empty -> th:nth-child(6)"',
+        opciones: [
+          'Faltan regiones (<code>header</code>, <code>nav</code>, <code>main</code>), un <code>h1</code> por pantalla y texto en el <code>th</code> de la columna de acciones',
+          'Angular Material no es accesible: hay que cambiar de librería',
+          'Son falsos positivos de axe: la aplicación se ve bien'
+        ], correcta: 0,
+        explicacion: 'Que "se vea bien" no basta: un lector de pantalla necesita regiones para saltar entre ellas, un <code>h1</code> para saber dónde empieza la página y un nombre para cada columna. Material ayuda, pero la estructura la pones tú.',
+        correccion: codigo('layout.html y pantallas (extracto)', '<a class="saltar-contenido" href="#contenido" (click)="irAlContenido($event)">Saltar al contenido</a>\n<header><mat-toolbar>…</mat-toolbar></header>\n<nav aria-label="Menú principal">… [attr.aria-current]="… ? \'page\' : null" …</nav>\n<main id="contenido" tabindex="-1" #principal><router-outlet /></main>\n\n<h1 mat-card-title>Sistema de Ventas</h1>\n<mat-progress-bar mode="indeterminate" aria-label="Cargando…" />\n<th mat-header-cell *matHeaderCellDef><span class="solo-lector">Acciones</span></th>') +
+          '<p>Más un <code>effect</code> en <code>Layout</code> que mueve el foco al <code>&lt;main&gt;</code> al cambiar de ruta.</p>',
+        verificacion: '<p>Después de los arreglos: <strong>0 violaciones en las 9 pantallas</strong> revisadas, y el escenario de teclado comprueba que Tab enfoca "Saltar al contenido", Enter lleva el foco a <code>#contenido</code> y el menú marca <code>aria-current="page"</code>.</p>' },
+      { id: 'contraste', titulo: 'Contraste 4.05:1 en "Ingresar"... a veces',
+        contexto: 'La revisión del login con mensaje de error falla, pero el color del botón cumple 4.5:1 en reposo:',
+        sintoma: 'violaciones de accesibilidad en login con error\n+ "color-contrast (serious): Elements must meet minimum color contrast ratio thresholds -> .mdc-button__label"\n\n# #ffffff sobre #3a81ca = 4.05:1. Un segundo después: 0 violaciones.',
+        opciones: [
+          'El tema de Material tiene un color primario sin contraste suficiente',
+          'axe midió justo después del clic: el <em>ripple</em> y el <em>hover</em> de Material aclaran el fondo unos 0.5 s',
+          'El mensaje de error cambia el color del botón'
+        ], correcta: 1,
+        explicacion: 'axe mide lo que ve <strong>en ese instante</strong>. Pasó lo mismo con el diálogo de confirmación recién abierto (animación de entrada: contraste 2.2–2.5). No es un falso positivo del color, es un problema de <em>cuándo</em> se mide.',
+        correccion: codigo('e2e/accesibilidad.spec.ts', '// Enviar con Enter (teclado) y no con clic: tras un clic, el ripple y el "hover" del botón aclaran su\n// fondo unos milisegundos (contraste 4.05:1) y axe lo reporta aunque el color en reposo cumpla 4.5:1.\nawait page.getByLabel(\'Contraseña\', { exact: true }).press(\'Enter\');\nawait expect(page.getByRole(\'alert\')).toBeVisible();\nawait revisar(page, \'login con error\');'),
+        verificacion: '<p>El escenario <code>login, también con el mensaje de error</code> pasa: <code>✓ 1 e2e/accesibilidad.spec.ts:25:3 › Accesibilidad (axe-core) › login, también con el mensaje de error (1.8s)</code>.</p>' },
+      { id: 'grepq', titulo: 'El CI nunca ve a Oracle listo',
+        contexto: 'Simulación local del job backend (script con <code>set -o pipefail</code>):',
+        sintoma: 'if docker logs "$ORACLE" 2>&1 | grep -q "DATABASE IS READY TO USE"; then\n  echo "Oracle listo"; exit 0\nfi\n\n# Resultado: 60 intentos, 5 min 28 s, nunca "Oracle listo".\n# Y sin embargo el log del contenedor sí decía: DATABASE IS READY TO USE!',
+        opciones: [
+          'El texto del mensaje está mal escrito',
+          '<code>grep -q</code> sale al primer <em>match</em>; <code>docker logs</code> muere con SIGPIPE (141) y, con <code>pipefail</code>, el <code>if</code> ve el pipe como fallido',
+          'Oracle tarda más de 5 minutos en arrancar'
+        ], correcta: 1,
+        explicacion: 'Con <code>pipefail</code>, un pipe falla si <strong>cualquiera</strong> de sus comandos falla. <code>grep -q</code> encontró la línea, pero al cerrar el pipe mató a <code>docker logs</code>. (En GitHub el <code>run:</code> por defecto es <code>bash -e</code> sin <code>pipefail</code>; con <code>shell: bash</code> sí lo tiene.)',
+        correccion: codigo('ci.yml', 'if docker logs "${{ job.services.oracle.id }}" 2>&1 | grep "DATABASE IS READY TO USE" >/dev/null; then'),
+        verificacion: codigo('simulación final (salida real)', 'Oracle listo (10s)\n== db/01_catalogo.sql\nCommit complete.\n...\n[INFO] Tests run: 104, Failures: 0, Errors: 0, Skipped: 0\n[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS\n[INFO] Total time:  22.309 s') }
+    ];
+
+    var bash = {
+      lista: document.querySelector('[data-bash-lista]'),
+      marcador: document.querySelector('[data-bash-marcador]'),
+      titulo: document.querySelector('[data-bash-titulo]'),
+      contexto: document.querySelector('[data-bash-contexto]'),
+      sintoma: document.querySelector('[data-bash-sintoma]'),
+      opciones: document.querySelector('[data-bash-opciones]'),
+      retro: document.querySelector('[data-bash-retro]'),
+      solucion: document.querySelector('[data-bash-solucion]'),
+      correccion: document.querySelector('[data-bash-correccion]'),
+      verificacion: document.querySelector('[data-bash-verificacion]')
+    };
+    var estadoBugs = {};   // id -> 'resuelto' | 'fallado'
+    var botonesBug = {};
+    var actualBug = null;
+
+    function marcador() {
+      var r = 0, f = 0;
+      Object.keys(estadoBugs).forEach(function (k) { if (estadoBugs[k] === 'resuelto') r++; else f++; });
+      bash.marcador.textContent = 'Diagnosticados a la primera: ' + r + ' de ' + BUGS.length +
+        (f ? ' · con pista: ' + f : '') + (r + f === BUGS.length ? ' · ¡Bug bash terminado! 🐞' : '');
+    }
+
+    function abrirBug(bug) {
+      actualBug = bug;
+      Object.keys(botonesBug).forEach(function (k) { botonesBug[k].setAttribute('aria-pressed', k === bug.id ? 'true' : 'false'); });
+      bash.titulo.textContent = bug.titulo;
+      bash.contexto.innerHTML = bug.contexto;
+      bash.sintoma.textContent = bug.sintoma;
+      bash.retro.innerHTML = '';
+      bash.opciones.innerHTML = '';
+      var respondido = !!estadoBugs[bug.id];
+      bug.opciones.forEach(function (texto, j) {
+        var b = Curso.el('button', { type: 'button', html: texto });
+        if (respondido) {
+          b.disabled = true;
+          if (j === bug.correcta) b.classList.add('correcta');
+        }
+        b.addEventListener('click', function () { responder(bug, j, b); });
+        bash.opciones.appendChild(b);
+      });
+      if (respondido) {
+        bash.retro.innerHTML = '✅ ' + bug.explicacion;
+        mostrarSolucion(bug);
+      } else {
+        bash.solucion.hidden = true;
+      }
+    }
+
+    function mostrarSolucion(bug) {
+      bash.correccion.innerHTML = bug.correccion;
+      bash.verificacion.innerHTML = bug.verificacion;
+      bash.solucion.hidden = false;
+    }
+
+    function responder(bug, j, boton) {
+      var ok = j === bug.correcta;
+      Array.prototype.forEach.call(bash.opciones.children, function (x, k) {
+        x.disabled = true;
+        if (k === bug.correcta) x.classList.add('correcta');
+      });
+      if (!ok) boton.classList.add('incorrecta');
+      if (!estadoBugs[bug.id]) estadoBugs[bug.id] = ok ? 'resuelto' : 'fallado';
+      botonesBug[bug.id].classList.add(estadoBugs[bug.id]);
+      botonesBug[bug.id].querySelector('.marca-bug').textContent = ok ? '✅' : '🔎';
+      bash.retro.innerHTML = (ok ? '✅ <strong>Diagnóstico correcto.</strong> ' : '❌ <strong>No era eso.</strong> ') + bug.explicacion;
+      mostrarSolucion(bug);
+      marcador();
+    }
+
+    BUGS.forEach(function (bug, i) {
+      var b = Curso.el('button', { type: 'button', 'aria-pressed': 'false' }, [
+        Curso.el('span', { class: 'marca-bug', 'aria-hidden': 'true', texto: '🐞' }),
+        Curso.el('span', { texto: (i + 1) + '. ' + bug.titulo })
+      ]);
+      b.addEventListener('click', function () { abrirBug(bug); });
+      botonesBug[bug.id] = b;
+      bash.lista.appendChild(Curso.el('li', {}, [b]));
+    });
+    marcador();
+    abrirBug(BUGS[0]);
+
+    // =====================================================================
+    // 3. Simulador: qué comando corre qué pruebas
+    // =====================================================================
+    var fs = document.querySelector('[data-sim]');
+    var sim = {
+      resumen: document.querySelector('[data-sim-resumen]'),
+      piramide: document.querySelector('[data-sim-piramide]'),
+      salida: document.querySelector('[data-sim-salida]'),
+      leccion: document.querySelector('[data-sim-leccion]')
+    };
+    var PISOS = [
+      { id: 'humo', nombre: 'Humo', detalle: 'deploy/smoke.sh · 14 checks' },
+      { id: 'e2e', nombre: 'E2E', detalle: 'Playwright + axe-core · 14 escenarios' },
+      { id: 'it', nombre: 'Integración', detalle: 'Failsafe · 20 pruebas en 8 clases *IT · Oracle' },
+      { id: 'unit', nombre: 'Unitarias', detalle: 'Surefire · 104 pruebas en 15 clases *Test · sin Oracle' }
+    ];
+
+    var UNIT_OK = '[INFO] --- surefire:3.5.6:test (default-test) ---\n[INFO] Tests run: 104, Failures: 0, Errors: 0, Skipped: 0';
+    var IT_OK = '[INFO] --- failsafe:3.5.6:integration-test (default) ---\n' +
+      '[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.932 s -- in pe.edu.upeu.sales.integracion.FlujoVentaIT\n' +
+      '[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 -- in pe.edu.upeu.sales.integracion.ErroresHttpIT\n' +
+      '[INFO] Tests run: 1 SalesBackendApplicationIT | 5 VentaRepositoryReporteIT | 1 VentaAnularIT | 1 VentaRollbackIT | 4 AuthIntegracionIT | 1 ProductoEliminarIT\n' +
+      '[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0';
+
+    function valores() {
+      return {
+        cmd: fs.cmd.value, oracle: fs.oracle.checked, renombradas: fs.renombradas.checked,
+        pila: fs.pila.checked, backend: fs.backend.checked, grepq: fs.grepq.checked
+      };
+    }
+
+    function simular(v) {
+      var r = { pisos: {}, salida: '', nivel: 'ok', titulo: '', detalle: '', leccion: '', fuente: 'real' };
+      var maven = v.cmd === 'test' || v.cmd === 'verify' || v.cmd === 'una' || v.cmd === 'umbral';
+
+      if (maven && !v.renombradas) {
+        r.pisos.unit = v.oracle ? 'corre' : 'falla';
+        r.fuente = 'esperado';
+        r.salida = '# Como en la semana 13: SalesBackendApplicationTests, VentaAnularTest, VentaRollbackTest...\n' +
+          '# terminan en Test/Tests, así que Surefire (fase test) las toma junto con las unitarias.\n' +
+          (v.oracle
+            ? '# Con Oracle arriba pasarían, pero ./mvnw test ya no es "rápido y sin dependencias".'
+            : '# Sin Oracle, las clases que levantan el contexto no pueden conectarse a la base\n# y Surefire corta el build en la fase test: Failsafe y JaCoCo ni se ejecutan.');
+        r.nivel = v.oracle ? 'aviso' : 'error';
+        r.titulo = v.oracle ? 'Pasaría, pero mezclado' : 'BUILD FAILURE (esperado)';
+        r.detalle = 'Sin renombrar, el nombre decide que Surefire las corra.';
+        r.leccion = 'Por eso se renombraron las 6 con git mv: el nombre (*Test / *IT) decide qué plugin ejecuta cada clase y en qué fase. @Tag("integracion") queda como doble seguro.';
+        return r;
+      }
+
+      if (v.cmd === 'test') {
+        r.pisos.unit = 'corre';
+        r.salida = UNIT_OK + '\n[INFO] BUILD SUCCESS';
+        r.titulo = 'BUILD SUCCESS';
+        r.detalle = v.oracle ? 'Oracle está arriba, pero nadie lo usa.' : 'Sin Oracle y en verde: así debe ser.';
+        r.leccion = 'Surefire solo toma *Test y excluye @Tag("integracion"). Ni Failsafe ni el umbral de JaCoCo corren: están en la fase verify, que viene después de test.';
+        if (!v.oracle) r.fuente = 'esperado (la rama lo diseñó para esto)';
+        return r;
+      }
+
+      if (maven && !v.oracle) {
+        r.pisos.unit = 'corre'; r.pisos.it = 'falla';
+        r.fuente = 'esperado';
+        r.salida = UNIT_OK + '\n[INFO] --- failsafe:3.5.6:integration-test (default) ---\n# Las IT arrancan el contexto completo y no llegan a sales-oracle:1521.\n# Failsafe corre TODAS y el goal failsafe:verify marca el fallo al final.\n[INFO] BUILD FAILURE';
+        r.nivel = 'error';
+        r.titulo = 'BUILD FAILURE (esperado, no medido en la rama)';
+        r.detalle = 'Las 104 unitarias pasan; las 20 de integración necesitan Oracle.';
+        r.leccion = 'Levanta la base: docker compose -f compose-dev.yml up -d. Fíjate en que las unitarias igual pasaron: el fallo te dice exactamente qué piso necesita algo externo.';
+        return r;
+      }
+
+      if (v.cmd === 'verify') {
+        r.pisos.unit = 'corre'; r.pisos.it = 'corre';
+        r.salida = '[INFO] argLine set to -javaagent:…/org.jacoco.agent-0.8.13-runtime.jar=destfile=…/target/jacoco.exec,excludes=**/*MapperImpl.class\n' +
+          UNIT_OK + '\n' + IT_OK + '\n[INFO] --- jacoco:0.8.13:report (reporte) ---\n[INFO] --- jacoco:0.8.13:check (umbral) ---\n[INFO] All coverage checks have been met.\n[INFO] BUILD SUCCESS          (≈22 s)';
+        r.titulo = 'BUILD SUCCESS · 124 pruebas';
+        r.detalle = 'Cobertura: 85.8 % líneas, 60.3 % ramas (umbral 80 % / 55 %).';
+        r.leccion = 'Un solo jacoco.exec para Surefire y Failsafe: las IT suben la cobertura de líneas de 64.6 % a 85.8 %. El reporte queda en target/site/jacoco/index.html.';
+        return r;
+      }
+
+      if (v.cmd === 'una') {
+        r.pisos.unit = 'corre'; r.pisos.it = 'corre';
+        r.salida = UNIT_OK + '\n[INFO] --- failsafe:3.5.6:integration-test (default) ---\n[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0\n[INFO] All coverage checks have been met.\n[INFO] BUILD SUCCESS';
+        r.titulo = 'BUILD SUCCESS · 104 + 1';
+        r.detalle = '-Dit.test filtra Failsafe; Surefire corre completo.';
+        r.leccion = 'Útil mientras escribes una IT. En la rama pasó el umbral igual: FlujoVentaIT sola ya recorre buena parte de los services.';
+        return r;
+      }
+
+      if (v.cmd === 'umbral') {
+        r.pisos.unit = 'corre'; r.pisos.it = 'corre';
+        r.salida = UNIT_OK + '\n[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0\n[WARNING] Rule violated for bundle sales-backend: lines covered ratio is 0.85, but expected minimum is 0.90\n[INFO] BUILD FAILURE';
+        r.nivel = 'error';
+        r.titulo = 'BUILD FAILURE con 0 pruebas fallidas';
+        r.detalle = 'La regla de cobertura es una regla más del build.';
+        r.leccion = 'La propiedad jacoco.lineas.minimo del pom se puede pisar con -D. Así compruebas que el umbral funciona sin tocar el pom.';
+        return r;
+      }
+
+      if (v.cmd === 'e2e') {
+        if (!v.pila) {
+          r.pisos.e2e = 'falla'; r.fuente = 'esperado';
+          r.salida = 'Running 14 tests using 1 worker\n# Chrome no encuentra nada en http://localhost:8088: cada page.goto falla.';
+          r.nivel = 'error'; r.titulo = 'Falla (esperado, no medido)';
+          r.detalle = 'Las E2E no tienen mocks: necesitan la aplicación de verdad.';
+          r.leccion = 'Levanta la pila (cd deploy && docker compose up -d --build --wait) o usa ng serve con el backend de desarrollo y npm run e2e sin E2E_BASE_URL.';
+          return r;
+        }
+        if (!v.backend) {
+          r.pisos.e2e = 'falla'; r.fuente = 'esperado';
+          r.salida = 'Running 14 tests using 1 worker\n# nginx sirve la SPA, pero /api responde 503 JSON:\n# {"status":503,...,"message":"El servidor no está disponible en este momento. Intenta de nuevo en unos minutos."}\n# Los escenarios que inician sesión no pasan del login.';
+          r.nivel = 'error'; r.titulo = 'Falla (esperado, no medido)';
+          r.detalle = 'Sin backend no hay login.';
+          r.leccion = 'Antes de una suite E2E larga, corre la prueba de humo: en 2 s te dice si la pila está sana y te ahorras 14 fallos confusos.';
+          return r;
+        }
+        r.pisos.e2e = 'corre';
+        r.salida = 'Running 14 tests using 1 worker\n  ✓   1 e2e/accesibilidad.spec.ts:25:3 › Accesibilidad (axe-core) › login, también con el mensaje de error (1.8s)\n  ✓   5 e2e/accesibilidad.spec.ts:79:3 › Accesibilidad (axe-core) › teclado: "Saltar al contenido" y el foco va al contenido al cambiar de página (1.1s)\n  ✓   6 e2e/autenticacion.spec.ts:5:3 › Inicio y cierre de sesión › sin sesión, una ruta protegida lleva al login y luego vuelve a ella (1.2s)\n  ✓  12 e2e/permisos.spec.ts:26:3 › Acceso denegado por rol › una URL inexistente o con un id inválido muestra "Página no encontrada" (1.4s)\n  ✓  14 e2e/ventas.spec.ts:51:3 › Registrar ventas › pedir más que el stock muestra el 409 del backend y no registra nada (2.1s)\n  …\n  14 passed (22.9s)';
+        r.titulo = '14 passed (22.9 s)';
+        r.detalle = 'Con el Chrome instalado y workers: 1.';
+        r.leccion = 'Las E2E solo ejercitan su piso: no corren las unitarias ni las IT. Las ventas de prueba se anulan en afterEach, así el stock queda igual.';
+        return r;
+      }
+
+      if (v.cmd === 'smoke') {
+        if (!v.pila) {
+          r.pisos.humo = 'falla'; r.fuente = 'esperado';
+          r.salida = 'Prueba de humo contra http://localhost:8088\n[1] Contenedores\n  (sin docker compose en esta carpeta: se omiten 1 y 2)\n[3] Frontend\n  FALLA GET / -> 000\n…\n# curl no obtiene respuesta: CODIGO="000" en cada petición';
+          r.nivel = 'error'; r.titulo = 'Código de salida 1 (esperado, no medido)';
+          r.detalle = 'Sin contenedores, el script salta 1 y 2, y todo lo demás falla.';
+          r.leccion = 'El script nunca "explota": cuenta OK y FALLA y decide el código de salida al final con [ "$fallos" -eq 0 ].';
+          return r;
+        }
+        if (!v.backend) {
+          r.pisos.humo = 'falla';
+          r.salida = 'Prueba de humo contra http://localhost:8088\n[1] Contenedores\n  OK    oracle: healthy\n  OK    redis: healthy\n  FALLA backend: unhealthy\n  OK    frontend: healthy\n[2] Salud del backend (dentro de la red de compose)\n  FALLA readiness: sin respuesta\n[3] Frontend\n  OK    GET / -> 200 (index.html de la SPA)\n  OK    GET /ventas/1 -> 200 (fallback de la SPA)\n[4] La API exige token\n  FALLA sin token -> 503 {"timestamp":"2026-12-08T00:27:57+00:00","status":503,"error":"Service Unavailable","message":"El servidor no está disponible en este moment\n[5] Login y lecturas\n  FALLA login vendedor -> 503 {…}\n  FALLA GET /api/v1/productos -> 503\n  FALLA categorías -> 503\n[6] Venta de prueba y anulación\n  FALLA POST /api/v1/ventas -> 503 {…}\nResultado: 5 OK, 7 con falla\n$ echo $?\n1';
+          r.nivel = 'error'; r.titulo = 'Código de salida 1';
+          r.detalle = '5 OK (la SPA sigue servida), 7 con falla (la API no).';
+          r.leccion = 'La primera versión decía "backend: no existe" (docker compose ps sin --all no lista los detenidos) e imprimía la página HTML de nginx. Ahora: --all, corto() y el 503 JSON.';
+          return r;
+        }
+        r.pisos.humo = 'corre';
+        r.salida = 'Prueba de humo contra http://localhost:8088\n[1] Contenedores\n  OK    oracle: healthy\n  OK    redis: healthy\n  OK    backend: healthy\n  OK    frontend: healthy\n[2] Salud del backend (dentro de la red de compose)\n  OK    readiness: {"status":"UP"}\n[3] Frontend\n  OK    GET / -> 200 (index.html de la SPA)\n  OK    GET /ventas/1 -> 200 (fallback de la SPA)\n[4] La API exige token\n  OK    GET /api/v1/productos sin token -> 401 JSON\n[5] Login y lecturas\n  OK    login vendedor -> 200 (token de 688 caracteres)\n  OK    GET /api/v1/productos -> 200 (8 productos)\n  OK    GET /api/v1/categorias -> 200\n[6] Venta de prueba y anulación\n  OK    POST /api/v1/ventas -> 201 (venta N.º 13, stock antes: 116)\n  OK    PATCH /api/v1/ventas/13/anular -> 200 ANULADA\n  OK    stock del producto 1 repuesto (116)\nResultado: 14 OK, 0 con falla\n$ echo $?\n0';
+        r.titulo = '14 OK · código de salida 0';
+        r.detalle = 'En unos 2 segundos.';
+        r.leccion = 'La venta de prueba se anula y el stock queda igual; la venta ANULADA queda como rastro. Con SMOKE_VENTA=0 solo hace lecturas.';
+        return r;
+      }
+
+      // CI: job backend
+      if (v.grepq) {
+        r.pisos.unit = 'omitida'; r.pisos.it = 'omitida';
+        r.salida = '== services.oracle\n== Esperar a que Oracle termine de crear SALES_APP\n# 60 intentos x 5 s: el if nunca entra aunque el log dice "DATABASE IS READY TO USE!"\n# (en la simulación de la rama: 5 min 28 s sin "Oracle listo")\nOracle no terminó de iniciar\nError: Process completed with exit code 1.   # así lo vería GitHub (no ejecutado allí)';
+        r.nivel = 'error';
+        r.titulo = 'El job falla antes de compilar';
+        r.detalle = 'grep -q + pipefail: SIGPIPE (141) en docker logs.';
+        r.leccion = 'grep -q sale al primer match y cierra el pipe; docker logs muere con SIGPIPE y pipefail marca el pipe como fallido. Con grep "..." >/dev/null, grep lee todo y nadie muere. Desmarca la casilla para verlo pasar.';
+        return r;
+      }
+      r.pisos.unit = 'corre'; r.pisos.it = 'corre';
+      r.fuente = 'real (simulación local del job; en GitHub no se ejecutó)';
+      r.salida = '== Esperar a que Oracle termine de crear SALES_APP\nOracle listo (10s)\n== Crear tablas y datos de ejemplo\n== db/01_catalogo.sql\nCommit complete.\n== db/02_producto_categoria.sql\nCommit complete.\n== db/03_ventas.sql\nCommit complete.\n== db/04_ventas_ejemplo.sql\nCommit complete.\n== db/05_seguridad.sql\nCommit complete.\n== db/06_ventas_vendedor.sql\nCommit complete.\n== ./mvnw -B -ntp verify (Oracle del CI en 1522)\n[INFO] Tests run: 104, Failures: 0, Errors: 0, Skipped: 0\n[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0\n[INFO] All coverage checks have been met.\n[INFO] BUILD SUCCESS\n[INFO] Total time:  22.309 s';
+      r.titulo = 'Job backend en verde (simulado)';
+      r.detalle = 'El Oracle del CI es un service container: no depende del de tu PC.';
+      r.leccion = 'Quedó sin verificar en GitHub: ${{ job.services.oracle.id }}, la caché de setup-java, upload-artifact y la red del runner hacia el service. Tu primera ejecución real es parte de la evidencia.';
+      return r;
+    }
+
+    function pintarSim() {
+      var v = valores();
+      fs.backend.disabled = !fs.pila.checked;
+      var r = simular(v);
+      var clase = r.nivel === 'ok' ? 'ok' : r.nivel === 'aviso' ? 'aviso' : 'error';
+      var icono = r.nivel === 'ok' ? '✅' : r.nivel === 'aviso' ? '⚠️' : '⛔';
+      sim.resumen.innerHTML = '<div class="estado ' + clase + '"><span class="icono" aria-hidden="true">' + icono + '</span><div><strong>' + esc(r.titulo) + '</strong>' + esc(r.detalle) + ' <em>(' + esc(r.fuente) + ')</em></div></div>';
+      sim.piramide.innerHTML = PISOS.map(function (p) {
+        var e = r.pisos[p.id];
+        var clase = e === 'corre' ? 'corre' : e === 'falla' ? 'falla' : e === 'omitida' ? 'duda' : '';
+        var texto = e === 'corre' ? 'se ejecuta' : e === 'falla' ? 'se ejecuta y falla' : e === 'omitida' ? 'no llega a ejecutarse' : 'no se ejecuta';
+        return '<li class="' + clase + '"><strong>' + esc(p.nombre) + ' · ' + texto + '</strong>' + esc(p.detalle) + '</li>';
+      }).join('');
+      sim.salida.textContent = r.salida;
+      sim.leccion.textContent = '💡 ' + r.leccion;
+    }
+
+    fs.addEventListener('change', pintarSim);
+    pintarSim();
+
+    // =====================================================================
+    // 4. Quiz
+    // =====================================================================
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: 'Apagas <code>sales-oracle</code> y ejecutas <code>./mvnw test</code> en la rama <code>semana-14</code>. ¿Qué pasa?',
+          opciones: ['Fallan todas: Spring Boot necesita la base para arrancar', 'Pasan las 104 unitarias: Surefire solo toma <code>*Test</code> y excluye <code>@Tag("integracion")</code>', 'Pasan las 124, porque JaCoCo simula la base', 'Se saltan todas las pruebas'], correcta: 1,
+          explicacion: 'Las 6 clases que necesitaban Oracle se renombraron a <code>*IT</code>: las ejecuta Failsafe en <code>verify</code>, no Surefire en <code>test</code>. Por eso <code>./mvnw test</code> ya no depende de la base.' },
+        { texto: '¿Por qué <code>FlujoVentaIT</code> limpia en <code>@AfterEach</code> con <code>JdbcTemplate</code> en lugar de usar <code>@Transactional</code>?',
+          opciones: ['Porque <code>@Transactional</code> no existe en JUnit 5', 'Porque con <code>RANDOM_PORT</code> el servidor atiende en otro hilo con su propia transacción: el rollback de la prueba no le alcanza', 'Porque Oracle no permite rollback', 'Porque así la prueba es más rápida'], correcta: 1,
+          explicacion: 'Con HTTP real, la prueba y Tomcat son hilos distintos. Lo que la API guardó ya hizo commit. Por eso se anotan los ids creados y se borran, primero detalles y ventas (FK) y luego el producto.' },
+        { texto: '<code>./mvnw verify -Djacoco.lineas.minimo=0.90</code> muestra <code>Tests run: 104, Failures: 0</code> y <code>Tests run: 20, Failures: 0</code>. ¿Cómo termina?',
+          opciones: ['<code>BUILD SUCCESS</code>: ninguna prueba falló', '<code>BUILD FAILURE</code>: <code>lines covered ratio is 0.85, but expected minimum is 0.90</code>', 'JaCoCo ignora el parámetro', 'Se vuelven a correr las pruebas hasta llegar al 90 %'], correcta: 1,
+          explicacion: 'El <code>check</code> de JaCoCo es un paso más de <code>verify</code>. Hacerlo fallar a propósito es la forma de comprobar que el umbral funciona.' },
+        { texto: 'En el CI, <code>docker logs ... | grep -q "DATABASE IS READY TO USE"</code> con <code>pipefail</code> nunca entra al <code>if</code>, aunque el mensaje está en el log. ¿Por qué?',
+          opciones: ['El mensaje lleva un signo de exclamación al final', '<code>grep -q</code> sale al primer match, <code>docker logs</code> muere con SIGPIPE (141) y <code>pipefail</code> marca todo el pipe como fallido', 'Docker no permite leer logs de un service container', 'Oracle borra su log al terminar de arrancar'], correcta: 1,
+          explicacion: 'Con <code>grep "..." &gt;/dev/null</code> el <code>grep</code> lee todo y nadie muere. En la simulación, la versión con <code>-q</code> agotó 60 intentos (5 min 28 s); la corregida dijo <code>Oracle listo (10s)</code>.' },
+        { texto: 'Playwright responde <code>strict mode violation: getByText(\'Valeria Vendedora\') resolved to 2 elements</code>. ¿Qué haces?',
+          opciones: ['Agregar <code>workers: 2</code>', 'Usar un localizador que apunte a un solo elemento: <code>{ exact: true }</code> o <code>getByRole(\'heading\', ...)</code>', 'Agregar un <code>waitForTimeout(3000)</code>', 'Desactivar el modo estricto'], correcta: 1,
+          explicacion: 'El nombre aparecía en la barra y en el <code>h1</code> "Bienvenido, Valeria Vendedora". <code>getByText</code> busca por "contiene" y sin distinguir mayúsculas: también encontraba el snackbar "Venta N.º 135 registrada." al buscar <code>REGISTRADA</code>.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>

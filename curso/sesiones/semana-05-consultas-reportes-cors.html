@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 5 · Consultas, reportes REST y CORS · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Semana 5 · Consultas, reportes REST y CORS</h1>
+<!-- gen:encabezado -->
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th align="center">Semana</th>
+<th>Fecha</th>
+<th>Rama de inicio</th>
+<th>Rama de llegada</th>
+<th>Tiempo total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Backend REST empresarial</td>
+<td align="center">5 de 16</td>
+<td>12-04-2027</td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-04"><code>semana-04</code></a></td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-05"><code>semana-05</code></a></td>
+<td>4 h (2 h teoría + 2 h práctica) + 1.5 h autónomas</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:encabezado -->
+<!-- gen:meditacion -->
+<h2>🙏 Meditación (3–5 min) · Conocer el estado del rebaño</h2>
+<blockquote>
+<p><strong>Proverbios 27:23 (RVR1960).</strong> «Sé diligente en conocer el estado de tus ovejas, y mira con cuidado por tus rebaños;»</p>
+</blockquote>
+<p>El pastor sabio no administra a ciegas. Cuenta sus ovejas, sabe cuáles están enfermas, cuáles se alejaron y cuáles necesitan atención. Ese conocimiento no es control frío: es cuidado.</p>
+<p>Esta semana construyes consultas y reportes: filtros, totales, agrupaciones. Un reporte bien hecho le permite a quien administra un negocio &quot;conocer el estado de su rebaño&quot;: qué se vende, qué falta, dónde hay problemas. Detrás de cada número hay personas: clientes, trabajadores, familias que dependen de ese negocio. Un reporte inexacto lleva a malas decisiones que afectan a gente real.</p>
+<p>La Biblia presenta a las personas como mayordomos de lo que Dios les confía. Llevar cuentas claras y mirar con cuidado los datos es parte de esa mayordomía. Y también aplica a ti: ¿conoces el estado de tus propios &quot;rebaños&quot;: tu tiempo, tu salud, tus estudios, tus relaciones?</p>
+<p><strong>Para dialogar:</strong> Si tuvieras un &quot;reporte&quot; honesto de cómo usaste tu tiempo la semana pasada, ¿qué decisiones tomarías?</p>
+<p><strong>Para esta semana:</strong> Al probar cada reporte, calcula a mano un resultado y compáralo con lo que devuelve la API.</p>
+<p><sub>Esta meditación forma parte de las <a href="/271-LP2-corp-sales/curso/meditaciones.html">16 meditaciones del curso</a>.</sub></p>
+<!-- /gen:meditacion -->
+<h2>🎯 Meta de hoy</h2>
+<p>Hasta la semana 4 tu backend aprendió a <strong>guardar</strong> bien: productos, categorías y ventas con su detalle, todo dentro de transacciones. Esta es una semana de <strong>lectura</strong>: vas a <strong>consultar bien</strong> lo que ya se guarda y a <strong>abrir la API</strong> a una aplicación web que vive en otro origen.</p>
+<p>Al terminar vas a tener:</p>
+<ul>
+<li><code>GET /api/v1/productos</code> <strong>paginado, ordenado y con búsqueda</strong>: <code>?page=0&amp;size=5&amp;sort=precio,desc</code>, <code>?q=agua</code>, <code>?categoriaId=2</code>. La respuesta es un contrato propio y plano, <strong><code>PaginaResponse&lt;T&gt;</code></strong>, y no el <code>Page</code> de Spring Data (vas a ver el <code>WARN</code> que explica por qué).</li>
+<li><code>GET /api/v1/productos/stock-bajo?umbral=40</code> con una consulta <strong>JPQL</strong> escrita a mano (<code>@Query</code> + <code>JOIN FETCH</code>).</li>
+<li>Ventas filtradas por <strong>rango de fechas</strong> y <strong>estado</strong>, un <strong>reporte</strong> (<code>/api/v1/ventas/reporte</code>) con total vendido, cantidad y ticket promedio, y un <strong>ranking</strong> de productos más vendidos (<code>/api/v1/ventas/top-productos</code>), calculados por Oracle con <code>COUNT</code>, <code>SUM</code>, <code>GROUP BY</code> y <strong>constructor expressions</strong> (<code>SELECT new ...VentaAgregado(...)</code>).</li>
+<li>Parámetros mal enviados que responden <strong><code>400</code> con un mensaje claro</strong>: fecha mal formada, estado desconocido, <code>desde</code> posterior a <code>hasta</code>, <code>sort</code> por un campo que no existe, <code>limite</code> fuera de rango.</li>
+<li><strong>CORS</strong> configurado para el frontend de Angular (<code>http://localhost:4200</code>): el <em>preflight</em> <code>OPTIONS</code> permitido responde <code>200</code> con sus cabeceras <code>Access-Control-*</code>, y el de un origen extraño responde <strong><code>403 Invalid CORS request</code></strong>.</li>
+</ul>
+<p>Partes de la rama <code>semana-04</code> y llegas a la rama <code>semana-05</code>.</p>
+<blockquote>
+<p>[!WARNING]
+<strong>Hoy cambia un contrato.</strong> <code>GET /api/v1/productos</code> deja de devolver una lista <code>[...]</code> y pasa a devolver una página <code>{&quot;content&quot;:[...],&quot;page&quot;:0,...}</code>. Si algún cliente (tu colección de Postman, un script) leía la lista directamente, hay que actualizarlo. En un sistema en producción esto pediría <code>/api/v2</code>; aquí todavía no hay clientes reales y el único consumidor será el Angular de la semana 7.</p>
+</blockquote>
+<h2>🔥 Reto de arranque</h2>
+<p>El gerente te escribe: <em>&quot;¿Cuánto vendimos en noviembre y cuál fue el ticket promedio?&quot;</em>. Estas son las ventas de noviembre y diciembre que hay en la base (las cargarás hoy con <code>db/04_ventas_ejemplo.sql</code>):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">ID  FECHA                ESTADO      TOTAL
+ 1  2026-11-03 09:15     REGISTRADA  22.80
+ 2  2026-11-10 17:40     REGISTRADA  91.20
+ 3  2026-11-18 11:05     ANULADA     37.80
+ 4  2026-11-25 19:30     REGISTRADA  58.80
+ 5  2026-12-01 08:50     REGISTRADA  42.40
+ 6  2026-12-05 16:20     REGISTRADA  44.70
+</code></pre></div></div>
+<p>Piensa en parejas durante 3 minutos:</p>
+<ol>
+<li>¿Qué ventas entran en &quot;noviembre&quot;? ¿La <strong>3</strong> debe sumar? Calcula el total y el ticket promedio.</li>
+<li>Un compañero escribe el filtro como <code>WHERE FECHA &gt;= '2026-11-01 00:00' AND FECHA &lt;= '2026-11-30 00:00'</code>. ¿Qué venta de noviembre se le escapa si hubiera una el 30 a las 19:30?</li>
+<li>¿Ese cálculo lo debería hacer <strong>Java</strong> (trayendo todas las ventas) u <strong>Oracle</strong> (devolviendo una sola fila)? ¿Qué pasa cuando haya 200 000 ventas?</li>
+</ol>
+<blockquote>
+<p>[!NOTE]
+En el Bloque E vas a pedir exactamente este reporte y la respuesta real será <code>&quot;cantidadVentas&quot;:3,&quot;totalVendido&quot;:172.8,&quot;ticketPromedio&quot;:57.60</code>. La venta anulada <strong>no</strong> cuenta y el día 30 se incluye <strong>completo</strong> gracias a un rango medio abierto (<code>fecha &lt; 2026-12-01 00:00</code>).</p>
+</blockquote>
+<h2>🗺️ Ruta de la sesión</h2>
+<!-- gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th align="center">Duración</th>
+<th align="center">Reloj</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reto de arranque</td>
+<td align="center">10 min</td>
+<td align="center">0:00 – 0:10</td>
+</tr>
+<tr>
+<td>Teoría en corto + explicación interactiva</td>
+<td align="center">70 min</td>
+<td align="center">0:10 – 1:20</td>
+</tr>
+<tr>
+<td>Práctica guiada paso a paso</td>
+<td align="center">105 min</td>
+<td align="center">1:20 – 3:05</td>
+</tr>
+<tr>
+<td>Retos por niveles</td>
+<td align="center">35 min</td>
+<td align="center">3:05 – 3:40</td>
+</tr>
+<tr>
+<td>Autoevaluación y cierre</td>
+<td align="center">20 min</td>
+<td align="center">3:40 – 4:00</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:ruta -->
+<h2>📚 Teoría en corto</h2>
+<p><strong>Nunca devuelvas &quot;todo&quot;.</strong> Hoy hay 8 productos; en un minimarket real hay miles. Una lista completa es lenta para Oracle, pesada para la red y para el navegador. <strong>Paginar</strong> es pedir un trozo: la página <code>page</code> (empieza en <strong>0</strong>) de tamaño <code>size</code>, en un orden <code>sort</code>. Spring Data lo resuelve con un solo parámetro, <code>Pageable</code>, que Spring MVC arma solo a partir de la URL:</p>
+<table>
+<thead>
+<tr>
+<th>URL</th>
+<th><code>Pageable</code> que llega al controlador</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/api/v1/productos</code></td>
+<td><code>page=0, size=10, sort=id</code> (lo dice <code>@PageableDefault(size = 10, sort = &quot;id&quot;)</code>)</td>
+</tr>
+<tr>
+<td><code>?page=1&amp;size=5&amp;sort=precio,desc</code></td>
+<td>página 1 de 5, por precio descendente</td>
+</tr>
+<tr>
+<td><code>?sort=categoria.nombre,asc&amp;sort=precio,desc&amp;size=3</code></td>
+<td>varios criterios, incluso un atributo de la relación</td>
+</tr>
+<tr>
+<td><code>?size=1000</code></td>
+<td><code>size=50</code>: lo recorta <code>spring.data.web.pageable.max-page-size: 50</code></td>
+</tr>
+</tbody>
+</table>
+<p>Con un <code>Pageable</code>, Spring Data ejecuta <strong>dos</strong> SQL: la página (<code>order by ... offset ? rows fetch first ? rows only</code>) y un <code>select count(...)</code> para saber el total. Si la página viene <strong>incompleta</strong> (pediste 5 y llegaron 3), ya conoce el total y <strong>se salta el <code>COUNT</code></strong>.</p>
+<p><strong>¿Por qué no devolver el <code>Page&lt;T&gt;</code> tal cual?</strong> Porque Spring Data mismo te lo desaconseja. Al devolver un <code>PageImpl</code> desde un controlador, en Spring Boot 4 aparece este <code>WARN</code> real:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">WARN  o.s.d.w.c.SpringDataJackson3Configuration$PageModule$WarningLoggingModifier - Serializing PageImpl instances as-is is not supported, meaning that there is no guarantee about the stability of the resulting JSON structure!
+	For a stable JSON structure, please use Spring Data's PagedModel (globally via @EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO))
+</code></pre></div></div>
+<p>Y el JSON trae ruido interno (<code>pageable</code>, <code>sort{empty,sorted,unsorted}</code>, <code>numberOfElements</code>, <code>empty</code>...). Las opciones:</p>
+<table>
+<thead>
+<tr>
+<th>Opción</th>
+<th>JSON</th>
+<th>Por qué sí / por qué no</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Page&lt;T&gt;</code> directo</td>
+<td>plano pero con ruido interno</td>
+<td>❌ Spring Data no garantiza su estructura (el <code>WARN</code>)</td>
+</tr>
+<tr>
+<td><code>PagedModel</code> (<code>@EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO)</code>)</td>
+<td><code>{&quot;content&quot;:[...],&quot;page&quot;:{&quot;size&quot;,&quot;number&quot;,&quot;totalElements&quot;,&quot;totalPages&quot;}}</code></td>
+<td>✅ estable, pero anida los totales y es una configuración global &quot;mágica&quot;</td>
+</tr>
+<tr>
+<td><strong><code>PaginaResponse&lt;T&gt;</code> propio</strong> (lo que usamos)</td>
+<td><code>{&quot;content&quot;:[...],&quot;page&quot;,&quot;size&quot;,&quot;totalElements&quot;,&quot;totalPages&quot;,&quot;first&quot;,&quot;last&quot;}</code></td>
+<td>✅ explícito, plano, aparece tal cual en Swagger y <strong>el contrato lo decide el equipo</strong></td>
+</tr>
+</tbody>
+</table>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">record</span> <span class="nc">PaginaResponse</span><span class="o">&lt;</span><span class="no">T</span><span class="o">&gt;(</span><span class="nc">List</span><span class="o">&lt;</span><span class="no">T</span><span class="o">&gt;</span> <span class="n">content</span><span class="o">,</span> <span class="kt">int</span> <span class="n">page</span><span class="o">,</span> <span class="kt">int</span> <span class="n">size</span><span class="o">,</span> <span class="kt">long</span> <span class="n">totalElements</span><span class="o">,</span> <span class="kt">int</span> <span class="n">totalPages</span><span class="o">,</span>
+                                <span class="kt">boolean</span> <span class="n">first</span><span class="o">,</span> <span class="kt">boolean</span> <span class="n">last</span><span class="o">)</span> <span class="o">{</span>
+    <span class="kd">public</span> <span class="kd">static</span> <span class="o">&lt;</span><span class="no">T</span><span class="o">&gt;</span> <span class="nc">PaginaResponse</span><span class="o">&lt;</span><span class="no">T</span><span class="o">&gt;</span> <span class="nf">de</span><span class="o">(</span><span class="nc">Page</span><span class="o">&lt;</span><span class="no">T</span><span class="o">&gt;</span> <span class="n">pagina</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">return</span> <span class="k">new</span> <span class="nc">PaginaResponse</span><span class="o">&lt;&gt;(</span><span class="n">pagina</span><span class="o">.</span><span class="na">getContent</span><span class="o">(),</span> <span class="n">pagina</span><span class="o">.</span><span class="na">getNumber</span><span class="o">(),</span> <span class="n">pagina</span><span class="o">.</span><span class="na">getSize</span><span class="o">(),</span>
+                <span class="n">pagina</span><span class="o">.</span><span class="na">getTotalElements</span><span class="o">(),</span> <span class="n">pagina</span><span class="o">.</span><span class="na">getTotalPages</span><span class="o">(),</span> <span class="n">pagina</span><span class="o">.</span><span class="na">isFirst</span><span class="o">(),</span> <span class="n">pagina</span><span class="o">.</span><span class="na">isLast</span><span class="o">());</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p><strong>Buscar sin escribir SQL.</strong> Un método derivado como <code>findByNombreContainingIgnoreCase(String nombre, Pageable pageable)</code> se traduce en <code>where upper(p1_0.nombre) like upper(?) escape '\'</code>; Spring Data agrega los <code>%</code> por ti. Si <code>q</code> viene vacío o con espacios, el servicio lo trata como &quot;sin filtro&quot; (<code>StringUtils.hasText(q)</code>).</p>
+<p><strong>JPQL: consultas sobre entidades, no sobre tablas.</strong> Cuando el nombre del método se vuelve ilegible, escribes la consulta con <code>@Query</code>. JPQL habla de <strong>clases y atributos</strong> (<code>Producto p</code>, <code>p.stock</code>, <code>p.categoria</code>), y Hibernate la traduce al SQL de Oracle:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Query</span><span class="o">(</span><span class="sh">"""
+        SELECT p FROM Producto p JOIN FETCH p.categoria
+        WHERE p.stock &lt;= :umbral
+        ORDER BY p.stock ASC, p.nombre ASC
+        """</span><span class="o">)</span>
+<span class="nc">List</span><span class="o">&lt;</span><span class="nc">Producto</span><span class="o">&gt;</span> <span class="nf">buscarStockBajo</span><span class="o">(</span><span class="nd">@Param</span><span class="o">(</span><span class="s">"umbral"</span><span class="o">)</span> <span class="kt">int</span> <span class="n">umbral</span><span class="o">);</span>
+</code></pre></div></div>
+<p><code>JOIN FETCH</code> cumple el papel del <code>@EntityGraph</code>: trae la categoría en el mismo <code>SELECT</code> (sin N+1).</p>
+<p><strong>Filtros opcionales y rangos de fechas.</strong> <code>(:estado IS NULL OR v.estado = :estado)</code> hace que un parámetro <code>null</code> <strong>no filtre</strong>. Las fechas se reciben como días (<code>LocalDate</code>, <code>yyyy-MM-dd</code>) y el servicio las convierte en un rango <strong>medio abierto</strong> <code>[desde 00:00, hasta + 1 día 00:00)</code>: así entra todo el último día, hasta las 23:59:59.</p>
+<p><strong>Reportes: que Oracle haga la cuenta.</strong> Para un reporte no necesitas las entidades completas, solo unos números. Una <strong>constructor expression</strong> le pide a Hibernate que construya un DTO con el resultado de la consulta:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Query</span><span class="o">(</span><span class="sh">"""
+        SELECT new pe.edu.upeu.sales.ventas.venta.dto.VentaAgregado(COUNT(v), COALESCE(SUM(v.total), 0))
+        FROM Venta v
+        WHERE v.estado = :estado AND v.fecha &gt;= :desde AND v.fecha &lt; :hasta
+        """</span><span class="o">)</span>
+<span class="nc">VentaAgregado</span> <span class="nf">agregar</span><span class="o">(</span><span class="nd">@Param</span><span class="o">(</span><span class="s">"estado"</span><span class="o">)</span> <span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">,</span>
+                      <span class="nd">@Param</span><span class="o">(</span><span class="s">"desde"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">desde</span><span class="o">,</span>
+                      <span class="nd">@Param</span><span class="o">(</span><span class="s">"hasta"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">hasta</span><span class="o">);</span>
+</code></pre></div></div>
+<p>Oracle devuelve <strong>una sola fila</strong> (<code>select count(v1_0.id), coalesce(sum(v1_0.total), 0) from ventas v1_0 where ...</code>) y Hibernate llama a <code>new VentaAgregado(long, BigDecimal)</code>. Reglas que hay que respetar:</p>
+<table>
+<thead>
+<tr>
+<th>En la consulta</th>
+<th>Tipo Java que llega</th>
+<th>Consecuencia</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>COUNT(...)</code></td>
+<td><code>Long</code></td>
+<td>el constructor recibe <code>long</code>, <strong>no</strong> <code>int</code></td>
+</tr>
+<tr>
+<td><code>SUM</code> de un <code>Integer</code> (<code>d.cantidad</code>)</td>
+<td><code>Long</code></td>
+<td><code>ProductoVendido.cantidadVendida</code> es <code>Long</code></td>
+</tr>
+<tr>
+<td><code>SUM</code> de un <code>BigDecimal</code> (<code>v.total</code>)</td>
+<td><code>BigDecimal</code></td>
+<td><code>COALESCE(..., 0)</code> evita <code>null</code> si no hay filas</td>
+</tr>
+<tr>
+<td><code>SIZE(v.detalles)</code></td>
+<td><code>Integer</code></td>
+<td>Hibernate lo traduce a una subconsulta <code>count(*)</code></td>
+</tr>
+<tr>
+<td><code>new ...</code></td>
+<td>nombre <strong>completo</strong> de la clase</td>
+<td>con paquete; si no coincide un constructor, la app <strong>no arranca</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Con <code>GROUP BY</code> obtienes <strong>una fila por grupo</strong>: el ranking agrupa las líneas por producto y suma unidades y montos. Para &quot;los 5 primeros&quot; se pasa <code>PageRequest.of(0, limite)</code>: como el método devuelve <code>List</code> (no <code>Page</code>), solo se aplica <code>fetch first ? rows only</code>, sin <code>COUNT</code>.</p>
+<p><strong>Parámetros inválidos = <code>400</code>, siempre con el mismo formato.</strong> El manejador global gana cuatro handlers nuevos y mejora uno:</p>
+<table>
+<thead>
+<tr>
+<th>Situación</th>
+<th>Excepción</th>
+<th>Mensaje real</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Falta un parámetro obligatorio</td>
+<td><code>MissingServletRequestParameterException</code></td>
+<td><code>Falta el parámetro obligatorio 'hasta'</code></td>
+</tr>
+<tr>
+<td><code>@Min</code>, <code>@Max</code>, <code>@PositiveOrZero</code> sobre un parámetro</td>
+<td><code>HandlerMethodValidationException</code></td>
+<td><code>Error de validación en los parámetros</code> + <code>errores</code></td>
+</tr>
+<tr>
+<td><code>desde</code> posterior a <code>hasta</code> (regla del servicio)</td>
+<td><code>SolicitudInvalidaException</code> (nueva)</td>
+<td><code>La fecha 'desde' (...) no puede ser posterior a la fecha 'hasta' (...)</code></td>
+</tr>
+<tr>
+<td><code>sort</code> por un campo que no existe</td>
+<td><code>PropertyReferenceException</code></td>
+<td><code>No se puede ordenar ni filtrar por 'precioo'</code></td>
+</tr>
+<tr>
+<td>Fecha o enum mal escritos</td>
+<td><code>MethodArgumentTypeMismatchException</code></td>
+<td><code>... (formato esperado: yyyy-MM-dd)</code> / <code>... (valores permitidos: [REGISTRADA, ANULADA])</code></td>
+</tr>
+</tbody>
+</table>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart LR
+    R["GET con parámetros"] --&gt; CV{"¿Se pudo convertir&lt;br/&gt;cada parámetro?"}
+    CV --&gt;|"no: fecha, enum, número"| E1["MethodArgumentTypeMismatchException"]
+    CV --&gt;|"falta uno obligatorio"| E2["MissingServletRequestParameterException"]
+    CV --&gt;|"sí"| VA{"¿Cumple @Min, @Max,&lt;br/&gt;@PositiveOrZero?"}
+    VA --&gt;|"no"| E3["HandlerMethodValidationException"]
+    VA --&gt;|"sí"| SV["Servicio"]
+    SV --&gt;|"desde posterior a hasta"| E4["SolicitudInvalidaException"]
+    SV --&gt;|"sort desconocido"| E5["PropertyReferenceException"]
+    SV --&gt;|"todo bien"| OK["200 OK"]
+    E1 &amp; E2 &amp; E3 &amp; E4 &amp; E5 --&gt; GH["GlobalExceptionHandler&lt;br/&gt;400 + mensaje claro"]
+</code></pre></div></div>
+<p><strong>CORS: el navegador protege al usuario.</strong> Un <strong>origen</strong> es <em>esquema + host + puerto</em>: <code>http://localhost:4200</code> (Angular) y <code>http://localhost:8080</code> (tu API) son <strong>orígenes distintos</strong>. Por la <em>política del mismo origen</em>, el navegador no deja que el JavaScript de una página lea respuestas de otro origen, salvo que ese otro origen lo autorice con cabeceras <code>Access-Control-*</code>. Eso es <strong>CORS</strong> (<em>Cross-Origin Resource Sharing</em>).</p>
+<ul>
+<li>Para un <code>POST</code> con <code>Content-Type: application/json</code> (o un <code>PUT</code>, <code>DELETE</code>...), el navegador primero envía un <strong>preflight</strong>: un <code>OPTIONS</code> con <code>Origin</code>, <code>Access-Control-Request-Method</code> y <code>Access-Control-Request-Headers</code>. Solo si la respuesta lo autoriza, envía la petición real.</li>
+<li>Spring MVC responde el preflight <strong>sin llegar a tu controlador</strong>. Si el origen o el método no están permitidos, responde <strong><code>403</code></strong> con el cuerpo de texto <code>Invalid CORS request</code> (lo escribe <code>DefaultCorsProcessor</code>; no pasa por <code>GlobalExceptionHandler</code>).</li>
+<li><strong>CORS no es seguridad del servidor.</strong> <code>curl</code>, Postman u otro backend no envían <code>Origin</code> y CORS <strong>no aplica</strong>. CORS evita que una página maliciosa use el navegador de tu usuario contra tu API. La autenticación (JWT) llega en la semana 10.</li>
+</ul>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Configuration</span>
+<span class="kd">public</span> <span class="kd">class</span> <span class="nc">CorsConfig</span> <span class="kd">implements</span> <span class="nc">WebMvcConfigurer</span> <span class="o">{</span>
+
+    <span class="nd">@Value</span><span class="o">(</span><span class="s">"${sales.cors.allowed-origins:http://localhost:4200}"</span><span class="o">)</span>
+    <span class="kd">private</span> <span class="nc">String</span><span class="o">[]</span> <span class="n">allowedOrigins</span><span class="o">;</span>
+
+    <span class="nd">@Override</span>
+    <span class="kd">public</span> <span class="kt">void</span> <span class="nf">addCorsMappings</span><span class="o">(</span><span class="nc">CorsRegistry</span> <span class="n">registry</span><span class="o">)</span> <span class="o">{</span>
+        <span class="n">registry</span><span class="o">.</span><span class="na">addMapping</span><span class="o">(</span><span class="s">"/api/**"</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">allowedOrigins</span><span class="o">(</span><span class="n">allowedOrigins</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">allowedMethods</span><span class="o">(</span><span class="s">"GET"</span><span class="o">,</span> <span class="s">"POST"</span><span class="o">,</span> <span class="s">"PUT"</span><span class="o">,</span> <span class="s">"PATCH"</span><span class="o">,</span> <span class="s">"DELETE"</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">allowedHeaders</span><span class="o">(</span><span class="s">"*"</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">exposedHeaders</span><span class="o">(</span><span class="s">"X-Trace-ID"</span><span class="o">)</span>
+                <span class="o">.</span><span class="na">maxAge</span><span class="o">(</span><span class="mi">3600</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Así queda el código que construyes hoy:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    class PaginaResponse~T~ {
+        &lt;&lt;record&gt;&gt;
+        +List~T~ content
+        +int page
+        +int size
+        +long totalElements
+        +int totalPages
+        +boolean first
+        +boolean last
+        +de(Page~T~ pagina)$ PaginaResponse~T~
+    }
+    class ProductoController {
+        &lt;&lt;RestController&gt;&gt;
+        +listar(String q, Long categoriaId, Pageable pageable) PaginaResponse~ProductoResponse~
+        +stockBajo(int umbral) List~ProductoResponse~
+    }
+    class ProductoService {
+        &lt;&lt;interface&gt;&gt;
+        +buscar(String q, Long categoriaId, Pageable pageable) PaginaResponse~ProductoResponse~
+        +listarStockBajo(int umbral) List~ProductoResponse~
+    }
+    class ProductoRepository {
+        &lt;&lt;interface&gt;&gt;
+        +findAll(Pageable pageable) Page~Producto~
+        +findByCategoriaId(Long categoriaId, Pageable pageable) Page~Producto~
+        +findByNombreContainingIgnoreCase(String nombre, Pageable pageable) Page~Producto~
+        +findByCategoriaIdAndNombreContainingIgnoreCase(Long categoriaId, String nombre, Pageable pageable) Page~Producto~
+        +buscarStockBajo(int umbral) List~Producto~
+    }
+    class VentaController {
+        &lt;&lt;RestController&gt;&gt;
+        +listar(EstadoVenta estado, LocalDate desde, LocalDate hasta) List~VentaResponse~
+        +reporte(LocalDate desde, LocalDate hasta) VentaReporte
+        +topProductos(LocalDate desde, LocalDate hasta, int limite) List~ProductoVendido~
+    }
+    class VentaService {
+        &lt;&lt;interface&gt;&gt;
+        +buscar(EstadoVenta estado, LocalDate desde, LocalDate hasta) List~VentaResponse~
+        +reporte(LocalDate desde, LocalDate hasta) VentaReporte
+        +topProductos(LocalDate desde, LocalDate hasta, int limite) List~ProductoVendido~
+    }
+    class VentaServiceImpl {
+        &lt;&lt;Service&gt;&gt;
+        -validarRango(LocalDate desde, LocalDate hasta)$ void
+        -inicioDe(LocalDate desde)$ LocalDateTime
+        -finDe(LocalDate hasta)$ LocalDateTime
+    }
+    class VentaRepository {
+        &lt;&lt;interface&gt;&gt;
+        +buscar(EstadoVenta estado, LocalDateTime desde, LocalDateTime hasta, Sort sort) List~Venta~
+        +agregar(EstadoVenta estado, LocalDateTime desde, LocalDateTime hasta) VentaAgregado
+        +resumir(EstadoVenta estado, LocalDateTime desde, LocalDateTime hasta) List~VentaResumen~
+        +topProductos(EstadoVenta estado, LocalDateTime desde, LocalDateTime hasta, Pageable limite) List~ProductoVendido~
+    }
+    class VentaReporte {
+        &lt;&lt;record&gt;&gt;
+        +LocalDate desde
+        +LocalDate hasta
+        +VentaAgregado agregado
+        +List~VentaResumen~ ventas
+    }
+    class VentaAgregado {
+        &lt;&lt;record&gt;&gt;
+        +long cantidadVentas
+        +BigDecimal totalVendido
+        +BigDecimal ticketPromedio
+        +VentaAgregado(long cantidadVentas, BigDecimal totalVendido)
+    }
+    class VentaResumen {
+        &lt;&lt;record&gt;&gt;
+        +Long id
+        +LocalDateTime fecha
+        +EstadoVenta estado
+        +BigDecimal total
+        +int cantidadDetalles
+    }
+    class ProductoVendido {
+        &lt;&lt;record&gt;&gt;
+        +Long productoId
+        +String nombreProducto
+        +Long cantidadVendida
+        +BigDecimal totalVendido
+    }
+    class EstadoVenta {
+        &lt;&lt;enumeration&gt;&gt;
+        REGISTRADA
+        ANULADA
+    }
+    class Venta {
+        &lt;&lt;Entity&gt;&gt;
+    }
+    class DetalleVenta {
+        &lt;&lt;Entity&gt;&gt;
+    }
+    class CorsConfig {
+        &lt;&lt;Configuration&gt;&gt;
+        -String[] allowedOrigins
+        +addCorsMappings(CorsRegistry registry) void
+    }
+    class WebMvcConfigurer {
+        &lt;&lt;interface&gt;&gt;
+    }
+    class SolicitudInvalidaException
+    class RuntimeException
+
+    ProductoController --&gt; ProductoService
+    ProductoService --&gt; ProductoRepository : implementado por ProductoServiceImpl
+    ProductoController ..&gt; PaginaResponse : devuelve la página de ProductoResponse
+    VentaController --&gt; VentaService
+    VentaService &lt;|.. VentaServiceImpl
+    VentaServiceImpl --&gt; VentaRepository
+    VentaReporte "1" *-- "1" VentaAgregado
+    VentaReporte "1" *-- "0..*" VentaResumen
+    VentaResumen --&gt; EstadoVenta
+    VentaRepository ..&gt; VentaAgregado : SELECT new, COUNT y SUM
+    VentaRepository ..&gt; VentaResumen : SELECT new, SIZE
+    VentaRepository ..&gt; ProductoVendido : SELECT new, GROUP BY
+    VentaAgregado ..&gt; Venta : se calcula desde
+    VentaResumen ..&gt; Venta : se calcula desde
+    ProductoVendido ..&gt; DetalleVenta : se calcula desde
+    VentaServiceImpl ..&gt; SolicitudInvalidaException : lanza si desde es posterior a hasta
+    SolicitudInvalidaException --|&gt; RuntimeException
+    CorsConfig ..|&gt; WebMvcConfigurer
+    note for CorsConfig "addMapping /api/** con origen http://localhost:4200"
+    note for VentaAgregado "ticketPromedio = total / cantidad, 2 decimales HALF_UP, 0 si no hay ventas"
+</code></pre></div></div>
+<p>Este es el viaje del reporte de noviembre, con sus tres formas de fallar:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor C as Cliente
+    participant VC as VentaController
+    participant VS as VentaServiceImpl
+    participant VR as VentaRepository
+    participant DB as Oracle
+    participant GH as GlobalExceptionHandler
+
+    C-&gt;&gt;VC: GET /api/v1/ventas/reporte?desde=2026-11-01&amp;hasta=2026-11-30
+    alt falta desde o hasta
+        VC--xGH: MissingServletRequestParameterException
+        GH--&gt;&gt;C: 400 "Falta el parámetro obligatorio 'hasta'"
+    else fecha mal formada (2026-13-45)
+        VC--xGH: MethodArgumentTypeMismatchException
+        GH--&gt;&gt;C: 400 "... (formato esperado: yyyy-MM-dd)"
+    else parámetros convertidos a LocalDate
+        VC-&gt;&gt;VS: reporte(desde, hasta)
+        Note over VS: @Transactional(readOnly = true)
+        alt desde posterior a hasta
+            VS--xGH: SolicitudInvalidaException
+            GH--&gt;&gt;C: 400 "La fecha 'desde' (...) no puede ser posterior a la fecha 'hasta' (...)"
+        else rango válido
+            Note over VS: inicio = 2026-11-01T00:00, fin = 2026-12-01T00:00 (exclusivo)
+            VS-&gt;&gt;VR: agregar(REGISTRADA, inicio, fin)
+            VR-&gt;&gt;DB: select count(v1_0.id), coalesce(sum(v1_0.total), 0) from ventas ...
+            DB--&gt;&gt;VR: 1 fila: 3, 172.8
+            VR--&gt;&gt;VS: new VentaAgregado(3, 172.8) con ticketPromedio 57.60
+            VS-&gt;&gt;VR: resumir(REGISTRADA, inicio, fin)
+            VR-&gt;&gt;DB: select id, fecha, estado, total, (select count(*) from detalle_ventas ...) order by fecha desc
+            DB--&gt;&gt;VR: ventas 4, 2 y 1
+            VR--&gt;&gt;VS: List de VentaResumen
+            VS--&gt;&gt;VC: new VentaReporte(desde, hasta, agregado, ventas)
+            VC--&gt;&gt;C: 200 OK con el reporte en JSON
+        end
+    end
+</code></pre></div></div>
+<p>Y este es el diálogo entre el navegador y tu API cuando Angular quiere registrar una venta:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    participant N as Navegador (página en localhost:4200)
+    participant F as CorrelationIdFilter
+    participant MVC as Spring MVC (CORS de /api/**)
+    participant VC as VentaController
+
+    N-&gt;&gt;F: OPTIONS /api/v1/ventas con Origin http://localhost:4200, Access-Control-Request-Method POST, Access-Control-Request-Headers content-type
+    F-&gt;&gt;MVC: agrega X-Trace-ID y sigue
+    alt origen y método permitidos por CorsConfig
+        MVC--&gt;&gt;N: 200 sin cuerpo, Access-Control-Allow-Origin http://localhost:4200, Allow-Methods GET,POST,PUT,PATCH,DELETE, Max-Age 3600
+        Note over N,MVC: el preflight nunca llega al controlador
+        N-&gt;&gt;F: POST /api/v1/ventas real, con Origin
+        F-&gt;&gt;VC: crear(request)
+        VC--&gt;&gt;N: 201 Created + Access-Control-Allow-Origin + Access-Control-Expose-Headers X-Trace-ID
+        Note over N: el JavaScript puede leer la respuesta
+    else origen no permitido (http://sitio-malicioso.com) o método TRACE
+        MVC--&gt;&gt;N: 403 "Invalid CORS request", sin Access-Control-Allow-Origin
+        Note over N: el navegador NO envía el POST y muestra el error de CORS en la consola
+    end
+</code></pre></div></div>
+<!-- gen:enlaces -->
+<blockquote>
+<p>[!TIP]
+<strong>Explicación interactiva de la semana 5:</strong> <a href="https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-05/">ábrela en GitHub Pages</a>
+o, si clonaste el repositorio, con doble clic en <a href="/271-LP2-corp-sales/interactivo/semana-05/index.html"><code>docs/interactivo/semana-05/index.html</code></a>.</p>
+</blockquote>
+<!-- /gen:enlaces -->
+<h2>🛠️ Práctica guiada</h2>
+<blockquote>
+<p>[!IMPORTANT]
+Partes de tu rama de la semana 4 (o de <code>origin/semana-04</code>) con Oracle encendido y <strong>healthy</strong>, y con <code>./mvnw clean verify</code> en verde (<strong>38 pruebas</strong>). Al final de hoy serán <strong>65</strong>. Todos los <code>curl</code> usan el puerto <strong>8080</strong>; si lo tienes ocupado, mira <a href="#-te-atascaste">¿Te atascaste?</a>.</p>
+</blockquote>
+<p>Archivos que vas a crear o tocar (bajo <code>sales-backend/</code>):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">db/04_ventas_ejemplo.sql                                     ← nuevo
+src/main/resources/application.yml                           ← paginación, CORS, umbral
+src/main/java/pe/edu/upeu/sales/
+├── CorsConfig.java                                          ← nuevo
+├── exception/{SolicitudInvalidaException, GlobalExceptionHandler}.java
+├── catalogo/producto/
+│   ├── dto/PaginaResponse.java                              ← nuevo
+│   └── {controller,repository,service}/...                  ← paginación, búsqueda, stock bajo
+└── ventas/venta/
+    ├── dto/{VentaAgregado,VentaResumen,VentaReporte,ProductoVendido}.java   ← nuevos
+    ├── entity/Venta.java                                    ← @OrderBy("id")
+    └── {controller,repository,service}/...                  ← filtros, reporte, top
+</code></pre></div></div>
+<h3>Bloque A · Datos para consultar</h3>
+<p>Para que un reporte diga algo necesitas ventas con fechas distintas. El script nuevo carga <strong>6 ventas</strong> de noviembre y diciembre de 2026 (la <strong>3</strong> está <code>ANULADA</code>) con <strong>15 detalles</strong>.</p>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A1.</strong> Crea <code>db/04_ventas_ejemplo.sql</code>. Copia el archivo completo de la <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/semana-05/sales-backend/db/04_ventas_ejemplo.sql">rama <code>semana-05</code></a>. Su estructura:</p>
+<div class="language-sql highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="sql"><span class="k">ALTER</span> <span class="k">SESSION</span> <span class="k">SET</span> <span class="n">CONTAINER</span> <span class="o">=</span> <span class="n">FREEPDB1</span><span class="p">;</span>
+
+<span class="c1">-- Venta 1 · 03/11: agua x6 (9.00) + gaseosa x2 (13.80) = 22.80</span>
+<span class="k">INSERT</span> <span class="k">INTO</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">VENTAS</span> <span class="p">(</span><span class="n">ID</span><span class="p">,</span> <span class="n">FECHA</span><span class="p">,</span> <span class="n">ESTADO</span><span class="p">,</span> <span class="n">TOTAL</span><span class="p">)</span> <span class="k">VALUES</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">TIMESTAMP</span> <span class="s1">'2026-11-03 09:15:00'</span><span class="p">,</span> <span class="s1">'REGISTRADA'</span><span class="p">,</span> <span class="mi">22</span><span class="p">.</span><span class="mi">80</span><span class="p">);</span>
+<span class="k">INSERT</span> <span class="k">INTO</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">DETALLE_VENTAS</span> <span class="p">(</span><span class="n">ID_VENTA</span><span class="p">,</span> <span class="n">ID_PRODUCTO</span><span class="p">,</span> <span class="n">NOMBRE_PRODUCTO</span><span class="p">,</span> <span class="n">CANTIDAD</span><span class="p">,</span> <span class="n">PRECIO_UNITARIO</span><span class="p">,</span> <span class="n">SUBTOTAL</span><span class="p">)</span> <span class="k">VALUES</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="s1">'Agua mineral 625 ml'</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">1</span><span class="p">.</span><span class="mi">50</span><span class="p">,</span> <span class="mi">9</span><span class="p">.</span><span class="mi">00</span><span class="p">);</span>
+<span class="c1">-- ... ventas 2 a 6 ...</span>
+
+<span class="c1">-- La próxima venta de la API será la 7 (START WITH LIMIT VALUE = máximo ID actual + 1).</span>
+<span class="k">ALTER</span> <span class="k">TABLE</span> <span class="n">SALES_APP</span><span class="p">.</span><span class="n">VENTAS</span> <span class="k">MODIFY</span> <span class="n">ID</span> <span class="k">GENERATED</span> <span class="k">BY</span> <span class="k">DEFAULT</span> <span class="k">AS</span> <span class="k">IDENTITY</span> <span class="p">(</span><span class="k">START</span> <span class="k">WITH</span> <span class="k">LIMIT</span> <span class="n">VALUE</span><span class="p">);</span>
+
+<span class="k">COMMIT</span><span class="p">;</span>
+</code></pre></div></div>
+<p>Las ventas llevan <strong>ID explícito</strong> (la columna es <code>GENERATED BY DEFAULT</code>, así que lo permite) y la última línea ajusta la identidad para que la API siga desde el 7. El stock de <code>PRODUCTOS</code> no se toca: el de los scripts 01/02 se interpreta como el stock <strong>después</strong> de estas ventas.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A2.</strong> Aplica el script. Elige <strong>una</strong> opción:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash"><span class="c"># Opción 1: base limpia (borra los datos de DEV y ejecuta 01..04)</span>
+docker compose <span class="nt">-f</span> compose-dev.yml down <span class="nt">-v</span> <span class="o">&amp;&amp;</span> docker compose <span class="nt">-f</span> compose-dev.yml up <span class="nt">-d</span>
+
+<span class="c"># Opción 2: conservar el volumen y ejecutar solo el script nuevo</span>
+docker <span class="nb">exec</span> <span class="nt">-i</span> sales-oracle sqlplus <span class="nt">-s</span> / as sysdba &lt; db/04_ventas_ejemplo.sql
+</code></pre></div></div>
+<blockquote>
+<p>Con la opción 2, si ya registraste ventas en la semana 4, los IDs 1–6 del script chocarían con las tuyas (clave primaria repetida). En ese caso usa la opción 1.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A3.</strong> Agrega a <code>src/main/resources/application.yml</code> (lo común a todos los ambientes):</p>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="yaml"><span class="na">spring</span><span class="pi">:</span>
+  <span class="na">data</span><span class="pi">:</span>
+    <span class="na">web</span><span class="pi">:</span>
+      <span class="na">pageable</span><span class="pi">:</span>
+        <span class="c1"># Nadie puede pedir ?size=100000: el tamaño de página se recorta a 50.</span>
+        <span class="na">max-page-size</span><span class="pi">:</span> <span class="m">50</span>
+
+<span class="c1"># Propiedades propias del sistema de ventas</span>
+<span class="na">sales</span><span class="pi">:</span>
+  <span class="na">cors</span><span class="pi">:</span>
+    <span class="c1"># Orígenes (frontend) que pueden llamar a /api/**. Separados por comas.</span>
+    <span class="na">allowed-origins</span><span class="pi">:</span> <span class="s">http://localhost:4200</span>
+  <span class="na">inventario</span><span class="pi">:</span>
+    <span class="c1"># Umbral por defecto de GET /api/v1/productos/stock-bajo (se puede cambiar con ?umbral=).</span>
+    <span class="na">umbral-stock-bajo</span><span class="pi">:</span> <span class="m">10</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control A.</strong> <code>docker inspect -f '{{.State.Health.Status}}' sales-oracle</code> dice <code>healthy</code> y, en <code>sqlplus</code>, <code>SELECT COUNT(*) FROM VENTAS;</code> devuelve <strong>6</strong> y <code>SELECT COUNT(*) FROM DETALLE_VENTAS;</code> devuelve <strong>15</strong>.</p>
+</blockquote>
+<h3>Bloque B · Productos paginados y con búsqueda</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B1. El contrato de la página.</strong> Crea <code>catalogo/producto/dto/PaginaResponse.java</code> con el <code>record</code> de la teoría. Vive en <code>producto/dto</code>, que ya es la <code>@NamedInterface(&quot;producto-dto&quot;)</code> desde la semana 4: si mañana <code>ventas</code> lo quiere usar, ya puede.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B2. Repositorio.</strong> En <code>ProductoRepository</code> agrega las versiones con <code>Pageable</code>. Todas llevan <code>@EntityGraph</code> para traer la categoría en el mismo <code>SELECT</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Override</span>
+<span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"categoria"</span><span class="o">)</span>
+<span class="nc">Page</span><span class="o">&lt;</span><span class="nc">Producto</span><span class="o">&gt;</span> <span class="nf">findAll</span><span class="o">(</span><span class="nc">Pageable</span> <span class="n">pageable</span><span class="o">);</span>
+
+<span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"categoria"</span><span class="o">)</span>
+<span class="nc">Page</span><span class="o">&lt;</span><span class="nc">Producto</span><span class="o">&gt;</span> <span class="nf">findByCategoriaId</span><span class="o">(</span><span class="nc">Long</span> <span class="n">categoriaId</span><span class="o">,</span> <span class="nc">Pageable</span> <span class="n">pageable</span><span class="o">);</span>
+
+<span class="cm">/** Búsqueda por nombre: ... WHERE UPPER(NOMBRE) LIKE UPPER('%' || ? || '%'). */</span>
+<span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"categoria"</span><span class="o">)</span>
+<span class="nc">Page</span><span class="o">&lt;</span><span class="nc">Producto</span><span class="o">&gt;</span> <span class="nf">findByNombreContainingIgnoreCase</span><span class="o">(</span><span class="nc">String</span> <span class="n">nombre</span><span class="o">,</span> <span class="nc">Pageable</span> <span class="n">pageable</span><span class="o">);</span>
+
+<span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"categoria"</span><span class="o">)</span>
+<span class="nc">Page</span><span class="o">&lt;</span><span class="nc">Producto</span><span class="o">&gt;</span> <span class="nf">findByCategoriaIdAndNombreContainingIgnoreCase</span><span class="o">(</span><span class="nc">Long</span> <span class="n">categoriaId</span><span class="o">,</span> <span class="nc">String</span> <span class="n">nombre</span><span class="o">,</span>
+                                                              <span class="nc">Pageable</span> <span class="n">pageable</span><span class="o">);</span>
+</code></pre></div></div>
+<p>Conserva <code>findAll(Sort)</code> y <code>findByCategoriaId(Long, Sort)</code>: los siguen usando <code>listar()</code> y <code>/categorias/{id}/productos</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B3. Servicio.</strong> Agrega a <code>ProductoService</code> el método <code>PaginaResponse&lt;ProductoResponse&gt; buscar(String q, Long categoriaId, Pageable pageable)</code> y en <code>ProductoServiceImpl</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Override</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">PaginaResponse</span><span class="o">&lt;</span><span class="nc">ProductoResponse</span><span class="o">&gt;</span> <span class="nf">buscar</span><span class="o">(</span><span class="nc">String</span> <span class="n">q</span><span class="o">,</span> <span class="nc">Long</span> <span class="n">categoriaId</span><span class="o">,</span> <span class="nc">Pageable</span> <span class="n">pageable</span><span class="o">)</span> <span class="o">{</span>
+    <span class="kt">boolean</span> <span class="n">conTexto</span> <span class="o">=</span> <span class="nc">StringUtils</span><span class="o">.</span><span class="na">hasText</span><span class="o">(</span><span class="n">q</span><span class="o">);</span>   <span class="c1">// q=null, q="" y q="   " significan "sin filtro"</span>
+    <span class="nc">Page</span><span class="o">&lt;</span><span class="nc">Producto</span><span class="o">&gt;</span> <span class="n">pagina</span><span class="o">;</span>
+    <span class="k">if</span> <span class="o">(</span><span class="n">categoriaId</span> <span class="o">!=</span> <span class="kc">null</span><span class="o">)</span> <span class="o">{</span>
+        <span class="n">buscarCategoriaOFallar</span><span class="o">(</span><span class="n">categoriaId</span><span class="o">);</span>
+        <span class="n">pagina</span> <span class="o">=</span> <span class="n">conTexto</span>
+                <span class="o">?</span> <span class="n">productoRepository</span><span class="o">.</span><span class="na">findByCategoriaIdAndNombreContainingIgnoreCase</span><span class="o">(</span><span class="n">categoriaId</span><span class="o">,</span> <span class="n">q</span><span class="o">.</span><span class="na">trim</span><span class="o">(),</span> <span class="n">pageable</span><span class="o">)</span>
+                <span class="o">:</span> <span class="n">productoRepository</span><span class="o">.</span><span class="na">findByCategoriaId</span><span class="o">(</span><span class="n">categoriaId</span><span class="o">,</span> <span class="n">pageable</span><span class="o">);</span>
+    <span class="o">}</span> <span class="k">else</span> <span class="o">{</span>
+        <span class="n">pagina</span> <span class="o">=</span> <span class="n">conTexto</span>
+                <span class="o">?</span> <span class="n">productoRepository</span><span class="o">.</span><span class="na">findByNombreContainingIgnoreCase</span><span class="o">(</span><span class="n">q</span><span class="o">.</span><span class="na">trim</span><span class="o">(),</span> <span class="n">pageable</span><span class="o">)</span>
+                <span class="o">:</span> <span class="n">productoRepository</span><span class="o">.</span><span class="na">findAll</span><span class="o">(</span><span class="n">pageable</span><span class="o">);</span>
+    <span class="o">}</span>
+    <span class="c1">// Page.map convierte cada entidad a DTO y conserva número de página, totales, etc.</span>
+    <span class="k">return</span> <span class="nc">PaginaResponse</span><span class="o">.</span><span class="na">de</span><span class="o">(</span><span class="n">pagina</span><span class="o">.</span><span class="na">map</span><span class="o">(</span><span class="nl">productoMapper:</span><span class="o">:</span><span class="n">toResponse</span><span class="o">));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p><code>StringUtils</code> es <code>org.springframework.util.StringUtils</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B4. Controlador.</strong> Reemplaza el <code>listar</code> de <code>ProductoController</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Consulta paginada de productos, con búsqueda por nombre y filtro por categoría"</span><span class="o">)</span>
+<span class="nd">@GetMapping</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">PaginaResponse</span><span class="o">&lt;</span><span class="nc">ProductoResponse</span><span class="o">&gt;&gt;</span> <span class="nf">listar</span><span class="o">(</span>
+        <span class="nd">@Parameter</span><span class="o">(</span><span class="n">description</span> <span class="o">=</span> <span class="s">"Texto a buscar en el nombre (sin distinguir mayúsculas)"</span><span class="o">)</span>
+        <span class="nd">@RequestParam</span><span class="o">(</span><span class="n">required</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span> <span class="nc">String</span> <span class="n">q</span><span class="o">,</span>
+        <span class="nd">@Parameter</span><span class="o">(</span><span class="n">description</span> <span class="o">=</span> <span class="s">"Id de la categoría para filtrar (opcional)"</span><span class="o">)</span>
+        <span class="nd">@RequestParam</span><span class="o">(</span><span class="n">required</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span> <span class="nc">Long</span> <span class="n">categoriaId</span><span class="o">,</span>
+        <span class="nd">@ParameterObject</span> <span class="nd">@PageableDefault</span><span class="o">(</span><span class="n">size</span> <span class="o">=</span> <span class="mi">10</span><span class="o">,</span> <span class="n">sort</span> <span class="o">=</span> <span class="s">"id"</span><span class="o">)</span> <span class="nc">Pageable</span> <span class="n">pageable</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">productoService</span><span class="o">.</span><span class="na">buscar</span><span class="o">(</span><span class="n">q</span><span class="o">,</span> <span class="n">categoriaId</span><span class="o">,</span> <span class="n">pageable</span><span class="o">));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p><code>@ParameterObject</code> (de <code>org.springdoc.core.annotations</code>) hace que Swagger muestre <code>page</code>, <code>size</code> y <code>sort</code> como tres parámetros sueltos en lugar de un objeto. <code>@PageableDefault</code> es de <code>org.springframework.data.web</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B5.</strong> Arranca la app (<code>./mvnw spring-boot:run</code>) y pide la primera página de 5, del más caro al más barato:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">curl <span class="nt">-s</span> <span class="nt">-w</span> <span class="s1">'\nHTTP %{http_code}\n'</span> <span class="s1">'http://localhost:8080/api/v1/productos?page=0&amp;size=5&amp;sort=precio,desc'</span>
+</code></pre></div></div>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">{"content":[{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25,"categoria":{"id":3,"nombre":"Limpieza"}},{"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":2,"nombre":"Gaseosa 1.5 L","precio":6.9,"stock":60,"categoria":{"id":1,"nombre":"Bebidas"}},{"id":6,"nombre":"Jugo de naranja 1 L","precio":5.4,"stock":45,"categoria":{"id":1,"nombre":"Bebidas"}}],"page":0,"size":5,"totalElements":8,"totalPages":2,"first":true,"last":false}
+HTTP 200
+</code></pre></div></div>
+<p>En la consola (<code>show-sql</code>) aparecen <strong>dos</strong> consultas: la página y el conteo.</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">select p1_0.id, ..., c1_0.nombre, ... from productos p1_0 join categorias c1_0 on c1_0.id=p1_0.id_categoria
+order by p1_0.precio desc offset ? rows fetch first ? rows only
+select count(p1_0.id) from productos p1_0
+</code></pre></div></div>
+<p>En la página 0 Hibernate omite el <code>offset</code> (<code>fetch first ? rows only</code>).</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B6.</strong> La segunda página trae los 3 que faltan y <code>&quot;last&quot;:true</code>. Fíjate en la consola: <strong>no</strong> hay <code>select count</code>, porque la página vino incompleta y Spring Data ya sabe que el total es 5 + 3 = 8.</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/productos?page=1&amp;size=5&amp;sort=precio,desc'
+{"content":[{"id":7,"nombre":"Azúcar rubia 1 kg","precio":4.2,"stock":80,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":8,"nombre":"Lejía 1 L","precio":3.5,"stock":50,"categoria":{"id":3,"nombre":"Limpieza"}},{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120,"categoria":{"id":1,"nombre":"Bebidas"}}],"page":1,"size":5,"totalElements":8,"totalPages":2,"first":false,"last":true}
+HTTP 200
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B7.</strong> Prueba la búsqueda, la combinación con categoría y los límites:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/productos?q=AGUA'
+{"content":[{"id":1,"nombre":"Agua mineral 625 ml","precio":1.5,"stock":120,"categoria":{"id":1,"nombre":"Bebidas"}}],"page":0,"size":10,"totalElements":1,"totalPages":1,"first":true,"last":true}
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/productos?q=a&amp;categoriaId=2&amp;sort=nombre'
+{"content":[{"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":7,"nombre":"Azúcar rubia 1 kg","precio":4.2,"stock":80,"categoria":{"id":2,"nombre":"Abarrotes"}}],"page":0,"size":10,"totalElements":3,"totalPages":1,"first":true,"last":true}
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/productos?q=xyz'
+{"content":[],"page":0,"size":10,"totalElements":0,"totalPages":0,"first":true,"last":true}
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/productos?categoriaId=99'
+{"timestamp":"2026-12-07T21:54:14.570304Z","status":404,"error":"Not Found","message":"Categoría no encontrada: 99","path":"/api/v1/productos"}
+HTTP 404
+</code></pre></div></div>
+<p>Con <code>?size=1000</code> la respuesta dice <code>&quot;size&quot;:50</code>: el máximo de <code>application.yml</code> manda. Y con <code>?sort=categoria.nombre,asc&amp;sort=precio,desc&amp;size=3</code> obtienes los tres abarrotes del más caro al más barato (arroz, aceite, azúcar): se puede ordenar por un atributo de la relación y por varios campos.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control B.</strong> <code>q=AGUA</code> encuentra &quot;Agua mineral 625 ml&quot; (la búsqueda ignora mayúsculas: <code>where upper(p1_0.nombre) like upper(?) escape '\'</code>), <code>q=xyz</code> responde <code>200</code> con <code>content</code> vacío (una búsqueda sin resultados <strong>no</strong> es un 404) y <code>?size=1000</code> devuelve <code>&quot;size&quot;:50</code>.</p>
+</blockquote>
+<h3>Bloque C · Stock bajo con JPQL</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C1.</strong> Agrega a <code>ProductoRepository</code> la consulta <code>buscarStockBajo</code> de la teoría (<code>@Query</code> con <code>JOIN FETCH</code>) y a <code>ProductoService</code>/<code>ProductoServiceImpl</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Override</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">ProductoResponse</span><span class="o">&gt;</span> <span class="nf">listarStockBajo</span><span class="o">(</span><span class="kt">int</span> <span class="n">umbral</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="n">productoRepository</span><span class="o">.</span><span class="na">buscarStockBajo</span><span class="o">(</span><span class="n">umbral</span><span class="o">).</span><span class="na">stream</span><span class="o">().</span><span class="na">map</span><span class="o">(</span><span class="nl">productoMapper:</span><span class="o">:</span><span class="n">toResponse</span><span class="o">).</span><span class="na">toList</span><span class="o">();</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C2.</strong> En <code>ProductoController</code>, <strong>antes</strong> de <code>@GetMapping(&quot;/{id}&quot;)</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Operation</span><span class="o">(</span><span class="n">summary</span> <span class="o">=</span> <span class="s">"Lista los productos con stock bajo (stock &lt;= umbral), del más urgente al menos urgente"</span><span class="o">)</span>
+<span class="nd">@GetMapping</span><span class="o">(</span><span class="s">"/stock-bajo"</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">List</span><span class="o">&lt;</span><span class="nc">ProductoResponse</span><span class="o">&gt;&gt;</span> <span class="nf">stockBajo</span><span class="o">(</span>
+        <span class="nd">@Parameter</span><span class="o">(</span><span class="n">description</span> <span class="o">=</span> <span class="s">"Stock máximo para considerarlo bajo"</span><span class="o">)</span>
+        <span class="nd">@RequestParam</span><span class="o">(</span><span class="n">defaultValue</span> <span class="o">=</span> <span class="s">"${sales.inventario.umbral-stock-bajo:10}"</span><span class="o">)</span>
+        <span class="nd">@PositiveOrZero</span><span class="o">(</span><span class="n">message</span> <span class="o">=</span> <span class="s">"El umbral no puede ser negativo"</span><span class="o">)</span> <span class="kt">int</span> <span class="n">umbral</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">productoService</span><span class="o">.</span><span class="na">listarStockBajo</span><span class="o">(</span><span class="n">umbral</span><span class="o">));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>El umbral se configura en <strong>dos niveles</strong>: el valor por defecto sale de <code>application.yml</code> (<code>${...}</code> dentro de <code>defaultValue</code>) y cada petición puede cambiarlo con <code>?umbral=</code>. <code>@PositiveOrZero</code> va <strong>directamente sobre el parámetro</strong>: desde Spring 6.1 eso basta para validarlo, sin <code>@Validated</code> en la clase.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C3.</strong> Pruébalo:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/productos/stock-bajo'
+[]
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/productos/stock-bajo?umbral=40'
+[{"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25,"categoria":{"id":3,"nombre":"Limpieza"}},{"id":4,"nombre":"Aceite vegetal 1 L","precio":9.8,"stock":35,"categoria":{"id":2,"nombre":"Abarrotes"}},{"id":3,"nombre":"Arroz extra 5 kg","precio":22.5,"stock":40,"categoria":{"id":2,"nombre":"Abarrotes"}}]
+HTTP 200
+</code></pre></div></div>
+<p>Con el umbral por defecto (10) no hay nada que reponer: el producto con menos stock es el detergente, con 25.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+<code>umbral=-5</code> y <code>umbral=diez</code> todavía responden algo feo. Los vas a arreglar en el Bloque F.</p>
+</blockquote>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control C.</strong> <code>?umbral=40</code> devuelve detergente (25), aceite (35) y arroz (40), en ese orden (<code>ORDER BY p.stock ASC, p.nombre ASC</code>), y el 40 <strong>entra</strong> porque la condición es <code>&lt;=</code>.</p>
+</blockquote>
+<h3>Bloque D · Ventas filtradas por fecha y estado</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D1. Repositorio.</strong> En <code>VentaRepository</code>, una sola consulta con filtros <strong>opcionales</strong>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"detalles"</span><span class="o">)</span>
+<span class="nd">@Query</span><span class="o">(</span><span class="sh">"""
+        SELECT v FROM Venta v
+        WHERE (:estado IS NULL OR v.estado = :estado)
+          AND (:desde IS NULL OR v.fecha &gt;= :desde)
+          AND (:hasta IS NULL OR v.fecha &lt; :hasta)
+        """</span><span class="o">)</span>
+<span class="nc">List</span><span class="o">&lt;</span><span class="nc">Venta</span><span class="o">&gt;</span> <span class="nf">buscar</span><span class="o">(</span><span class="nd">@Param</span><span class="o">(</span><span class="s">"estado"</span><span class="o">)</span> <span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">,</span>
+                   <span class="nd">@Param</span><span class="o">(</span><span class="s">"desde"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">desde</span><span class="o">,</span>
+                   <span class="nd">@Param</span><span class="o">(</span><span class="s">"hasta"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">hasta</span><span class="o">,</span>
+                   <span class="nc">Sort</span> <span class="n">sort</span><span class="o">);</span>
+</code></pre></div></div>
+<p>Aquí <strong>no</strong> se pagina a propósito: con <code>@EntityGraph</code> sobre una <strong>colección</strong> (<code>detalles</code>) más un <code>Pageable</code>, Hibernate no puede paginar en SQL y lo hace en memoria (ver <a href="#-te-atascaste">¿Te atascaste?</a>). Productos sí se pagina porque su <code>categoria</code> es <code>@ManyToOne</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D2. Servicio.</strong> En <code>VentaServiceImpl</code>, reemplaza <code>listar()</code> por <code>buscar(...)</code> y agrega tres ayudantes privados:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/** La más reciente primero; a igual fecha, la de id mayor. */</span>
+<span class="kd">private</span> <span class="kd">static</span> <span class="kd">final</span> <span class="nc">Sort</span> <span class="no">RECIENTES_PRIMERO</span> <span class="o">=</span> <span class="nc">Sort</span><span class="o">.</span><span class="na">by</span><span class="o">(</span><span class="nc">Sort</span><span class="o">.</span><span class="na">Direction</span><span class="o">.</span><span class="na">DESC</span><span class="o">,</span> <span class="s">"fecha"</span><span class="o">,</span> <span class="s">"id"</span><span class="o">);</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">VentaResponse</span><span class="o">&gt;</span> <span class="nf">buscar</span><span class="o">(</span><span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">,</span> <span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">,</span> <span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">)</span> <span class="o">{</span>
+    <span class="n">validarRango</span><span class="o">(</span><span class="n">desde</span><span class="o">,</span> <span class="n">hasta</span><span class="o">);</span>
+    <span class="k">return</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">buscar</span><span class="o">(</span><span class="n">estado</span><span class="o">,</span> <span class="n">inicioDe</span><span class="o">(</span><span class="n">desde</span><span class="o">),</span> <span class="n">finDe</span><span class="o">(</span><span class="n">hasta</span><span class="o">),</span> <span class="no">RECIENTES_PRIMERO</span><span class="o">)</span>
+            <span class="o">.</span><span class="na">stream</span><span class="o">().</span><span class="na">map</span><span class="o">(</span><span class="nl">ventaMapper:</span><span class="o">:</span><span class="n">toResponse</span><span class="o">).</span><span class="na">toList</span><span class="o">();</span>
+<span class="o">}</span>
+
+<span class="cm">/** Regla de negocio: un rango al revés no es un rango vacío, es un error del cliente (400). */</span>
+<span class="kd">private</span> <span class="kd">static</span> <span class="kt">void</span> <span class="nf">validarRango</span><span class="o">(</span><span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">,</span> <span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">if</span> <span class="o">(</span><span class="n">desde</span> <span class="o">!=</span> <span class="kc">null</span> <span class="o">&amp;&amp;</span> <span class="n">hasta</span> <span class="o">!=</span> <span class="kc">null</span> <span class="o">&amp;&amp;</span> <span class="n">desde</span><span class="o">.</span><span class="na">isAfter</span><span class="o">(</span><span class="n">hasta</span><span class="o">))</span> <span class="o">{</span>
+        <span class="k">throw</span> <span class="k">new</span> <span class="nf">SolicitudInvalidaException</span><span class="o">(</span><span class="s">"La fecha 'desde' ("</span> <span class="o">+</span> <span class="n">desde</span>
+                <span class="o">+</span> <span class="s">") no puede ser posterior a la fecha 'hasta' ("</span> <span class="o">+</span> <span class="n">hasta</span> <span class="o">+</span> <span class="s">")"</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+
+<span class="cm">/** 2026-11-01 -&gt; 2026-11-01T00:00 (inclusive). */</span>
+<span class="kd">private</span> <span class="kd">static</span> <span class="nc">LocalDateTime</span> <span class="nf">inicioDe</span><span class="o">(</span><span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="n">desde</span> <span class="o">==</span> <span class="kc">null</span> <span class="o">?</span> <span class="kc">null</span> <span class="o">:</span> <span class="n">desde</span><span class="o">.</span><span class="na">atStartOfDay</span><span class="o">();</span>
+<span class="o">}</span>
+
+<span class="cm">/** 2026-11-30 -&gt; 2026-12-01T00:00 (exclusivo): así entra todo el día 30, hasta las 23:59:59.999. */</span>
+<span class="kd">private</span> <span class="kd">static</span> <span class="nc">LocalDateTime</span> <span class="nf">finDe</span><span class="o">(</span><span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="n">hasta</span> <span class="o">==</span> <span class="kc">null</span> <span class="o">?</span> <span class="kc">null</span> <span class="o">:</span> <span class="n">hasta</span><span class="o">.</span><span class="na">plusDays</span><span class="o">(</span><span class="mi">1</span><span class="o">).</span><span class="na">atStartOfDay</span><span class="o">();</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Crea también <code>exception/SolicitudInvalidaException.java</code> (<code>extends RuntimeException</code>, constructor con el mensaje). La regla <code>desde &gt; hasta</code> vive en el <strong>servicio</strong> porque es una regla de negocio y la reutilizan los tres endpoints de ventas.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D3. Entidad.</strong> En <code>Venta.detalles</code> agrega <code>@OrderBy(&quot;id&quot;)</code> (de <code>jakarta.persistence</code>):</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@OneToMany</span><span class="o">(</span><span class="n">mappedBy</span> <span class="o">=</span> <span class="s">"venta"</span><span class="o">,</span> <span class="n">cascade</span> <span class="o">=</span> <span class="nc">CascadeType</span><span class="o">.</span><span class="na">ALL</span><span class="o">,</span> <span class="n">orphanRemoval</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="nd">@OrderBy</span><span class="o">(</span><span class="s">"id"</span><span class="o">)</span>
+<span class="kd">private</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">DetalleVenta</span><span class="o">&gt;</span> <span class="n">detalles</span> <span class="o">=</span> <span class="k">new</span> <span class="nc">ArrayList</span><span class="o">&lt;&gt;();</span>
+</code></pre></div></div>
+<p>Sin esto, al filtrar ventas, las líneas de la venta 4 llegaron como agua, jugo, gaseosa en lugar del orden de registro (gaseosa, jugo, agua). Una <code>List</code> de <code>@OneToMany</code> sin <code>@OrderBy</code> no tiene orden garantizado.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D4. Controlador.</strong> En <code>VentaController</code>, el <code>listar</code> recibe los filtros:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@GetMapping</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">List</span><span class="o">&lt;</span><span class="nc">VentaResponse</span><span class="o">&gt;&gt;</span> <span class="nf">listar</span><span class="o">(</span>
+        <span class="nd">@Parameter</span><span class="o">(</span><span class="n">description</span> <span class="o">=</span> <span class="s">"Estado de la venta: REGISTRADA o ANULADA"</span><span class="o">)</span>
+        <span class="nd">@RequestParam</span><span class="o">(</span><span class="n">required</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span> <span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">,</span>
+        <span class="nd">@Parameter</span><span class="o">(</span><span class="n">description</span> <span class="o">=</span> <span class="s">"Primer día del rango (yyyy-MM-dd), inclusive"</span><span class="o">)</span>
+        <span class="nd">@RequestParam</span><span class="o">(</span><span class="n">required</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span> <span class="nd">@DateTimeFormat</span><span class="o">(</span><span class="n">iso</span> <span class="o">=</span> <span class="nc">DateTimeFormat</span><span class="o">.</span><span class="na">ISO</span><span class="o">.</span><span class="na">DATE</span><span class="o">)</span> <span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">,</span>
+        <span class="nd">@Parameter</span><span class="o">(</span><span class="n">description</span> <span class="o">=</span> <span class="s">"Último día del rango (yyyy-MM-dd), inclusive"</span><span class="o">)</span>
+        <span class="nd">@RequestParam</span><span class="o">(</span><span class="n">required</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span> <span class="nd">@DateTimeFormat</span><span class="o">(</span><span class="n">iso</span> <span class="o">=</span> <span class="nc">DateTimeFormat</span><span class="o">.</span><span class="na">ISO</span><span class="o">.</span><span class="na">DATE</span><span class="o">)</span> <span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">ventaService</span><span class="o">.</span><span class="na">buscar</span><span class="o">(</span><span class="n">estado</span><span class="o">,</span> <span class="n">desde</span><span class="o">,</span> <span class="n">hasta</span><span class="o">));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D5.</strong> Prueba los filtros. Las ventas salen <strong>de la más reciente a la más antigua</strong>:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/ventas?desde=2026-11-01&amp;hasta=2026-11-30&amp;estado=ANULADA'
+[{"id":3,"fecha":"2026-11-18T11:05:00","estado":"ANULADA","total":37.8,"detalles":[{"productoId":5,"nombreProducto":"Detergente 2 kg","cantidad":2,"precioUnitario":18.9,"subtotal":37.8}]}]
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/ventas?estado=REGISTRADA&amp;desde=2026-12-01'
+[{"id":6,"fecha":"2026-12-05T16:20:00","estado":"REGISTRADA","total":44.7,"detalles":[{"productoId":7,"nombreProducto":"Azúcar rubia 1 kg","cantidad":2,"precioUnitario":4.2,"subtotal":8.4},{"productoId":3,"nombreProducto":"Arroz extra 5 kg","cantidad":1,"precioUnitario":22.5,"subtotal":22.5},{"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidad":2,"precioUnitario":6.9,"subtotal":13.8}]},{"id":5,"fecha":"2026-12-01T08:50:00","estado":"REGISTRADA","total":42.4,"detalles":[{"productoId":5,"nombreProducto":"Detergente 2 kg","cantidad":1,"precioUnitario":18.9,"subtotal":18.9},{"productoId":8,"nombreProducto":"Lejía 1 L","cantidad":5,"precioUnitario":3.5,"subtotal":17.5},{"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidad":4,"precioUnitario":1.5,"subtotal":6}]}]
+HTTP 200
+</code></pre></div></div>
+<p>Y <code>?desde=2026-11-01&amp;hasta=2026-11-30</code> sin estado devuelve las ventas <strong>4, 3, 2 y 1</strong> (la anulada incluida: aquí no se filtró por estado).</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control D.</strong> Los tres filtros funcionan solos o combinados, y en la venta 4 las líneas salen en el orden en que se registraron (gaseosa, jugo, agua) gracias a <code>@OrderBy(&quot;id&quot;)</code>.</p>
+</blockquote>
+<h3>Bloque E · Reportes con constructor expressions</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E1. Los DTO del reporte</strong> (<code>ventas/venta/dto/</code>). Son <code>record</code> y <strong>no son entidades</strong>: no tienen tabla, se construyen con el resultado de una consulta.</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">record</span> <span class="nf">VentaAgregado</span><span class="o">(</span><span class="kt">long</span> <span class="n">cantidadVentas</span><span class="o">,</span> <span class="nc">BigDecimal</span> <span class="n">totalVendido</span><span class="o">,</span> <span class="nc">BigDecimal</span> <span class="n">ticketPromedio</span><span class="o">)</span> <span class="o">{</span>
+    <span class="cm">/** Constructor que usa la consulta JPQL (2 columnas); el promedio se calcula aquí. */</span>
+    <span class="kd">public</span> <span class="nf">VentaAgregado</span><span class="o">(</span><span class="kt">long</span> <span class="n">cantidadVentas</span><span class="o">,</span> <span class="nc">BigDecimal</span> <span class="n">totalVendido</span><span class="o">)</span> <span class="o">{</span>
+        <span class="k">this</span><span class="o">(</span><span class="n">cantidadVentas</span><span class="o">,</span> <span class="n">totalVendido</span><span class="o">,</span> <span class="n">cantidadVentas</span> <span class="o">==</span> <span class="mi">0</span>
+                <span class="o">?</span> <span class="nc">BigDecimal</span><span class="o">.</span><span class="na">ZERO</span>
+                <span class="o">:</span> <span class="n">totalVendido</span><span class="o">.</span><span class="na">divide</span><span class="o">(</span><span class="nc">BigDecimal</span><span class="o">.</span><span class="na">valueOf</span><span class="o">(</span><span class="n">cantidadVentas</span><span class="o">),</span> <span class="mi">2</span><span class="o">,</span> <span class="nc">RoundingMode</span><span class="o">.</span><span class="na">HALF_UP</span><span class="o">));</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+
+<span class="kd">public</span> <span class="kd">record</span> <span class="nf">VentaResumen</span><span class="o">(</span><span class="nc">Long</span> <span class="n">id</span><span class="o">,</span> <span class="nc">LocalDateTime</span> <span class="n">fecha</span><span class="o">,</span> <span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">,</span> <span class="nc">BigDecimal</span> <span class="n">total</span><span class="o">,</span>
+                           <span class="kt">int</span> <span class="n">cantidadDetalles</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+
+<span class="kd">public</span> <span class="kd">record</span> <span class="nf">VentaReporte</span><span class="o">(</span><span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">,</span> <span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">,</span> <span class="nc">VentaAgregado</span> <span class="n">agregado</span><span class="o">,</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">VentaResumen</span><span class="o">&gt;</span> <span class="n">ventas</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+
+<span class="kd">public</span> <span class="kd">record</span> <span class="nf">ProductoVendido</span><span class="o">(</span><span class="nc">Long</span> <span class="n">productoId</span><span class="o">,</span> <span class="nc">String</span> <span class="n">nombreProducto</span><span class="o">,</span> <span class="nc">Long</span> <span class="n">cantidadVendida</span><span class="o">,</span>
+                              <span class="nc">BigDecimal</span> <span class="n">totalVendido</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p><code>VentaAgregado</code> tiene un <strong>constructor extra de 2 argumentos</strong>: Oracle calcula <code>COUNT</code> y <code>SUM</code>, y el promedio (2 decimales, <code>HALF_UP</code>, <code>0</code> si no hay ventas para no dividir entre cero) se calcula en Java.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E2. Repositorio.</strong> Agrega a <code>VentaRepository</code> la consulta <code>agregar</code> de la teoría y estas dos:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/** SIZE(v.detalles) cuenta las líneas de cada venta sin cargarlas (subconsulta COUNT en SQL). */</span>
+<span class="nd">@Query</span><span class="o">(</span><span class="sh">"""
+        SELECT new pe.edu.upeu.sales.ventas.venta.dto.VentaResumen(
+            v.id, v.fecha, v.estado, v.total, SIZE(v.detalles))
+        FROM Venta v
+        WHERE v.estado = :estado AND v.fecha &gt;= :desde AND v.fecha &lt; :hasta
+        ORDER BY v.fecha DESC
+        """</span><span class="o">)</span>
+<span class="nc">List</span><span class="o">&lt;</span><span class="nc">VentaResumen</span><span class="o">&gt;</span> <span class="nf">resumir</span><span class="o">(</span><span class="nd">@Param</span><span class="o">(</span><span class="s">"estado"</span><span class="o">)</span> <span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">,</span>
+                           <span class="nd">@Param</span><span class="o">(</span><span class="s">"desde"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">desde</span><span class="o">,</span>
+                           <span class="nd">@Param</span><span class="o">(</span><span class="s">"hasta"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">hasta</span><span class="o">);</span>
+
+<span class="nd">@Query</span><span class="o">(</span><span class="sh">"""
+        SELECT new pe.edu.upeu.sales.ventas.venta.dto.ProductoVendido(
+            d.productoId, d.nombreProducto, SUM(d.cantidad), SUM(d.subtotal))
+        FROM DetalleVenta d
+        WHERE d.venta.estado = :estado
+          AND (:desde IS NULL OR d.venta.fecha &gt;= :desde)
+          AND (:hasta IS NULL OR d.venta.fecha &lt; :hasta)
+        GROUP BY d.productoId, d.nombreProducto
+        ORDER BY SUM(d.cantidad) DESC, SUM(d.subtotal) DESC
+        """</span><span class="o">)</span>
+<span class="nc">List</span><span class="o">&lt;</span><span class="nc">ProductoVendido</span><span class="o">&gt;</span> <span class="nf">topProductos</span><span class="o">(</span><span class="nd">@Param</span><span class="o">(</span><span class="s">"estado"</span><span class="o">)</span> <span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">,</span>
+                                   <span class="nd">@Param</span><span class="o">(</span><span class="s">"desde"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">desde</span><span class="o">,</span>
+                                   <span class="nd">@Param</span><span class="o">(</span><span class="s">"hasta"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">hasta</span><span class="o">,</span>
+                                   <span class="nc">Pageable</span> <span class="n">limite</span><span class="o">);</span>
+</code></pre></div></div>
+<p>El <code>GROUP BY</code> lleva <strong>todas</strong> las columnas que no están dentro de un <code>SUM</code>. Los empates en unidades se desempatan por monto (<code>SUM(d.subtotal) DESC</code>).</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E3. Servicio.</strong> Ambos métodos solo cuentan ventas <code>REGISTRADA</code> (una venta anulada no es ingreso):</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Override</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">VentaReporte</span> <span class="nf">reporte</span><span class="o">(</span><span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">,</span> <span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">)</span> <span class="o">{</span>
+    <span class="n">validarRango</span><span class="o">(</span><span class="n">desde</span><span class="o">,</span> <span class="n">hasta</span><span class="o">);</span>
+    <span class="nc">LocalDateTime</span> <span class="n">inicio</span> <span class="o">=</span> <span class="n">inicioDe</span><span class="o">(</span><span class="n">desde</span><span class="o">);</span>
+    <span class="nc">LocalDateTime</span> <span class="n">fin</span> <span class="o">=</span> <span class="n">finDe</span><span class="o">(</span><span class="n">hasta</span><span class="o">);</span>
+    <span class="nc">VentaAgregado</span> <span class="n">agregado</span> <span class="o">=</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">agregar</span><span class="o">(</span><span class="nc">EstadoVenta</span><span class="o">.</span><span class="na">REGISTRADA</span><span class="o">,</span> <span class="n">inicio</span><span class="o">,</span> <span class="n">fin</span><span class="o">);</span>
+    <span class="nc">List</span><span class="o">&lt;</span><span class="nc">VentaResumen</span><span class="o">&gt;</span> <span class="n">ventas</span> <span class="o">=</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">resumir</span><span class="o">(</span><span class="nc">EstadoVenta</span><span class="o">.</span><span class="na">REGISTRADA</span><span class="o">,</span> <span class="n">inicio</span><span class="o">,</span> <span class="n">fin</span><span class="o">);</span>
+    <span class="k">return</span> <span class="k">new</span> <span class="nf">VentaReporte</span><span class="o">(</span><span class="n">desde</span><span class="o">,</span> <span class="n">hasta</span><span class="o">,</span> <span class="n">agregado</span><span class="o">,</span> <span class="n">ventas</span><span class="o">);</span>
+<span class="o">}</span>
+
+<span class="nd">@Override</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">ProductoVendido</span><span class="o">&gt;</span> <span class="nf">topProductos</span><span class="o">(</span><span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">,</span> <span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">,</span> <span class="kt">int</span> <span class="n">limite</span><span class="o">)</span> <span class="o">{</span>
+    <span class="n">validarRango</span><span class="o">(</span><span class="n">desde</span><span class="o">,</span> <span class="n">hasta</span><span class="o">);</span>
+    <span class="k">return</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">topProductos</span><span class="o">(</span><span class="nc">EstadoVenta</span><span class="o">.</span><span class="na">REGISTRADA</span><span class="o">,</span> <span class="n">inicioDe</span><span class="o">(</span><span class="n">desde</span><span class="o">),</span> <span class="n">finDe</span><span class="o">(</span><span class="n">hasta</span><span class="o">),</span>
+            <span class="nc">PageRequest</span><span class="o">.</span><span class="na">of</span><span class="o">(</span><span class="mi">0</span><span class="o">,</span> <span class="n">limite</span><span class="o">));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E4. Controlador.</strong> En el reporte, <code>desde</code> y <code>hasta</code> son <strong>obligatorias</strong>; en el top, opcionales, y <code>limite</code> va de 1 a 50:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@GetMapping</span><span class="o">(</span><span class="s">"/reporte"</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">VentaReporte</span><span class="o">&gt;</span> <span class="nf">reporte</span><span class="o">(</span>
+        <span class="nd">@RequestParam</span> <span class="nd">@DateTimeFormat</span><span class="o">(</span><span class="n">iso</span> <span class="o">=</span> <span class="nc">DateTimeFormat</span><span class="o">.</span><span class="na">ISO</span><span class="o">.</span><span class="na">DATE</span><span class="o">)</span> <span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">,</span>
+        <span class="nd">@RequestParam</span> <span class="nd">@DateTimeFormat</span><span class="o">(</span><span class="n">iso</span> <span class="o">=</span> <span class="nc">DateTimeFormat</span><span class="o">.</span><span class="na">ISO</span><span class="o">.</span><span class="na">DATE</span><span class="o">)</span> <span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">ventaService</span><span class="o">.</span><span class="na">reporte</span><span class="o">(</span><span class="n">desde</span><span class="o">,</span> <span class="n">hasta</span><span class="o">));</span>
+<span class="o">}</span>
+
+<span class="nd">@GetMapping</span><span class="o">(</span><span class="s">"/top-productos"</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">List</span><span class="o">&lt;</span><span class="nc">ProductoVendido</span><span class="o">&gt;&gt;</span> <span class="nf">topProductos</span><span class="o">(</span>
+        <span class="nd">@RequestParam</span><span class="o">(</span><span class="n">required</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span> <span class="nd">@DateTimeFormat</span><span class="o">(</span><span class="n">iso</span> <span class="o">=</span> <span class="nc">DateTimeFormat</span><span class="o">.</span><span class="na">ISO</span><span class="o">.</span><span class="na">DATE</span><span class="o">)</span> <span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">,</span>
+        <span class="nd">@RequestParam</span><span class="o">(</span><span class="n">required</span> <span class="o">=</span> <span class="kc">false</span><span class="o">)</span> <span class="nd">@DateTimeFormat</span><span class="o">(</span><span class="n">iso</span> <span class="o">=</span> <span class="nc">DateTimeFormat</span><span class="o">.</span><span class="na">ISO</span><span class="o">.</span><span class="na">DATE</span><span class="o">)</span> <span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">,</span>
+        <span class="nd">@Parameter</span><span class="o">(</span><span class="n">description</span> <span class="o">=</span> <span class="s">"Cuántos productos devolver (1 a 50)"</span><span class="o">)</span>
+        <span class="nd">@RequestParam</span><span class="o">(</span><span class="n">defaultValue</span> <span class="o">=</span> <span class="s">"5"</span><span class="o">)</span>
+        <span class="nd">@Min</span><span class="o">(</span><span class="n">value</span> <span class="o">=</span> <span class="mi">1</span><span class="o">,</span> <span class="n">message</span> <span class="o">=</span> <span class="s">"El límite debe ser al menos 1"</span><span class="o">)</span>
+        <span class="nd">@Max</span><span class="o">(</span><span class="n">value</span> <span class="o">=</span> <span class="mi">50</span><span class="o">,</span> <span class="n">message</span> <span class="o">=</span> <span class="s">"El límite no puede ser mayor que 50"</span><span class="o">)</span> <span class="kt">int</span> <span class="n">limite</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="nc">ResponseEntity</span><span class="o">.</span><span class="na">ok</span><span class="o">(</span><span class="n">ventaService</span><span class="o">.</span><span class="na">topProductos</span><span class="o">(</span><span class="n">desde</span><span class="o">,</span> <span class="n">hasta</span><span class="o">,</span> <span class="n">limite</span><span class="o">));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Ponlos <strong>antes</strong> de <code>@GetMapping(&quot;/{id}&quot;)</code> para que se lean en orden (Spring elige la ruta literal de todos modos, pero así el controlador se entiende mejor).</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E5.</strong> El reporte de noviembre, el de diciembre y un mes sin ventas:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/ventas/reporte?desde=2026-11-01&amp;hasta=2026-11-30'
+{"desde":"2026-11-01","hasta":"2026-11-30","agregado":{"cantidadVentas":3,"totalVendido":172.8,"ticketPromedio":57.60},"ventas":[{"id":4,"fecha":"2026-11-25T19:30:00","estado":"REGISTRADA","total":58.8,"cantidadDetalles":3},{"id":2,"fecha":"2026-11-10T17:40:00","estado":"REGISTRADA","total":91.2,"cantidadDetalles":3},{"id":1,"fecha":"2026-11-03T09:15:00","estado":"REGISTRADA","total":22.8,"cantidadDetalles":2}]}
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/ventas/reporte?desde=2026-12-01&amp;hasta=2026-12-31'
+{"desde":"2026-12-01","hasta":"2026-12-31","agregado":{"cantidadVentas":2,"totalVendido":87.1,"ticketPromedio":43.55},"ventas":[{"id":6,"fecha":"2026-12-05T16:20:00","estado":"REGISTRADA","total":44.7,"cantidadDetalles":3},{"id":5,"fecha":"2026-12-01T08:50:00","estado":"REGISTRADA","total":42.4,"cantidadDetalles":3}]}
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/ventas/reporte?desde=2027-01-01&amp;hasta=2027-01-31'
+{"desde":"2027-01-01","hasta":"2027-01-31","agregado":{"cantidadVentas":0,"totalVendido":0,"ticketPromedio":0},"ventas":[]}
+HTTP 200
+</code></pre></div></div>
+<p>22.80 + 91.20 + 58.80 = 172.80, entre 3 = <strong>57.60</strong>. La anulada (37.80) no cuenta. <code>ticketPromedio</code> sale con 2 decimales (<code>57.60</code>) porque lo calcula <code>divide(..., 2, HALF_UP)</code>; <code>totalVendido</code> sale como lo devuelve Oracle (<code>172.8</code>). En enero: <code>0 / 0 / 0</code> gracias a <code>COALESCE</code> y al <code>if</code> del constructor.</p>
+<p>Las tres SQL que llegan a Oracle:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">select count(v1_0.id), coalesce(sum(v1_0.total), 0) from ventas v1_0
+where v1_0.estado=? and v1_0.fecha&gt;=? and v1_0.fecha&lt;?
+
+select v1_0.id, v1_0.fecha, v1_0.estado, v1_0.total,
+       (select count(*) from detalle_ventas d1_0 where v1_0.id=d1_0.id_venta)
+from ventas v1_0 where v1_0.estado=? and v1_0.fecha&gt;=? and v1_0.fecha&lt;? order by v1_0.fecha desc
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E6.</strong> El ranking, sin rango (todo el historial) y con rango y límite:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/ventas/top-productos'
+[{"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidadVendida":20,"totalVendido":30},{"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidadVendida":8,"totalVendido":55.2},{"productoId":7,"nombreProducto":"Azúcar rubia 1 kg","cantidadVendida":6,"totalVendido":25.2},{"productoId":8,"nombreProducto":"Lejía 1 L","cantidadVendida":5,"totalVendido":17.5},{"productoId":3,"nombreProducto":"Arroz extra 5 kg","cantidadVendida":3,"totalVendido":67.5}]
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/ventas/top-productos?desde=2026-11-01&amp;hasta=2026-11-30&amp;limite=3'
+[{"productoId":1,"nombreProducto":"Agua mineral 625 ml","cantidadVendida":16,"totalVendido":24},{"productoId":2,"nombreProducto":"Gaseosa 1.5 L","cantidadVendida":6,"totalVendido":41.4},{"productoId":7,"nombreProducto":"Azúcar rubia 1 kg","cantidadVendida":4,"totalVendido":16.8}]
+HTTP 200
+</code></pre></div></div>
+<p>SQL del ranking (los filtros opcionales llegan tal cual a Oracle como <code>(? is null or ...)</code>):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">select dv1_0.id_producto, dv1_0.nombre_producto, sum(dv1_0.cantidad), sum(dv1_0.subtotal)
+from detalle_ventas dv1_0 join ventas v1_0 on v1_0.id=dv1_0.id_venta
+where v1_0.estado=? and (? is null or v1_0.fecha&gt;=?) and (? is null or v1_0.fecha&lt;?)
+group by dv1_0.id_producto, dv1_0.nombre_producto
+order by sum(dv1_0.cantidad) desc, sum(dv1_0.subtotal) desc
+fetch first ? rows only
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+El arroz entra quinto con 3 unidades, empatado con el aceite y el jugo (también 3): gana por monto (67.5). Y el detergente suma solo 1 unidad: los 2 de la venta 3 están <strong>anulados</strong> y no cuentan.</p>
+</blockquote>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E7. El reporte está vivo.</strong> Registra una venta de 20 detergentes y vuelve a consultar:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -s -w '\nHTTP %{http_code}\n' -X POST http://localhost:8080/api/v1/ventas -H 'Content-Type: application/json' -d '{"detalles":[{"productoId":5,"cantidad":20}]}'
+{"id":27,"fecha":"2026-12-07T16:55:09.650009","estado":"REGISTRADA","total":378.0,"detalles":[{"productoId":5,"nombreProducto":"Detergente 2 kg","cantidad":20,"precioUnitario":18.9,"subtotal":378.0}]}
+HTTP 201
+
+$ curl -s -w '\nHTTP %{http_code}\n' 'http://localhost:8080/api/v1/productos/stock-bajo'
+[{"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":5,"categoria":{"id":3,"nombre":"Limpieza"}}]
+HTTP 200
+</code></pre></div></div>
+<p>Ahora el detergente (25 − 20 = 5) aparece en el stock bajo con el umbral por defecto, y el reporte de diciembre pasa a <code>&quot;cantidadVentas&quot;:3,&quot;totalVendido&quot;:465.1,&quot;ticketPromedio&quot;:155.03</code>. ¿Por qué el <code>id</code> salió <strong>27</strong> y no 7, si el script dejó la identidad en 7? Lo verás en <a href="#-te-atascaste">¿Te atascaste?</a>. (Y <code>378.0</code> en el <code>POST</code> frente a <code>378</code> en el reporte es la misma escala de <code>BigDecimal</code> de la semana 4.)</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control E.</strong> Noviembre da <code>3 / 172.8 / 57.60</code>, enero da <code>0 / 0 / 0</code> sin errores, y en el ranking el agua encabeza con 20 unidades.</p>
+</blockquote>
+<h3>Bloque F · Parámetros inválidos: <code>400</code> claros</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F1.</strong> En <code>GlobalExceptionHandler</code>, agrega los handlers nuevos (imports: <code>org.springframework.web.bind.MissingServletRequestParameterException</code>, <code>org.springframework.web.method.annotation.HandlerMethodValidationException</code>, <code>org.springframework.data.core.PropertyReferenceException</code>):</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="cm">/** Falta un @RequestParam obligatorio (p. ej. /ventas/reporte sin ?desde=). */</span>
+<span class="nd">@ExceptionHandler</span><span class="o">(</span><span class="nc">MissingServletRequestParameterException</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">Map</span><span class="o">&lt;</span><span class="nc">String</span><span class="o">,</span> <span class="nc">Object</span><span class="o">&gt;&gt;</span> <span class="nf">handleMissingParam</span><span class="o">(</span><span class="nc">MissingServletRequestParameterException</span> <span class="n">ex</span><span class="o">,</span>
+                                                              <span class="nc">HttpServletRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="nf">construir</span><span class="o">(</span><span class="nc">HttpStatus</span><span class="o">.</span><span class="na">BAD_REQUEST</span><span class="o">,</span>
+            <span class="s">"Falta el parámetro obligatorio '"</span> <span class="o">+</span> <span class="n">ex</span><span class="o">.</span><span class="na">getParameterName</span><span class="o">()</span> <span class="o">+</span> <span class="s">"'"</span><span class="o">,</span> <span class="n">request</span><span class="o">);</span>
+<span class="o">}</span>
+
+<span class="cm">/** @PositiveOrZero int umbral, @Min/@Max int limite: mismo formato que los errores del cuerpo. */</span>
+<span class="nd">@ExceptionHandler</span><span class="o">(</span><span class="nc">HandlerMethodValidationException</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">Map</span><span class="o">&lt;</span><span class="nc">String</span><span class="o">,</span> <span class="nc">Object</span><span class="o">&gt;&gt;</span> <span class="nf">handleMethodValidation</span><span class="o">(</span><span class="nc">HandlerMethodValidationException</span> <span class="n">ex</span><span class="o">,</span>
+                                                                  <span class="nc">HttpServletRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+    <span class="nc">Map</span><span class="o">&lt;</span><span class="nc">String</span><span class="o">,</span> <span class="nc">String</span><span class="o">&gt;</span> <span class="n">errores</span> <span class="o">=</span> <span class="k">new</span> <span class="nc">LinkedHashMap</span><span class="o">&lt;&gt;();</span>
+    <span class="n">ex</span><span class="o">.</span><span class="na">getParameterValidationResults</span><span class="o">().</span><span class="na">forEach</span><span class="o">(</span><span class="n">resultado</span> <span class="o">-&gt;</span> <span class="n">resultado</span><span class="o">.</span><span class="na">getResolvableErrors</span><span class="o">()</span>
+            <span class="o">.</span><span class="na">forEach</span><span class="o">(</span><span class="n">error</span> <span class="o">-&gt;</span> <span class="n">errores</span><span class="o">.</span><span class="na">putIfAbsent</span><span class="o">(</span><span class="n">resultado</span><span class="o">.</span><span class="na">getMethodParameter</span><span class="o">().</span><span class="na">getParameterName</span><span class="o">(),</span>
+                    <span class="n">error</span><span class="o">.</span><span class="na">getDefaultMessage</span><span class="o">())));</span>
+    <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">Map</span><span class="o">&lt;</span><span class="nc">String</span><span class="o">,</span> <span class="nc">Object</span><span class="o">&gt;&gt;</span> <span class="n">respuesta</span> <span class="o">=</span>
+            <span class="n">construir</span><span class="o">(</span><span class="nc">HttpStatus</span><span class="o">.</span><span class="na">BAD_REQUEST</span><span class="o">,</span> <span class="s">"Error de validación en los parámetros"</span><span class="o">,</span> <span class="n">request</span><span class="o">);</span>
+    <span class="n">respuesta</span><span class="o">.</span><span class="na">getBody</span><span class="o">().</span><span class="na">put</span><span class="o">(</span><span class="s">"errores"</span><span class="o">,</span> <span class="n">errores</span><span class="o">);</span>
+    <span class="k">return</span> <span class="n">respuesta</span><span class="o">;</span>
+<span class="o">}</span>
+
+<span class="cm">/** Regla de negocio sobre los parámetros (p. ej. rango de fechas al revés). */</span>
+<span class="nd">@ExceptionHandler</span><span class="o">(</span><span class="nc">SolicitudInvalidaException</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">Map</span><span class="o">&lt;</span><span class="nc">String</span><span class="o">,</span> <span class="nc">Object</span><span class="o">&gt;&gt;</span> <span class="nf">handleSolicitudInvalida</span><span class="o">(</span><span class="nc">SolicitudInvalidaException</span> <span class="n">ex</span><span class="o">,</span>
+                                                                   <span class="nc">HttpServletRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="nf">construir</span><span class="o">(</span><span class="nc">HttpStatus</span><span class="o">.</span><span class="na">BAD_REQUEST</span><span class="o">,</span> <span class="n">ex</span><span class="o">.</span><span class="na">getMessage</span><span class="o">(),</span> <span class="n">request</span><span class="o">);</span>
+<span class="o">}</span>
+
+<span class="cm">/** ?sort=campoQueNoExiste: Spring Data no encuentra el atributo en la entidad. */</span>
+<span class="nd">@ExceptionHandler</span><span class="o">(</span><span class="nc">PropertyReferenceException</span><span class="o">.</span><span class="na">class</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">ResponseEntity</span><span class="o">&lt;</span><span class="nc">Map</span><span class="o">&lt;</span><span class="nc">String</span><span class="o">,</span> <span class="nc">Object</span><span class="o">&gt;&gt;</span> <span class="nf">handlePropertyReference</span><span class="o">(</span><span class="nc">PropertyReferenceException</span> <span class="n">ex</span><span class="o">,</span>
+                                                                   <span class="nc">HttpServletRequest</span> <span class="n">request</span><span class="o">)</span> <span class="o">{</span>
+    <span class="k">return</span> <span class="nf">construir</span><span class="o">(</span><span class="nc">HttpStatus</span><span class="o">.</span><span class="na">BAD_REQUEST</span><span class="o">,</span>
+            <span class="s">"No se puede ordenar ni filtrar por '"</span> <span class="o">+</span> <span class="n">ex</span><span class="o">.</span><span class="na">getPropertyName</span><span class="o">()</span> <span class="o">+</span> <span class="s">"'"</span><span class="o">,</span> <span class="n">request</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F2.</strong> Mejora el handler de <code>MethodArgumentTypeMismatchException</code> (el de la semana 2) para que dé una <strong>pista</strong>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nc">String</span> <span class="n">mensaje</span> <span class="o">=</span> <span class="s">"El parámetro '"</span> <span class="o">+</span> <span class="n">ex</span><span class="o">.</span><span class="na">getName</span><span class="o">()</span> <span class="o">+</span> <span class="s">"' tiene un valor inválido: "</span> <span class="o">+</span> <span class="n">ex</span><span class="o">.</span><span class="na">getValue</span><span class="o">();</span>
+<span class="nc">Class</span><span class="o">&lt;?&gt;</span> <span class="n">tipo</span> <span class="o">=</span> <span class="n">ex</span><span class="o">.</span><span class="na">getRequiredType</span><span class="o">();</span>
+<span class="k">if</span> <span class="o">(</span><span class="n">tipo</span> <span class="o">==</span> <span class="nc">LocalDate</span><span class="o">.</span><span class="na">class</span><span class="o">)</span> <span class="o">{</span>
+    <span class="n">mensaje</span> <span class="o">+=</span> <span class="s">" (formato esperado: yyyy-MM-dd)"</span><span class="o">;</span>
+<span class="o">}</span> <span class="k">else</span> <span class="k">if</span> <span class="o">(</span><span class="n">tipo</span> <span class="o">!=</span> <span class="kc">null</span> <span class="o">&amp;&amp;</span> <span class="n">tipo</span><span class="o">.</span><span class="na">isEnum</span><span class="o">())</span> <span class="o">{</span>
+    <span class="n">mensaje</span> <span class="o">+=</span> <span class="s">" (valores permitidos: "</span> <span class="o">+</span> <span class="nc">Arrays</span><span class="o">.</span><span class="na">toString</span><span class="o">(</span><span class="n">tipo</span><span class="o">.</span><span class="na">getEnumConstants</span><span class="o">())</span> <span class="o">+</span> <span class="s">")"</span><span class="o">;</span>
+<span class="o">}</span>
+<span class="k">return</span> <span class="nf">construir</span><span class="o">(</span><span class="nc">HttpStatus</span><span class="o">.</span><span class="na">BAD_REQUEST</span><span class="o">,</span> <span class="n">mensaje</span><span class="o">,</span> <span class="n">request</span><span class="o">);</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F3.</strong> Provoca cada error. Todos responden <code>400</code> con el formato de siempre:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -s 'http://localhost:8080/api/v1/ventas?desde=01/11/2026'
+{"timestamp":"2026-12-07T21:54:26.846936Z","status":400,"error":"Bad Request","message":"El parámetro 'desde' tiene un valor inválido: 01/11/2026 (formato esperado: yyyy-MM-dd)","path":"/api/v1/ventas"}
+
+$ curl -s 'http://localhost:8080/api/v1/ventas?estado=PAGADA'
+{"timestamp":"2026-12-07T21:54:26.854611Z","status":400,"error":"Bad Request","message":"El parámetro 'estado' tiene un valor inválido: PAGADA (valores permitidos: [REGISTRADA, ANULADA])","path":"/api/v1/ventas"}
+
+$ curl -s 'http://localhost:8080/api/v1/ventas?desde=2026-11-30&amp;hasta=2026-11-01'
+{"timestamp":"2026-12-07T21:54:26.864002Z","status":400,"error":"Bad Request","message":"La fecha 'desde' (2026-11-30) no puede ser posterior a la fecha 'hasta' (2026-11-01)","path":"/api/v1/ventas"}
+
+$ curl -s 'http://localhost:8080/api/v1/ventas/reporte?desde=2026-11-01'
+{"timestamp":"2026-12-07T21:54:26.924673Z","status":400,"error":"Bad Request","message":"Falta el parámetro obligatorio 'hasta'","path":"/api/v1/ventas/reporte"}
+
+$ curl -s 'http://localhost:8080/api/v1/ventas/top-productos?limite=100'
+{"timestamp":"2026-12-07T21:54:26.983583Z","status":400,"error":"Bad Request","message":"Error de validación en los parámetros","path":"/api/v1/ventas/top-productos","errores":{"limite":"El límite no puede ser mayor que 50"}}
+
+$ curl -s 'http://localhost:8080/api/v1/productos/stock-bajo?umbral=-5'
+{"timestamp":"2026-12-07T21:54:14.667256Z","status":400,"error":"Bad Request","message":"Error de validación en los parámetros","path":"/api/v1/productos/stock-bajo","errores":{"umbral":"El umbral no puede ser negativo"}}
+
+$ curl -s 'http://localhost:8080/api/v1/productos/stock-bajo?umbral=diez'
+{"timestamp":"2026-12-07T21:54:14.679251Z","status":400,"error":"Bad Request","message":"El parámetro 'umbral' tiene un valor inválido: diez","path":"/api/v1/productos/stock-bajo"}
+
+$ curl -s 'http://localhost:8080/api/v1/productos?sort=precioo,desc'
+{"timestamp":"2026-12-07T21:54:14.583300Z","status":400,"error":"Bad Request","message":"No se puede ordenar ni filtrar por 'precioo'","path":"/api/v1/productos"}
+</code></pre></div></div>
+<p>En el log del <code>sort</code> inválido verás la causa con una sugerencia:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Resolved [org.springframework.data.core.PropertyReferenceException: No property 'precioo' found for type 'Producto'; Did you mean 'precio']
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control F.</strong> Ninguna de estas peticiones produce un <code>500</code> ni una traza. Fíjate en las dos formas de &quot;umbral malo&quot;: <code>-5</code> <strong>sí</strong> es un <code>int</code> y falla la <strong>validación</strong> (<code>errores.umbral</code>); <code>diez</code> ni siquiera se puede <strong>convertir</strong> a <code>int</code> (mensaje de tipo inválido).</p>
+</blockquote>
+<h3>Bloque G · CORS para el frontend</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G1.</strong> Crea <code>pe/edu/upeu/sales/CorsConfig.java</code> (en el paquete raíz, como <code>OpenApiConfig</code>: es configuración, no un módulo) con el código de la teoría. Detalles que importan:</p>
+<table>
+<thead>
+<tr>
+<th>Línea</th>
+<th>Por qué</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@Value(&quot;${sales.cors.allowed-origins:http://localhost:4200}&quot;) String[] allowedOrigins</code></td>
+<td>Spring parte <code>&quot;a,b,c&quot;</code> por comas; si la propiedad no existe, usa el frontend local</td>
+</tr>
+<tr>
+<td><code>addMapping(&quot;/api/**&quot;)</code></td>
+<td>solo la API; Swagger y Actuator quedan fuera</td>
+</tr>
+<tr>
+<td><code>allowedMethods(&quot;GET&quot;, &quot;POST&quot;, &quot;PUT&quot;, &quot;PATCH&quot;, &quot;DELETE&quot;)</code></td>
+<td><code>TRACE</code> y otros quedan prohibidos</td>
+</tr>
+<tr>
+<td><code>exposedHeaders(&quot;X-Trace-ID&quot;)</code></td>
+<td>sin esto, el JavaScript <strong>no puede leer</strong> el id de correlación del <code>CorrelationIdFilter</code></td>
+</tr>
+<tr>
+<td><code>maxAge(3600)</code></td>
+<td>el navegador recuerda el preflight 1 hora y no lo repite en cada petición</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G2.</strong> Reinicia y simula con <code>curl</code> lo que hace el navegador. <strong>Preflight permitido:</strong></p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -i -X OPTIONS http://localhost:8080/api/v1/productos -H 'Origin: http://localhost:4200' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type'
+HTTP/1.1 200
+X-Trace-ID: bd56d9bb-d8ad-473b-98bb-87f41e01cd6b
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Access-Control-Allow-Origin: http://localhost:4200
+Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE
+Access-Control-Allow-Headers: content-type
+Access-Control-Expose-Headers: X-Trace-ID
+Access-Control-Max-Age: 3600
+Allow: GET, HEAD, POST, PUT, DELETE, OPTIONS, PATCH
+Content-Length: 0
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G3. Preflight rechazado</strong> (origen extraño, o método no permitido):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -i -X OPTIONS http://localhost:8080/api/v1/productos -H 'Origin: http://sitio-malicioso.com' -H 'Access-Control-Request-Method: POST'
+HTTP/1.1 403
+X-Trace-ID: 70f9c13b-f93c-40f0-a86c-cd7920465d79
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Transfer-Encoding: chunked
+
+Invalid CORS request
+
+$ curl -i -X OPTIONS http://localhost:8080/api/v1/ventas -H 'Origin: http://localhost:4200' -H 'Access-Control-Request-Method: TRACE'
+HTTP/1.1 403
+...
+Invalid CORS request
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G4. Peticiones reales con y sin <code>Origin</code>:</strong></p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -i 'http://localhost:8080/api/v1/productos/stock-bajo?umbral=30' -H 'Origin: http://localhost:4200'
+HTTP/1.1 200
+X-Trace-ID: 2809a7b2-4867-47d1-92e6-312c7e8ac74b
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Access-Control-Allow-Origin: http://localhost:4200
+Access-Control-Expose-Headers: X-Trace-ID
+Content-Type: application/json
+
+[{"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25,"categoria":{"id":3,"nombre":"Limpieza"}}]
+
+$ curl -i 'http://localhost:8080/api/v1/productos/stock-bajo?umbral=30' -H 'Origin: http://sitio-malicioso.com'
+HTTP/1.1 403
+...
+Invalid CORS request
+
+$ curl -i 'http://localhost:8080/api/v1/productos/stock-bajo?umbral=30'
+HTTP/1.1 200
+X-Trace-ID: e84b4903-24aa-4a7b-8b8b-5012d974682d
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Content-Type: application/json
+
+[{"id":5,"nombre":"Detergente 2 kg","precio":18.9,"stock":25,"categoria":{"id":3,"nombre":"Limpieza"}}]
+</code></pre></div></div>
+<p>El último <strong>no</strong> envía <code>Origin</code> (como Postman u otro backend) y CORS no aplica: <code>200</code> sin ninguna cabecera <code>Access-Control-*</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G5. Fuera de <code>/api/**</code>:</strong> el preflight a Actuator responde <code>200</code> pero <strong>sin</strong> <code>Access-Control-Allow-Origin</code>, así que un navegador lo bloquearía:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -i -X OPTIONS http://localhost:8080/actuator/health -H 'Origin: http://localhost:4200' -H 'Access-Control-Request-Method: GET'
+HTTP/1.1 200
+X-Trace-ID: fa052a5b-4a79-4a4b-b21a-b90569e4e348
+Allow: GET, HEAD, POST, PUT, DELETE, OPTIONS, PATCH
+Content-Length: 0
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+La primera línea dice <code>HTTP/1.1 200</code> sin la palabra <code>OK</code>: Tomcat ya no envía el texto del estado. Y <code>Vary: Origin, ...</code> aparece siempre, para que un caché intermedio no le entregue a un origen la respuesta preparada para otro.</p>
+</blockquote>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control G.</strong> El preflight desde <code>http://localhost:4200</code> responde <code>200</code> con <code>Access-Control-Allow-Origin: http://localhost:4200</code> y <code>Access-Control-Max-Age: 3600</code>; desde <code>http://sitio-malicioso.com</code> responde <code>403</code> con <code>Invalid CORS request</code>.</p>
+</blockquote>
+<h3>Bloque H · Pruebas automáticas</h3>
+<p>Son 27 pruebas nuevas o reescritas. Copia las clases completas de la <a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-05/sales-backend/src/test/java/pe/edu/upeu/sales">rama <code>semana-05</code></a>. Lo esencial:</p>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H1. <code>ProductoControllerTest</code></strong> (ahora 20 pruebas). Las de <code>listar</code> se reescriben para la página. Con un <code>ArgumentCaptor</code> compruebas el <code>Pageable</code> que Spring armó desde la URL:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nc">ArgumentCaptor</span><span class="o">&lt;</span><span class="nc">Pageable</span><span class="o">&gt;</span> <span class="n">pageable</span> <span class="o">=</span> <span class="nc">ArgumentCaptor</span><span class="o">.</span><span class="na">forClass</span><span class="o">(</span><span class="nc">Pageable</span><span class="o">.</span><span class="na">class</span><span class="o">);</span>
+<span class="n">verify</span><span class="o">(</span><span class="n">productoService</span><span class="o">).</span><span class="na">buscar</span><span class="o">(</span><span class="n">isNull</span><span class="o">(),</span> <span class="n">isNull</span><span class="o">(),</span> <span class="n">pageable</span><span class="o">.</span><span class="na">capture</span><span class="o">());</span>
+<span class="n">assertThat</span><span class="o">(</span><span class="n">pageable</span><span class="o">.</span><span class="na">getValue</span><span class="o">().</span><span class="na">getPageNumber</span><span class="o">()).</span><span class="na">isZero</span><span class="o">();</span>
+<span class="n">assertThat</span><span class="o">(</span><span class="n">pageable</span><span class="o">.</span><span class="na">getValue</span><span class="o">().</span><span class="na">getPageSize</span><span class="o">()).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="mi">10</span><span class="o">);</span>
+<span class="n">assertThat</span><span class="o">(</span><span class="n">pageable</span><span class="o">.</span><span class="na">getValue</span><span class="o">().</span><span class="na">getSort</span><span class="o">()).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="nc">Sort</span><span class="o">.</span><span class="na">by</span><span class="o">(</span><span class="s">"id"</span><span class="o">));</span>
+</code></pre></div></div>
+<p>Otras: <code>size=100000</code> → 50, <code>sort</code> inválido → 400, stock bajo con el umbral por defecto (10, de <code>application.yml</code>), umbral negativo → <code>errores.umbral</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H2. <code>VentaConsultaControllerTest</code></strong> (<code>@WebMvcTest</code>, 9 pruebas): filtros convertidos a <code>LocalDate</code> y enum, fecha mal formada, estado desconocido, <code>desde &gt; hasta</code>, reporte 200, reporte sin <code>hasta</code>, top con límite por defecto 5, <code>limite</code> 0 y 500 → 400.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H3. <code>CorsConfigTest</code></strong> (<code>@WebMvcTest(ProductoController.class)</code>, 4 pruebas). <code>@WebMvcTest</code> carga los <code>WebMvcConfigurer</code>, así que <code>CorsConfig</code> participa:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Test</span>
+<span class="kt">void</span> <span class="nf">preflight_desdeOtroOrigen_esRechazadoCon403</span><span class="o">()</span> <span class="kd">throws</span> <span class="nc">Exception</span> <span class="o">{</span>
+    <span class="n">mockMvc</span><span class="o">.</span><span class="na">perform</span><span class="o">(</span><span class="n">options</span><span class="o">(</span><span class="s">"/api/v1/productos"</span><span class="o">)</span>
+                    <span class="o">.</span><span class="na">header</span><span class="o">(</span><span class="nc">HttpHeaders</span><span class="o">.</span><span class="na">ORIGIN</span><span class="o">,</span> <span class="s">"http://sitio-malicioso.com"</span><span class="o">)</span>
+                    <span class="o">.</span><span class="na">header</span><span class="o">(</span><span class="nc">HttpHeaders</span><span class="o">.</span><span class="na">ACCESS_CONTROL_REQUEST_METHOD</span><span class="o">,</span> <span class="s">"GET"</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">status</span><span class="o">().</span><span class="na">isForbidden</span><span class="o">())</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">content</span><span class="o">().</span><span class="na">string</span><span class="o">(</span><span class="s">"Invalid CORS request"</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">header</span><span class="o">().</span><span class="na">doesNotExist</span><span class="o">(</span><span class="nc">HttpHeaders</span><span class="o">.</span><span class="na">ACCESS_CONTROL_ALLOW_ORIGIN</span><span class="o">));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>La del preflight permitido termina con <code>verifyNoInteractions(productoService)</code>: el preflight <strong>no llega</strong> al controlador.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H4. <code>VentaRepositoryReporteTest</code></strong> (<code>@DataJpaTest</code> contra Oracle, 5 pruebas). Prueba las consultas JPQL de verdad, con ventas del año <strong>2031</strong> para no mezclarse con las de ejemplo:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@DataJpaTest</span>
+<span class="nd">@AutoConfigureTestDatabase</span><span class="o">(</span><span class="n">replace</span> <span class="o">=</span> <span class="nc">AutoConfigureTestDatabase</span><span class="o">.</span><span class="na">Replace</span><span class="o">.</span><span class="na">NONE</span><span class="o">)</span>
+<span class="kd">class</span> <span class="nc">VentaRepositoryReporteTest</span> <span class="o">{</span>
+    <span class="c1">// @BeforeEach: 2 REGISTRADA en marzo (una el 31 a las 23:59:59), 1 ANULADA en marzo, 1 el 1 de abril 00:00</span>
+
+    <span class="nd">@Test</span>
+    <span class="kt">void</span> <span class="nf">agregar_cuentaSumaYPromediaSoloLasRegistradasDelRango</span><span class="o">()</span> <span class="o">{</span>
+        <span class="nc">VentaAgregado</span> <span class="n">agregado</span> <span class="o">=</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">agregar</span><span class="o">(</span><span class="nc">EstadoVenta</span><span class="o">.</span><span class="na">REGISTRADA</span><span class="o">,</span> <span class="no">MARZO</span><span class="o">,</span> <span class="no">ABRIL</span><span class="o">);</span>
+
+        <span class="n">assertThat</span><span class="o">(</span><span class="n">agregado</span><span class="o">.</span><span class="na">cantidadVentas</span><span class="o">()).</span><span class="na">isEqualTo</span><span class="o">(</span><span class="mi">2</span><span class="o">);</span>
+        <span class="n">assertThat</span><span class="o">(</span><span class="n">agregado</span><span class="o">.</span><span class="na">totalVendido</span><span class="o">()).</span><span class="na">isEqualByComparingTo</span><span class="o">(</span><span class="s">"18.90"</span><span class="o">);</span>
+        <span class="n">assertThat</span><span class="o">(</span><span class="n">agregado</span><span class="o">.</span><span class="na">ticketPromedio</span><span class="o">()).</span><span class="na">isEqualByComparingTo</span><span class="o">(</span><span class="s">"9.45"</span><span class="o">);</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>En Spring Boot 4 los imports son <code>org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest</code> y <code>org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase</code>. <code>replace = NONE</code> significa &quot;usa el Oracle configurado, no una base en memoria&quot;. Cada prueba hace rollback al final.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H5. <code>VentaServiceImplTest</code></strong> (+2): la conversión de días a <code>[00:00, día siguiente 00:00)</code> y que <code>desde &gt; hasta</code> lanza <code>SolicitudInvalidaException</code> <strong>sin</strong> tocar el repositorio. En <code>VentaControllerTest</code>, <code>listar()</code> pasa a ser <code>buscar(null, null, null)</code>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H6.</strong> Corre todo:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">./mvnw clean verify
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control H.</strong> <code>Tests run: 65, Failures: 0, Errors: 0</code> y <code>BUILD SUCCESS</code> (eran 38). <code>ModularityTests</code> sigue en verde con los mismos 4 módulos: <code>PaginaResponse</code> vive en <code>catalogo/producto/dto</code> (ya expuesto) y <code>CorsConfig</code> está en el paquete raíz.</p>
+</blockquote>
+<h2>🆘 ¿Te atascaste?</h2>
+<details>
+<summary><b><code>WARN ... Serializing PageImpl instances as-is is not supported</code></b></summary>
+<p>Pasó de verdad al probar la rama: devolviste un <code>Page&lt;T&gt;</code> (o <code>new PageImpl&lt;&gt;(...)</code>) directamente desde el controlador.</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">WARN  o.s.d.w.c.SpringDataJackson3Configuration$PageModule$WarningLoggingModifier - Serializing PageImpl instances as-is is not supported, meaning that there is no guarantee about the stability of the resulting JSON structure!
+	For a stable JSON structure, please use Spring Data's PagedModel (globally via @EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO))
+</code></pre></div></div>
+<p>El JSON obtenido traía todo esto:</p>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"content"</span><span class="p">:[</span><span class="s2">"a"</span><span class="p">,</span><span class="s2">"b"</span><span class="p">],</span><span class="nl">"empty"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nl">"first"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nl">"last"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nl">"number"</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nl">"numberOfElements"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"pageable"</span><span class="p">:{</span><span class="nl">"offset"</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nl">"pageNumber"</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nl">"pageSize"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"paged"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nl">"sort"</span><span class="p">:{</span><span class="nl">"empty"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nl">"sorted"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nl">"unsorted"</span><span class="p">:</span><span class="kc">false</span><span class="p">},</span><span class="nl">"unpaged"</span><span class="p">:</span><span class="kc">false</span><span class="p">},</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nl">"sort"</span><span class="p">:{</span><span class="nl">"empty"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nl">"sorted"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nl">"unsorted"</span><span class="p">:</span><span class="kc">false</span><span class="p">},</span><span class="nl">"totalElements"</span><span class="p">:</span><span class="mi">5</span><span class="p">,</span><span class="nl">"totalPages"</span><span class="p">:</span><span class="mi">3</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+<p>Devuelve <code>PaginaResponse.de(pagina)</code>. Fíjate en &quot;Jackson3&quot; en el nombre del logger: Spring Boot 4 usa Jackson 3 (paquete <code>tools.jackson</code>).</p>
+</details>
+<details>
+<summary><b>La app no arranca: <code>QueryCreationException ... Missing constructor for type 'VentaAgregado'</code></b></summary>
+<p>Se provocó a propósito cambiando el constructor a <code>VentaAgregado(int, BigDecimal)</code>. Falla <strong>al arrancar</strong>, no al llamar al endpoint, porque Spring Data valida las <code>@Query</code>:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Caused by: org.springframework.data.repository.query.QueryCreationException: Cannot create query for method [VentaRepository.agregar(pe.edu.upeu.sales.ventas.venta.entity.EstadoVenta,java.time.LocalDateTime,java.time.LocalDateTime)]; Query validation failed for 'SELECT new pe.edu.upeu.sales.ventas.venta.dto.VentaAgregado(COUNT(v), COALESCE(SUM(v.total), 0)) FROM Venta v WHERE ...'
+Caused by: org.hibernate.query.SemanticException: Missing constructor for type 'VentaAgregado' [SELECT new pe.edu.upeu.sales.ventas.venta.dto.VentaAgregado(COUNT(v), COALESCE(SUM(v.total), 0)) FROM Venta v WHERE v.estado = :estado AND v.fecha &gt;= :desde AND v.fecha &lt; :hasta]
+</code></pre></div></div>
+<p><code>COUNT</code> devuelve <code>Long</code>: el constructor debe recibir <code>long</code>. Revisa la tabla de tipos de la teoría (<code>SUM</code> de un <code>Integer</code> → <code>Long</code>, <code>SIZE</code> → <code>Integer</code>) y que el nombre en <code>new</code> lleve el <strong>paquete completo</strong>.</p>
+</details>
+<details>
+<summary><b>Las líneas de una venta salen desordenadas al filtrar</b></summary>
+<p>Pasó de verdad: con <code>buscar</code> + <code>@EntityGraph</code>, la venta 4 devolvió sus líneas como agua, jugo, gaseosa (ids de detalle 9, 8, 7) y no en el orden de registro. Una <code>List</code> de <code>@OneToMany</code> sin <code>@OrderBy</code> no tiene orden garantizado: depende de cómo Oracle resuelva el <code>JOIN</code>. Agrega <code>@OrderBy(&quot;id&quot;)</code> a <code>Venta.detalles</code> (paso D3).</p>
+</details>
+<details>
+<summary><b>La primera venta por la API salió con id 27 y no con 7</b></summary>
+<p>Pasó de verdad: tras aplicar el script 04 (identidad en 7) se corrió <code>./mvnw verify</code>. <code>VentaRepositoryReporteTest</code> (<code>@DataJpaTest</code>, rollback por prueba) inserta 4 ventas × 5 pruebas: el rollback deshace las <strong>filas</strong>, pero <strong>no devuelve los números</strong> de la identidad. Es normal. Un id no es un &quot;número correlativo de boleta&quot;; si algún día necesitas uno sin huecos, es otra columna con su propia regla.</p>
+</details>
+<details>
+<summary><b><code>?sort=precioo</code> responde 500, o <code>PropertyReferenceException</code> no compila</b></summary>
+<p>Sin el handler del paso F1, un <code>sort</code> por un campo inexistente terminaría en error del servidor. Agrega el <code>@ExceptionHandler(PropertyReferenceException.class)</code>. Ojo con el import: en Spring Data 4 la clase está en <code>org.springframework.data.core</code> (antes en <code>org.springframework.data.mapping</code>); un import copiado de un tutorial antiguo <strong>no compila</strong>.</p>
+</details>
+<details>
+<summary><b>El reporte del mes no incluye la venta del último día</b></summary>
+<p>Comparaste <code>v.fecha &lt;= :hasta</code> con <code>hasta = 2026-11-30T00:00</code>: una venta del 30 a las 19:30 queda <strong>fuera</strong>. Usa el rango medio abierto: <code>v.fecha &lt; :hasta</code> con <code>hasta = día siguiente a las 00:00</code> (<code>finDe</code> en el paso D2). <code>VentaRepositoryReporteTest</code> inserta una venta a las 23:59:59 del último día justamente para vigilarlo.</p>
+</details>
+<details>
+<summary><b><code>Port 8080 was already in use</code></b></summary>
+<p>Pasó de verdad al capturar las respuestas de esta guía. Arranca en otro puerto con <code>./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081</code> y cambia <code>8080</code> por <code>8081</code> en los <code>curl</code>. Las respuestas son idénticas.</p>
+</details>
+<details>
+<summary><b><code>HHH90003004: firstResult/maxResults specified with collection fetch; applying in memory</code></b></summary>
+<p>Este error <strong>no</strong> ocurrió en la rama porque se evitó desde el diseño. Aparece si combinas <code>@EntityGraph</code> (o <code>JOIN FETCH</code>) de una <strong>colección</strong> con un <code>Pageable</code>, por ejemplo para paginar ventas con sus detalles. Hibernate no puede cortar en SQL (una venta ocupa varias filas del <code>JOIN</code>), así que trae <strong>todo</strong> y pagina en memoria. Por eso solo se pagina productos (<code>categoria</code> es <code>@ManyToOne</code>). El reto 🥇 muestra cómo paginar ventas bien.</p>
+</details>
+<details>
+<summary><b>El navegador dice que CORS bloqueó la petición, pero en curl y Postman funciona</b></summary>
+<p>Es lo esperado: curl y Postman no envían <code>Origin</code>, así que CORS no aplica. Diagnóstico: en DevTools → Network, busca el <code>OPTIONS</code> (preflight). Si respondió <code>403</code> o le falta <code>Access-Control-Allow-Origin</code>:</p>
+<ol>
+<li>Revisa <code>sales.cors.allowed-origins</code>: el origen debe coincidir en <strong>esquema, host y puerto</strong>. <code>https://localhost:4200</code>, <code>http://localhost:4201</code> o <code>http://127.0.0.1:4200</code> son <strong>otros orígenes</strong> distintos de <code>http://localhost:4200</code>. (Una <code>/</code> final sí da igual: Spring la recorta al configurar y al comparar.)</li>
+<li>Si el frontend corre en varias direcciones, ponlas todas separadas por comas: <code>allowed-origins: http://localhost:4200,http://127.0.0.1:4200</code>.</li>
+<li>¿La ruta está bajo <code>/api/**</code>? Fuera de ella no hay cabeceras CORS (paso G5).</li>
+<li>¿El método está en <code>allowedMethods</code>?</li>
+</ol>
+</details>
+<details>
+<summary><b><code>IllegalArgumentException: When allowCredentials is true, allowedOrigins cannot contain the special value "*"</code></b></summary>
+<p>Previsto, no ocurrió en la rama. Pasa si combinas <code>allowedOrigins(&quot;*&quot;)</code> con <code>allowCredentials(true)</code>. Con credenciales (cookies), Spring exige orígenes explícitos o <code>allowedOriginPatterns</code>. Hoy no hay cookies; en la semana 10 el JWT viajará en una cabecera, sin credenciales.</p>
+</details>
+<details>
+<summary><b><code>?q=%20</code> devuelve todos los productos</b></summary>
+<p>No es un error: <code>StringUtils.hasText(q)</code> trata <code>&quot;&quot;</code> y <code>&quot;   &quot;</code> como &quot;sin filtro&quot;. Si no lo hicieras, <code>q=&quot; &quot;</code> buscaría productos cuyo nombre contenga un espacio, que es casi todo el catálogo por accidente.</p>
+</details>
+<h2>🏆 Retos por niveles</h2>
+<h3>🥉 Básico · El límite que no es número</h3>
+<p><code>GET /api/v1/ventas/top-productos?limite=abc</code> ya responde <code>400</code>, pero ninguna prueba lo cubre. Agrega a <code>VentaConsultaControllerTest</code> una prueba que verifique el código, el mensaje y que el servicio <strong>no</strong> se llamó.</p>
+<details>
+<summary>Pista</summary>
+<p><code>&quot;abc&quot;</code> no se puede convertir al <code>int</code> de <code>limite</code>: la excepción es <code>MethodArgumentTypeMismatchException</code> y el mensaje sigue el formato del handler, sin pista extra (no es fecha ni enum).</p>
+</details>
+<details>
+<summary>Solución</summary>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Test</span>
+<span class="kt">void</span> <span class="nf">topProductos_conLimiteNoNumerico_devuelve400</span><span class="o">()</span> <span class="kd">throws</span> <span class="nc">Exception</span> <span class="o">{</span>
+    <span class="n">mockMvc</span><span class="o">.</span><span class="na">perform</span><span class="o">(</span><span class="n">get</span><span class="o">(</span><span class="s">"/api/v1/ventas/top-productos"</span><span class="o">).</span><span class="na">param</span><span class="o">(</span><span class="s">"limite"</span><span class="o">,</span> <span class="s">"abc"</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">status</span><span class="o">().</span><span class="na">isBadRequest</span><span class="o">())</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">jsonPath</span><span class="o">(</span><span class="s">"$.message"</span><span class="o">).</span><span class="na">value</span><span class="o">(</span><span class="s">"El parámetro 'limite' tiene un valor inválido: abc"</span><span class="o">))</span>
+            <span class="o">.</span><span class="na">andExpect</span><span class="o">(</span><span class="n">jsonPath</span><span class="o">(</span><span class="s">"$.path"</span><span class="o">).</span><span class="na">value</span><span class="o">(</span><span class="s">"/api/v1/ventas/top-productos"</span><span class="o">));</span>
+
+    <span class="n">verifyNoInteractions</span><span class="o">(</span><span class="n">ventaService</span><span class="o">);</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>Ahora son 66 pruebas.</p>
+</details>
+<h3>🥈 Intermedio · Ventas por estado</h3>
+<p>El gerente quiere ver cuánto se registró y cuánto se anuló en un rango. Implementa <code>GET /api/v1/ventas/por-estado?desde=yyyy-MM-dd&amp;hasta=yyyy-MM-dd</code> que devuelva una fila por estado con la cantidad de ventas y su total, usando <strong>una sola</strong> consulta con <code>GROUP BY</code>.</p>
+<details>
+<summary>Pista</summary>
+<p>Un <code>record VentaPorEstado(EstadoVenta estado, long cantidad, BigDecimal total)</code> y una constructor expression con <code>COUNT(v)</code> y <code>SUM(v.total)</code>, agrupando por <code>v.estado</code>. Reutiliza <code>validarRango</code>, <code>inicioDe</code> y <code>finDe</code>.</p>
+</details>
+<details>
+<summary>Solución propuesta (no está en la rama <code>semana-05</code>)</summary>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="kd">public</span> <span class="kd">record</span> <span class="nf">VentaPorEstado</span><span class="o">(</span><span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">,</span> <span class="kt">long</span> <span class="n">cantidad</span><span class="o">,</span> <span class="nc">BigDecimal</span> <span class="n">total</span><span class="o">)</span> <span class="o">{</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>En <code>VentaRepository</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Query</span><span class="o">(</span><span class="sh">"""
+        SELECT new pe.edu.upeu.sales.ventas.venta.dto.VentaPorEstado(v.estado, COUNT(v), SUM(v.total))
+        FROM Venta v
+        WHERE v.fecha &gt;= :desde AND v.fecha &lt; :hasta
+        GROUP BY v.estado
+        ORDER BY v.estado
+        """</span><span class="o">)</span>
+<span class="nc">List</span><span class="o">&lt;</span><span class="nc">VentaPorEstado</span><span class="o">&gt;</span> <span class="nf">porEstado</span><span class="o">(</span><span class="nd">@Param</span><span class="o">(</span><span class="s">"desde"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">desde</span><span class="o">,</span> <span class="nd">@Param</span><span class="o">(</span><span class="s">"hasta"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">hasta</span><span class="o">);</span>
+</code></pre></div></div>
+<p>En <code>VentaServiceImpl</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Override</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">VentaPorEstado</span><span class="o">&gt;</span> <span class="nf">porEstado</span><span class="o">(</span><span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">,</span> <span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">)</span> <span class="o">{</span>
+    <span class="n">validarRango</span><span class="o">(</span><span class="n">desde</span><span class="o">,</span> <span class="n">hasta</span><span class="o">);</span>
+    <span class="k">return</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">porEstado</span><span class="o">(</span><span class="n">inicioDe</span><span class="o">(</span><span class="n">desde</span><span class="o">),</span> <span class="n">finDe</span><span class="o">(</span><span class="n">hasta</span><span class="o">));</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>En <code>VentaController</code>, un <code>@GetMapping(&quot;/por-estado&quot;)</code> con <code>desde</code> y <code>hasta</code> obligatorias, igual que el reporte. Con los datos de ejemplo, noviembre debería dar <code>ANULADA: 1 venta, 37.80</code> y <code>REGISTRADA: 3 ventas, 172.80</code> (cálculo a partir de <code>04_ventas_ejemplo.sql</code>; compruébalo tú). Aquí <code>SUM</code> nunca es <code>null</code>: si un estado no tiene ventas, simplemente no aparece su fila.</p>
+</details>
+<h3>🥇 Avanzado · Paginar ventas sin paginar en memoria</h3>
+<p><code>GET /api/v1/ventas</code> devuelve todas las ventas del rango. Hazlo paginado (<code>PaginaResponse&lt;VentaResponse&gt;</code>) <strong>sin</strong> caer en <code>HHH90003004</code>, es decir, sin pedirle a Hibernate que pagine un <code>JOIN</code> con la colección de detalles.</p>
+<details>
+<summary>Pista</summary>
+<p>Hazlo en <strong>dos consultas</strong>: primero pagina solo los <strong>ids</strong> de las ventas (sin detalles, así Oracle sí puede usar <code>fetch first</code>), y después trae esas ventas con sus detalles usando <code>@EntityGraph</code> y <code>WHERE v.id IN :ids</code>. <code>PaginaResponse</code> está en <code>catalogo :: producto-dto</code>, que <code>ventas</code> ya puede usar.</p>
+</details>
+<details>
+<summary>Solución propuesta (no está en la rama <code>semana-05</code>)</summary>
+<p>En <code>VentaRepository</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Query</span><span class="o">(</span><span class="n">value</span> <span class="o">=</span> <span class="sh">"""
+        SELECT v.id FROM Venta v
+        WHERE (:estado IS NULL OR v.estado = :estado)
+          AND (:desde IS NULL OR v.fecha &gt;= :desde)
+          AND (:hasta IS NULL OR v.fecha &lt; :hasta)
+        """</span><span class="o">,</span>
+        <span class="n">countQuery</span> <span class="o">=</span> <span class="sh">"""
+        SELECT COUNT(v) FROM Venta v
+        WHERE (:estado IS NULL OR v.estado = :estado)
+          AND (:desde IS NULL OR v.fecha &gt;= :desde)
+          AND (:hasta IS NULL OR v.fecha &lt; :hasta)
+        """</span><span class="o">)</span>
+<span class="nc">Page</span><span class="o">&lt;</span><span class="nc">Long</span><span class="o">&gt;</span> <span class="nf">buscarIds</span><span class="o">(</span><span class="nd">@Param</span><span class="o">(</span><span class="s">"estado"</span><span class="o">)</span> <span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">,</span> <span class="nd">@Param</span><span class="o">(</span><span class="s">"desde"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">desde</span><span class="o">,</span>
+                     <span class="nd">@Param</span><span class="o">(</span><span class="s">"hasta"</span><span class="o">)</span> <span class="nc">LocalDateTime</span> <span class="n">hasta</span><span class="o">,</span> <span class="nc">Pageable</span> <span class="n">pageable</span><span class="o">);</span>
+
+<span class="nd">@EntityGraph</span><span class="o">(</span><span class="n">attributePaths</span> <span class="o">=</span> <span class="s">"detalles"</span><span class="o">)</span>
+<span class="nd">@Query</span><span class="o">(</span><span class="s">"SELECT v FROM Venta v WHERE v.id IN :ids"</span><span class="o">)</span>
+<span class="nc">List</span><span class="o">&lt;</span><span class="nc">Venta</span><span class="o">&gt;</span> <span class="nf">buscarConDetalles</span><span class="o">(</span><span class="nd">@Param</span><span class="o">(</span><span class="s">"ids"</span><span class="o">)</span> <span class="nc">List</span><span class="o">&lt;</span><span class="nc">Long</span><span class="o">&gt;</span> <span class="n">ids</span><span class="o">,</span> <span class="nc">Sort</span> <span class="n">sort</span><span class="o">);</span>
+</code></pre></div></div>
+<p>En <code>VentaServiceImpl</code>:</p>
+<div class="language-java highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="java"><span class="nd">@Override</span>
+<span class="nd">@Transactional</span><span class="o">(</span><span class="n">readOnly</span> <span class="o">=</span> <span class="kc">true</span><span class="o">)</span>
+<span class="kd">public</span> <span class="nc">PaginaResponse</span><span class="o">&lt;</span><span class="nc">VentaResponse</span><span class="o">&gt;</span> <span class="nf">buscarPagina</span><span class="o">(</span><span class="nc">EstadoVenta</span> <span class="n">estado</span><span class="o">,</span> <span class="nc">LocalDate</span> <span class="n">desde</span><span class="o">,</span> <span class="nc">LocalDate</span> <span class="n">hasta</span><span class="o">,</span>
+                                                  <span class="nc">Pageable</span> <span class="n">pageable</span><span class="o">)</span> <span class="o">{</span>
+    <span class="n">validarRango</span><span class="o">(</span><span class="n">desde</span><span class="o">,</span> <span class="n">hasta</span><span class="o">);</span>
+    <span class="nc">Page</span><span class="o">&lt;</span><span class="nc">Long</span><span class="o">&gt;</span> <span class="n">ids</span> <span class="o">=</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">buscarIds</span><span class="o">(</span><span class="n">estado</span><span class="o">,</span> <span class="n">inicioDe</span><span class="o">(</span><span class="n">desde</span><span class="o">),</span> <span class="n">finDe</span><span class="o">(</span><span class="n">hasta</span><span class="o">),</span> <span class="n">pageable</span><span class="o">);</span>
+    <span class="nc">List</span><span class="o">&lt;</span><span class="nc">VentaResponse</span><span class="o">&gt;</span> <span class="n">ventas</span> <span class="o">=</span> <span class="n">ids</span><span class="o">.</span><span class="na">isEmpty</span><span class="o">()</span> <span class="o">?</span> <span class="nc">List</span><span class="o">.</span><span class="na">of</span><span class="o">()</span>
+            <span class="o">:</span> <span class="n">ventaRepository</span><span class="o">.</span><span class="na">buscarConDetalles</span><span class="o">(</span><span class="n">ids</span><span class="o">.</span><span class="na">getContent</span><span class="o">(),</span> <span class="n">pageable</span><span class="o">.</span><span class="na">getSort</span><span class="o">())</span>
+                    <span class="o">.</span><span class="na">stream</span><span class="o">().</span><span class="na">map</span><span class="o">(</span><span class="nl">ventaMapper:</span><span class="o">:</span><span class="n">toResponse</span><span class="o">).</span><span class="na">toList</span><span class="o">();</span>
+    <span class="k">return</span> <span class="k">new</span> <span class="nc">PaginaResponse</span><span class="o">&lt;&gt;(</span><span class="n">ventas</span><span class="o">,</span> <span class="n">ids</span><span class="o">.</span><span class="na">getNumber</span><span class="o">(),</span> <span class="n">ids</span><span class="o">.</span><span class="na">getSize</span><span class="o">(),</span> <span class="n">ids</span><span class="o">.</span><span class="na">getTotalElements</span><span class="o">(),</span>
+            <span class="n">ids</span><span class="o">.</span><span class="na">getTotalPages</span><span class="o">(),</span> <span class="n">ids</span><span class="o">.</span><span class="na">isFirst</span><span class="o">(),</span> <span class="n">ids</span><span class="o">.</span><span class="na">isLast</span><span class="o">());</span>
+<span class="o">}</span>
+</code></pre></div></div>
+<p>En el controlador, <code>@PageableDefault(size = 10, sort = {&quot;fecha&quot;, &quot;id&quot;}, direction = Sort.Direction.DESC)</code>. Comprueba en el log que la primera consulta lleva <code>fetch first ? rows only</code> y que <strong>no</strong> aparece <code>HHH90003004</code>. Es un cambio de contrato de <code>/api/v1/ventas</code>: piensa si debería ser una ruta nueva o esperar a <code>v2</code>.</p>
+</details>
+<h2>✅ Autoevaluación</h2>
+<details>
+<summary><b>1. ¿Por qué devolvemos <code>PaginaResponse&lt;T&gt;</code> y no el <code>Page&lt;T&gt;</code> que entrega Spring Data?</b></summary>
+<p>Porque Spring Data no garantiza la estructura JSON de <code>PageImpl</code> (lo avisa con un <code>WARN</code> en cada serialización) y ese JSON trae ruido interno (<code>pageable</code>, <code>sort{empty,sorted,unsorted}</code>, <code>numberOfElements</code>). Un <code>record</code> propio es un contrato explícito y plano, que decide el equipo, que aparece tal cual en Swagger y que el frontend de la semana 7 puede tipar sin sorpresas. <code>PagedModel</code> también es estable, pero anida los totales y se activa con una configuración global.</p>
+</details>
+<details>
+<summary><b>2. Pides <code>?page=1&amp;size=5</code> y en la consola ves solo un <code>SELECT</code>, sin <code>count</code>. ¿Es un error?</b></summary>
+<p>No. Con 8 productos, la página 1 de tamaño 5 trae solo 3: como la página vino <strong>incompleta</strong>, Spring Data ya sabe que el total es 5 + 3 = 8 y se ahorra el <code>COUNT</code>. En la página 0 (llena) sí aparece el <code>select count(p1_0.id) from productos p1_0</code>.</p>
+</details>
+<details>
+<summary><b>3. ¿Por qué el reporte pide <code>COUNT</code> y <code>SUM</code> a Oracle en lugar de traer las ventas y sumarlas en Java?</b></summary>
+<p>Porque Oracle devuelve <strong>una fila</strong> en vez de miles: menos datos por la red, menos objetos en memoria y sin cargar detalles que no se usan. La base de datos está hecha para agregar. La constructor expression (<code>SELECT new ...VentaAgregado(COUNT(v), COALESCE(SUM(v.total), 0))</code>) entrega el resultado ya convertido en DTO, y el constructor calcula el promedio sin dividir entre cero.</p>
+</details>
+<details>
+<summary><b>4. <code>?umbral=-5</code> y <code>?umbral=diez</code> responden 400, pero con mensajes distintos. ¿Por qué?</b></summary>
+<p><code>diez</code> no se puede <strong>convertir</strong> a <code>int</code>: falla antes de validar (<code>MethodArgumentTypeMismatchException</code>, &quot;tiene un valor inválido: diez&quot;). <code>-5</code> sí es un <code>int</code>, se convierte bien y luego falla la <strong>validación</strong> de <code>@PositiveOrZero</code> (<code>HandlerMethodValidationException</code>, <code>errores.umbral: &quot;El umbral no puede ser negativo&quot;</code>). Son dos etapas distintas del mismo viaje.</p>
+</details>
+<details>
+<summary><b>5. Tu compañero dice: "Configuré CORS, así que ya nadie de afuera puede usar mi API". ¿Qué le respondes?</b></summary>
+<p>Que CORS no protege al servidor: lo aplica el <strong>navegador</strong> para proteger al usuario de páginas maliciosas. Una petición sin <code>Origin</code> (curl, Postman, otro backend) recibe <code>200</code> aunque CORS esté configurado. CORS decide qué páginas web pueden leer tus respuestas desde el navegador; quién puede usar la API lo decide la <strong>autenticación</strong> y la autorización (JWT y roles, semana 10).</p>
+</details>
+<h2>🏠 Actividad autónoma (1.5 h)</h2>
+<p><strong>Documenta el contrato de consultas y reportes, y demuestra el comportamiento de CORS.</strong></p>
+<p>Entrega en tu repositorio, en <code>sales-backend/EVIDENCIAS-semana-05.md</code>:</p>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>Contrato de consulta:</strong> una tabla <code>Método | Ruta | Parámetros (tipo, obligatorio, por defecto) | Respuesta | Errores 400 posibles</code> para <code>GET /productos</code>, <code>/productos/stock-bajo</code>, <code>/ventas</code>, <code>/ventas/reporte</code> y <code>/ventas/top-productos</code>, con un ejemplo real de cada error.</li>
+<li><input type="checkbox" disabled="" /> <strong>Paginación:</strong> el JSON de las dos páginas de <code>?size=5&amp;sort=precio,desc</code> y el fragmento de log con las 2 SQL de la primera página y la única SQL de la segunda. Explica en tus palabras por qué falta el <code>COUNT</code>.</li>
+<li><input type="checkbox" disabled="" /> <strong>Reporte verificado a mano:</strong> el reporte de noviembre y una tabla con el cálculo (<code>22.80 + 91.20 + 58.80</code>, <code>/ 3</code>), indicando por qué la venta 3 no entra.</li>
+<li><input type="checkbox" disabled="" /> <strong>CORS:</strong> las 4 salidas de <code>curl -i</code> del Bloque G (preflight permitido, preflight rechazado, GET con <code>Origin</code> permitido, GET sin <code>Origin</code>) con una línea que explique cada resultado.</li>
+<li><input type="checkbox" disabled="" /> <strong>Script de pruebas manuales:</strong> <code>sales-backend/http/consultas.http</code> (o una colección de Postman) con todas las peticiones de los bloques B a G.</li>
+<li><input type="checkbox" disabled="" /> <strong>Pruebas:</strong> la salida final de <code>./mvnw clean verify</code> (<code>Tests run: 65, Failures: 0</code>) y, si hiciste los retos, 66 o más.</li>
+</ul>
+<blockquote>
+<p>[!NOTE]
+<strong>Para pensar (no se entrega código):</strong> el reporte hace <strong>dos</strong> consultas (<code>agregar</code> y <code>resumir</code>) dentro de una transacción <code>readOnly</code>. Si entre una y otra alguien registra una venta, ¿podría el total no coincidir con la suma de la lista? Investiga qué nivel de aislamiento usa Oracle por defecto (<em>READ COMMITTED</em>) y qué cambiaría con <code>@Transactional(readOnly = true, isolation = Isolation.SERIALIZABLE)</code>.</p>
+</blockquote>
+<h2>🏁 Cierre</h2>
+<p><strong>Ya sé hacer…</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Paginar y ordenar con <code>Pageable</code>, <code>@PageableDefault</code> y <code>max-page-size</code>, y explicar las dos SQL que genera.</li>
+<li><input type="checkbox" disabled="" /> Devolver un contrato de página propio (<code>PaginaResponse&lt;T&gt;</code>) y justificar por qué no exponer <code>Page&lt;T&gt;</code>.</li>
+<li><input type="checkbox" disabled="" /> Buscar con métodos derivados (<code>ContainingIgnoreCase</code>) y escribir consultas JPQL con <code>@Query</code> y <code>JOIN FETCH</code>.</li>
+<li><input type="checkbox" disabled="" /> Filtrar por parámetros opcionales con <code>(:p IS NULL OR ...)</code> y por rangos de fechas medio abiertos.</li>
+<li><input type="checkbox" disabled="" /> Construir reportes con constructor expressions, <code>COUNT</code>, <code>SUM</code>, <code>COALESCE</code>, <code>SIZE</code> y <code>GROUP BY</code>, cuidando los tipos que devuelve cada función.</li>
+<li><input type="checkbox" disabled="" /> Responder <code>400</code> claros ante parámetros faltantes, mal formados, fuera de rango o incoherentes.</li>
+<li><input type="checkbox" disabled="" /> Configurar CORS para un frontend, leer un preflight con <code>curl -i</code> y explicar por qué CORS no es autenticación.</li>
+</ul>
+<p><strong>Guarda tu avance:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git add sales-backend
+git commit <span class="nt">-m</span> <span class="s2">"Semana 5: consultas paginadas, reportes JPQL y CORS"</span>
+git push
+</code></pre></div></div>
+<p>Compara tu trabajo con la solución: <code>git fetch origin &amp;&amp; git diff origin/semana-05 -- sales-backend/src</code>.</p>
+<p><strong>La próxima semana:</strong> <strong>evaluación de la Unidad 1</strong>. Vas a integrar todo el backend REST (catálogo, ventas, consultas, reportes, validación, manejo de errores, CORS y pruebas) y a sustentarlo. Repasa las cinco guías y ten tu rama <code>semana-05</code> en verde.</p>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-05-consultas-reportes-cors.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

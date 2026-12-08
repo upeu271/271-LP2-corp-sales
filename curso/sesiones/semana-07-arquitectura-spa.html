@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 7 · Creación y arquitectura de la SPA · LP2 · Sistema de Ventas</title>
+  <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
+  <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el destello.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('lp2-sales:tema'));
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+        document.documentElement.setAttribute('data-tema', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="/271-LP2-corp-sales/">LP2 · <span>Sistema de Ventas</span></a>
+      <nav class="menu" aria-label="Secciones del curso">
+        <a href="/271-LP2-corp-sales/curso/">Curso</a>
+        <a href="/271-LP2-corp-sales/curso/diagramas.html">Diagramas</a>
+        <a href="/271-LP2-corp-sales/curso/meditaciones.html">Meditaciones</a>
+        <a href="/271-LP2-corp-sales/interactivo/">Interactivas</a>
+      </nav>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="semana-barra" data-semana-barra hidden></div>
+    <article class="markdown">
+      <h1>Semana 7 · Creación y arquitectura de la SPA</h1>
+<!-- gen:encabezado -->
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th align="center">Semana</th>
+<th>Fecha</th>
+<th>Rama de inicio</th>
+<th>Rama de llegada</th>
+<th>Tiempo total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2. Frontend SPA empresarial seguro</td>
+<td align="center">7 de 16</td>
+<td>26-04-2027</td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-06"><code>semana-06</code></a></td>
+<td><a href="https://github.com/upeu271/271-LP2-corp-sales/tree/semana-07"><code>semana-07</code></a></td>
+<td>4 h (2 h teoría + 2 h práctica) + 1.5 h autónomas</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:encabezado -->
+<!-- gen:meditacion -->
+<h2>🙏 Meditación (3–5 min) · Decentemente y con orden</h2>
+<blockquote>
+<p><strong>1 Corintios 14:40 (RVR1960).</strong> «pero hágase todo decentemente y con orden.»</p>
+</blockquote>
+<p>La iglesia de Corinto tenía muchos dones, pero sus reuniones eran confusas: todos hablaban a la vez y nadie entendía. Pablo no apaga los dones; les da orden para que edifiquen a todos.</p>
+<p>Hoy creas la SPA: un layout, un menú, rutas, módulos y servicios. Una aplicación sin estructura puede funcionar al principio, pero pronto nadie sabe dónde está cada cosa ni qué componente hace qué. El orden no es rigidez: es lo que permite que el sistema crezca y que otros puedan entenderlo y servir a través de él. Un menú claro también es una forma de respeto hacia el usuario, que no debería perderse buscando una opción.</p>
+<p>El orden externo suele reflejar un orden interno. Planificar la semana, separar tiempo para estudiar, descansar y adorar, y cuidar tu cuerpo, también es parte de &quot;hacer todo con orden&quot;. En la tradición adventista, el descanso del sábado recuerda que el orden incluye detenerse.</p>
+<p><strong>Para dialogar:</strong> ¿Qué área de tu vida necesita hoy un &quot;layout&quot; más claro?</p>
+<p><strong>Para esta semana:</strong> Antes de crear un componente, dibuja en papel el árbol de rutas y módulos de tu SPA.</p>
+<p><sub>Esta meditación forma parte de las <a href="/271-LP2-corp-sales/curso/meditaciones.html">16 meditaciones del curso</a>.</sub></p>
+<!-- /gen:meditacion -->
+<h2>🎯 Meta de hoy</h2>
+<p>Durante seis semanas tu backend solo habló con <code>curl</code>, Swagger y las pruebas. Hoy le das <strong>una cara</strong>: creas <code>sales-frontend</code>, una <strong>SPA</strong> (<em>Single Page Application</em>) en <strong>Angular 22</strong> con <strong>Angular Material</strong>, que consume <code>GET/POST/PUT/DELETE /api/v1/categorias</code> del <code>sales-backend</code>.</p>
+<p>Al terminar vas a tener:</p>
+<ul>
+<li>Un proyecto Angular moderno: <strong>componentes standalone</strong>, estado con <strong>signals</strong>, <strong>sin <code>zone.js</code></strong> (zoneless) y todas las páginas en <strong>rutas lazy</strong> (cada una es un archivo JS que se descarga solo cuando entras).</li>
+<li>Una arquitectura por carpetas que se va a mantener hasta la semana 16: <strong><code>core/</code></strong> (infraestructura), <strong><code>shared/</code></strong> (piezas reutilizables), <strong><code>layout/</code></strong> (barra + menú) y <strong><code>features/</code></strong> (las pantallas del negocio).</li>
+<li>Un <code>ApiService</code> que arma las URL con <strong><code>environment.apiBaseUrl</code></strong> y dos <strong>interceptores HTTP</strong>: uno agrega el <code>X-Trace-ID</code> que ya entiende tu backend y otro avisa los errores que ninguna pantalla puede resolver (<strong>status 0</strong> y <strong>5xx</strong>).</li>
+<li>El CRUD de categorías: lista con <strong><code>mat-table</code></strong>, formulario reactivo para crear y editar, y un <strong>diálogo de confirmación</strong> al eliminar que muestra el <strong><code>409</code></strong> real del backend: <em>&quot;No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)&quot;</em>.</li>
+</ul>
+<p>Partes de la rama <code>semana-06</code> y llegas a la rama <code>semana-07</code>. <strong>El backend no cambia esta semana</strong>: todo lo nuevo vive en la carpeta <code>sales-frontend/</code>.</p>
+<h2>🔥 Reto de arranque</h2>
+<p>Un compañero levantó el frontend con <code>npx ng serve --port 4300</code> porque el 4200 lo tenía ocupado. La pantalla de categorías le muestra esto:</p>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-07/09-cors-4300.png" alt="La pantalla de categorías con la alerta &quot;No se pudo conectar con el servidor. Verifica que el backend esté arriba y que permita este origen (CORS).&quot; y un snackbar con la traza 9e556029" /></p>
+<p>Y la consola de Chrome dice:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Access to fetch at 'http://localhost:8080/api/v1/categorias' from origin 'http://localhost:4300' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+Failed to load resource: net::ERR_FAILED http://localhost:8080/api/v1/categorias
+</code></pre></div></div>
+<p>Él jura que el backend está bien, porque <code>curl http://localhost:8080/api/v1/categorias</code> le devuelve las 4 categorías. Piensa en parejas durante 3 minutos:</p>
+<ol>
+<li>¿Por qué <code>curl</code> funciona y el navegador no? ¿Quién está bloqueando, el backend o Chrome?</li>
+<li>Es un simple <code>GET</code>. En la semana 5 viste que un <code>GET</code> sin cabeceras raras <strong>no</strong> necesita <em>preflight</em>. Entonces, ¿por qué aquí sí hubo un <code>OPTIONS</code> antes?</li>
+<li>El snackbar dice <code>(traza 9e556029)</code>. Si buscas <code>9e556029</code> en el log del backend, ¿la vas a encontrar?</li>
+</ol>
+<blockquote>
+<p>[!NOTE]
+Vas a provocar exactamente este error en el Bloque I. Pista para la pregunta 2: hoy escribes un <strong>interceptor</strong> que le agrega a <strong>todas</strong> las peticiones una cabecera que el navegador no considera &quot;simple&quot;.</p>
+</blockquote>
+<h2>🗺️ Ruta de la sesión</h2>
+<!-- gen:ruta -->
+<table>
+<thead>
+<tr>
+<th>Bloque</th>
+<th align="center">Duración</th>
+<th align="center">Reloj</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reto de arranque</td>
+<td align="center">10 min</td>
+<td align="center">0:00 – 0:10</td>
+</tr>
+<tr>
+<td>Teoría en corto + explicación interactiva</td>
+<td align="center">70 min</td>
+<td align="center">0:10 – 1:20</td>
+</tr>
+<tr>
+<td>Práctica guiada paso a paso</td>
+<td align="center">105 min</td>
+<td align="center">1:20 – 3:05</td>
+</tr>
+<tr>
+<td>Retos por niveles</td>
+<td align="center">35 min</td>
+<td align="center">3:05 – 3:40</td>
+</tr>
+<tr>
+<td>Autoevaluación y cierre</td>
+<td align="center">20 min</td>
+<td align="center">3:40 – 4:00</td>
+</tr>
+</tbody>
+</table>
+<!-- /gen:ruta -->
+<h2>📚 Teoría en corto</h2>
+<p><strong>Una SPA es una sola página que cambia de contenido.</strong> El navegador descarga <strong>una vez</strong> <code>index.html</code> y los archivos JavaScript de Angular. Desde ahí, cuando haces clic en &quot;Categorías&quot;, <strong>no</strong> se pide otra página al servidor: el <strong>router</strong> de Angular cambia el componente que se pinta y actualiza la URL. Los datos se piden aparte, como <strong>JSON</strong>, a la API. Por eso el frontend (<code>ng serve</code> en <code>http://localhost:4200</code>) y el backend (<code>http://localhost:8080</code>) son <strong>dos procesos y dos orígenes distintos</strong>, y por eso configuraste CORS en la semana 5.</p>
+<p><strong>Angular 22, estilo moderno.</strong> El proyecto usa lo que Angular trae por defecto hoy:</p>
+<table>
+<thead>
+<tr>
+<th>Idea</th>
+<th>Qué significa en tu código</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Componentes standalone</strong></td>
+<td>No hay <code>NgModule</code>. Cada componente declara en <code>imports: [...]</code> lo que usa su plantilla (<code>RouterLink</code>, <code>MatTableModule</code>...).</td>
+</tr>
+<tr>
+<td><strong><code>inject()</code></strong></td>
+<td>Las dependencias se piden con <code>private readonly http = inject(HttpClient)</code>, sin constructor.</td>
+</tr>
+<tr>
+<td><strong>Signals</strong></td>
+<td>El estado de la pantalla es <code>signal(...)</code>: se lee llamándolo (<code>cargando()</code>) y se cambia con <code>.set()</code> o <code>.update()</code>. <code>computed()</code> deriva valores e <code>input()</code> recibe datos de fuera (por ejemplo, el <code>:id</code> de la ruta).</td>
+</tr>
+<tr>
+<td><strong>Zoneless</strong></td>
+<td>No existe <code>zone.js</code>. Angular repinta cuando cambia un signal o cuando ocurre un evento de la plantilla. Regla práctica: <strong>todo lo que la vista muestra va en un signal</strong>.</td>
+</tr>
+<tr>
+<td><strong>Control de flujo</strong></td>
+<td><code>@if (...) { }</code> y <code>@for (x of lista; track x.id) { }</code> en la plantilla, en lugar de <code>*ngIf</code> y <code>*ngFor</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Arquitectura por carpetas: cada cosa en su sitio.</strong> Igual que el backend tiene capas, la SPA tiene zonas con una responsabilidad:</p>
+<table>
+<thead>
+<tr>
+<th>Carpeta</th>
+<th>Qué contiene</th>
+<th>Regla</th>
+<th>Se parece a... (backend)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>core/</code></td>
+<td><code>ApiService</code>, interceptores, modelo de error</td>
+<td>Una sola instancia (<code>providedIn: 'root'</code>); no conoce ninguna pantalla</td>
+<td><code>CorrelationIdFilter</code>, <code>GlobalExceptionHandler</code></td>
+</tr>
+<tr>
+<td><code>shared/</code></td>
+<td><code>ConfirmDialog</code>, <code>NotificacionService</code></td>
+<td>Reutilizable por cualquier feature; no conoce el negocio</td>
+<td>utilidades comunes</td>
+</tr>
+<tr>
+<td><code>layout/</code></td>
+<td><code>mat-toolbar</code> + <code>mat-sidenav</code> + <code>&lt;router-outlet&gt;</code></td>
+<td>El marco de todas las pantallas</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>features/</code></td>
+<td><code>inicio/</code>, <code>catalogo/categoria/</code></td>
+<td>Una carpeta por caso de uso; un feature <strong>no</strong> importa a otro</td>
+<td>un módulo de Spring Modulith</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Rutas lazy.</strong> En <code>app.routes.ts</code> cada página se declara con <code>loadComponent: () =&gt; import('./...')</code>. El compilador corta el código en <strong>chunks</strong>: <code>categoria-list</code> (94 kB) solo se descarga cuando alguien entra a <code>/catalogo/categorias</code>. La primera carga es más liviana y cada feature crece sin engordar a los demás.</p>
+<p><strong>La URL del backend no se escribe en los componentes.</strong> Vive en <code>src/environments/</code>: <code>environment.development.ts</code> (lo usa <code>ng serve</code>) y <code>environment.ts</code> (lo usa <code>ng build</code>). <code>ApiService.url('/api/v1/categorias')</code> la completa. Si mañana el backend se publica en otro dominio, cambias <strong>un archivo</strong>.</p>
+<p><strong>Interceptores: un filtro, pero del lado del cliente.</strong> Un <code>HttpInterceptorFn</code> ve <strong>todas</strong> las peticiones que salen por <code>HttpClient</code> y todas las respuestas que vuelven, en el orden en que los registras en <code>provideHttpClient(withInterceptors([...]))</code>:</p>
+<ul>
+<li><code>traceIdInterceptor</code> agrega <code>X-Trace-ID: &lt;uuid&gt;</code>. El <code>CorrelationIdFilter</code> del backend (semana 2) lo reutiliza y lo escribe en <strong>cada línea del log</strong>: un error que ve el usuario se busca en el servidor por ese id.</li>
+<li><code>errorInterceptor</code> decide <strong>quién</strong> avisa un error. Los que ninguna pantalla puede resolver (<strong>status 0</strong>: no hubo respuesta legible, porque el servidor está caído o CORS la bloqueó; y <strong>5xx</strong>) se avisan <strong>aquí</strong>, con un snackbar que trae los 8 primeros caracteres de la traza. Los <strong>4xx</strong> (400, 404, 409) se <strong>re-lanzan</strong> sin aviso, porque cada pantalla sabe dónde mostrar <em>&quot;Ya existe una categoría con el nombre 'bebidas'&quot;</em>.</li>
+</ul>
+<p><strong>El formulario es espejo del DTO, no su reemplazo.</strong> El formulario reactivo repite las reglas de <code>CategoriaRequest</code> (<code>@NotBlank</code> → <code>Validators.required</code>, <code>@Size(max = 80)</code> → <code>Validators.maxLength(80)</code>) para avisar <strong>antes</strong> de enviar. Pero la validación del cliente es <strong>comodidad</strong>, no seguridad: cualquiera puede saltársela con <code>curl</code>. El backend sigue validando y, si responde <code>400</code> con <code>errores</code>, la SPA los pinta bajo cada campo.</p>
+<p><strong>Mapa de carpetas y de la carga diferida</strong> (los tamaños son los reales de <code>npx ng build</code>):</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart LR
+    subgraph INICIAL["Carga inicial · main.js 461 kB"]
+        MAIN["main.ts&lt;br/&gt;bootstrapApplication(App, appConfig)"]
+        CFG["app.config.ts&lt;br/&gt;provideRouter · provideHttpClient"]
+        CORE["core/&lt;br/&gt;ApiService · traceIdInterceptor&lt;br/&gt;errorInterceptor · api-error"]
+        SH["shared/&lt;br/&gt;NotificacionService (MatSnackBar)"]
+        MAIN --&gt; CFG
+        CFG --&gt; CORE
+        CORE --&gt; SH
+    end
+    subgraph LAZY["Chunks lazy · loadComponent"]
+        LAY["layout/ · 63 kB&lt;br/&gt;toolbar + sidenav + router-outlet"]
+        INI["features/inicio · 1 kB&lt;br/&gt;/inicio"]
+        LIS["features/catalogo/categoria · 94 kB&lt;br/&gt;/catalogo/categorias"]
+        FRM["features/catalogo/categoria · 76 kB&lt;br/&gt;/catalogo/categorias/nueva&lt;br/&gt;/catalogo/categorias/:id/editar"]
+        DLG["shared/confirm-dialog&lt;br/&gt;(se carga junto con categoria-list)"]
+    end
+    CFG --&gt;|"ruta ''"| LAY
+    LAY --&gt;|"router-outlet"| INI
+    LAY --&gt;|"router-outlet"| LIS
+    LAY --&gt;|"router-outlet"| FRM
+    LIS -.-&gt; DLG
+    LIS --&gt;|"HttpClient"| API[("sales-backend&lt;br/&gt;localhost:8080/api/v1")]
+    FRM --&gt;|"HttpClient"| API
+</code></pre></div></div>
+<p><strong>Lo que construyes hoy</strong> (componentes, servicios, interceptores y modelos):</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">classDiagram
+    direction LR
+    class App {
+        &lt;&lt;component&gt;&gt;
+        template: router-outlet
+    }
+    class Layout {
+        &lt;&lt;component&gt;&gt;
+        #menuAbierto: WritableSignal~boolean~
+        #opciones: OpcionMenu[]
+        #alternarMenu() void
+    }
+    class Inicio {
+        &lt;&lt;component&gt;&gt;
+    }
+    class CategoriaList {
+        &lt;&lt;component&gt;&gt;
+        #categorias: WritableSignal~Categoria[]~
+        #cargando: WritableSignal~boolean~
+        #error: WritableSignal~string~
+        #columnas: string[]
+        +ngOnInit() void
+        +cargar() void
+        +eliminar(categoria) void
+    }
+    class CategoriaForm {
+        &lt;&lt;component&gt;&gt;
+        +id: InputSignal~string~
+        #esEdicion: Signal~boolean~
+        #form: FormGroup
+        +ngOnInit() void
+        +guardar() void
+        -mostrarErrorDelServidor(err) void
+    }
+    class ConfirmDialog {
+        &lt;&lt;component&gt;&gt;
+        #data: ConfirmDialogData
+    }
+    class ConfirmDialogData {
+        &lt;&lt;interface&gt;&gt;
+        titulo: string
+        mensaje: string
+        textoConfirmar: string
+    }
+    class CategoriaService {
+        &lt;&lt;service&gt;&gt;
+        -http: HttpClient
+        -api: ApiService
+        +listar() Observable~Categoria[]~
+        +obtener(id) Observable~Categoria~
+        +crear(req) Observable~Categoria~
+        +actualizar(id, req) Observable~Categoria~
+        +eliminar(id) Observable~void~
+    }
+    class ApiService {
+        &lt;&lt;service&gt;&gt;
+        -baseUrl: string
+        +url(path) string
+    }
+    class NotificacionService {
+        &lt;&lt;service&gt;&gt;
+        +exito(mensaje) void
+        +error(mensaje) void
+    }
+    class traceIdInterceptor {
+        &lt;&lt;HttpInterceptorFn&gt;&gt;
+        agrega X-Trace-ID
+    }
+    class errorInterceptor {
+        &lt;&lt;HttpInterceptorFn&gt;&gt;
+        avisa status 0 y 5xx
+        re-lanza 4xx
+    }
+    class Categoria {
+        &lt;&lt;interface&gt;&gt;
+        id: number
+        nombre: string
+        descripcion: string o null
+    }
+    class CategoriaRequest {
+        &lt;&lt;interface&gt;&gt;
+        nombre: string
+        descripcion: string o null
+    }
+    class ApiError {
+        &lt;&lt;interface&gt;&gt;
+        status: number
+        message: string
+        path: string
+        errores: Record
+    }
+
+    App --&gt; Layout : router-outlet
+    Layout --&gt; Inicio : router-outlet lazy
+    Layout --&gt; CategoriaList : router-outlet lazy
+    Layout --&gt; CategoriaForm : router-outlet lazy
+    CategoriaList ..&gt; CategoriaService : inject
+    CategoriaList ..&gt; ConfirmDialog : MatDialog.open
+    CategoriaList ..&gt; NotificacionService : inject
+    CategoriaForm ..&gt; CategoriaService : inject
+    CategoriaForm ..&gt; NotificacionService : inject
+    CategoriaForm ..&gt; ApiError : apiErrorDe
+    ConfirmDialog --&gt; ConfirmDialogData
+    CategoriaService ..&gt; ApiService : inject
+    CategoriaService ..&gt; CategoriaRequest : envía
+    CategoriaList "1" o-- "0..*" Categoria : categorias
+    traceIdInterceptor ..&gt; CategoriaService : intercepta su HttpClient
+    errorInterceptor ..&gt; NotificacionService : inject
+    errorInterceptor ..&gt; ApiError : mensajeDeError
+</code></pre></div></div>
+<blockquote>
+<p>[!NOTE]
+En el diagrama, <code>#</code> es <code>protected</code> (solo la plantilla del componente lo usa) y <code>string o null</code> es el tipo TypeScript <code>string | null</code>. <code>traceIdInterceptor</code> y <code>errorInterceptor</code> no son clases sino <strong>funciones</strong>: se dibujan como clase solo para ver con quién se relacionan.</p>
+</blockquote>
+<p><strong>El flujo estrella de hoy: eliminar una categoría que tiene productos.</strong> Fíjate en quién decide mostrar el error y en que el <code>errorInterceptor</code> <strong>deja pasar</strong> el 409:</p>
+<div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">sequenceDiagram
+    autonumber
+    actor U as Usuario
+    participant L as CategoriaList
+    participant D as ConfirmDialog
+    participant S as CategoriaService
+    participant T as traceIdInterceptor
+    participant E as errorInterceptor
+    participant API as sales-backend :8080
+    U-&gt;&gt;L: clic en el ícono Eliminar de "Bebidas"
+    L-&gt;&gt;D: dialog.open(ConfirmDialog, data)
+    D--&gt;&gt;U: ¿Seguro que deseas eliminar la categoría "Bebidas"?
+    alt Cancelar
+        D--&gt;&gt;L: afterClosed() emite false
+        Note over L: filter(confirmado === true) corta el flujo y no sale ninguna petición
+    else Eliminar y la categoría tiene productos
+        D--&gt;&gt;L: afterClosed() emite true
+        L-&gt;&gt;S: switchMap → eliminar(1)
+        S-&gt;&gt;T: DELETE /api/v1/categorias/1
+        T-&gt;&gt;E: next(req con X-Trace-ID a08e23f2...)
+        E-&gt;&gt;API: OPTIONS (preflight) y luego DELETE
+        API-&gt;&gt;API: countByCategoriaId(1) = 3 → ConflictException
+        API--&gt;&gt;E: 409 Conflict + message
+        Note over E: es 4xx: no muestra snackbar, solo throwError(err)
+        E--&gt;&gt;T: HttpErrorResponse 409
+        T--&gt;&gt;S: HttpErrorResponse 409
+        S--&gt;&gt;L: error(err)
+        L-&gt;&gt;L: error.set(mensajeDeError(err))
+        L--&gt;&gt;U: alerta roja "No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)"
+    else Eliminar y la categoría no tiene productos
+        D--&gt;&gt;L: afterClosed() emite true
+        L-&gt;&gt;S: switchMap → eliminar(5)
+        S-&gt;&gt;API: DELETE /api/v1/categorias/5 (pasa por los dos interceptores)
+        API--&gt;&gt;S: 204 No Content
+        S--&gt;&gt;L: next()
+        L--&gt;&gt;U: snackbar "Categoría "Congelados" eliminada." y cargar() repinta la tabla
+    end
+</code></pre></div></div>
+<!-- gen:enlaces -->
+<blockquote>
+<p>[!TIP]
+<strong>Explicación interactiva de la semana 7:</strong> <a href="https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-07/">ábrela en GitHub Pages</a>
+o, si clonaste el repositorio, con doble clic en <a href="/271-LP2-corp-sales/interactivo/semana-07/index.html"><code>docs/interactivo/semana-07/index.html</code></a>.</p>
+</blockquote>
+<!-- /gen:enlaces -->
+<h2>🛠️ Práctica guiada</h2>
+<blockquote>
+<p>[!IMPORTANT]
+Requisitos: <strong>Node.js 22 LTS</strong> con npm (<code>node -v</code> debe decir <code>v22.x</code>), <strong>Google Chrome</strong>, y el <strong>backend de la semana 6 corriendo en <code>http://localhost:8080</code></strong> con Oracle encendido (<code>docker ps</code> muestra <code>sales-oracle</code> <strong>healthy</strong>). No necesitas instalar Angular CLI de forma global: todo se ejecuta con <code>npx</code>.</p>
+<p>Trabaja con <strong>dos terminales</strong>: una para el backend (<code>cd sales-backend &amp;&amp; ./mvnw spring-boot:run</code>) y otra para el frontend.</p>
+</blockquote>
+<h3>Bloque A · Crear el proyecto</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A1.</strong> Desde la <strong>raíz de tu repositorio</strong> (al lado de <code>sales-backend/</code>), genera el proyecto:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">npx @angular/cli@22 new sales-frontend <span class="nt">--style</span><span class="o">=</span>css <span class="nt">--ssr</span><span class="o">=</span><span class="nb">false</span> <span class="nt">--routing</span> <span class="nt">--skip-git</span> <span class="nt">--defaults</span> <span class="nt">--ai-config</span><span class="o">=</span>none
+<span class="nb">cd </span>sales-frontend
+</code></pre></div></div>
+<table>
+<thead>
+<tr>
+<th>Opción</th>
+<th>Por qué</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--ssr=false</code></td>
+<td>Una SPA pura: todo se pinta en el navegador. No necesitamos renderizado en el servidor.</td>
+</tr>
+<tr>
+<td><code>--skip-git</code></td>
+<td>Tu repositorio ya tiene Git en la raíz; no queremos un repositorio dentro de otro.</td>
+</tr>
+<tr>
+<td><code>--defaults</code></td>
+<td>Acepta lo moderno por defecto: standalone, <strong>sin <code>zone.js</code></strong>, Vitest para las pruebas.</td>
+</tr>
+<tr>
+<td><code>--ai-config=none</code></td>
+<td>No genera archivos de configuración para asistentes de IA.</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A2.</strong> Agrega Angular Material (tema Material 3, fuente Roboto e íconos <strong>Material Symbols</strong>):</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">npx ng add @angular/material <span class="nt">--skip-confirmation</span> <span class="nt">--defaults</span>
+</code></pre></div></div>
+<p>Crea <code>src/material-theme.scss</code>, lo registra en <code>angular.json</code> y agrega a <code>src/index.html</code> las fuentes Roboto y <strong>Material Symbols Outlined</strong>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A3.</strong> Genera los archivos de ambiente:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">npx ng generate environments
+</code></pre></div></div>
+<p>Crea <code>src/environments/environment.ts</code> y <code>environment.development.ts</code>, y agrega en <code>angular.json</code> un <code>fileReplacements</code> para que <code>ng serve</code> use el de desarrollo.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A4.</strong> Limpia lo que no vas a usar: borra la carpeta <code>.vscode/</code> generada y la página de bienvenida <code>src/app/app.html</code> (y <code>src/app/app.css</code> si existe). Cambia en <code>src/index.html</code> el idioma y el título:</p>
+<div class="language-html highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="html"><span class="nt">&lt;html</span> <span class="na">lang=</span><span class="s">"es"</span><span class="nt">&gt;</span>
+  <span class="nt">&lt;head&gt;</span>
+    <span class="nt">&lt;meta</span> <span class="na">charset=</span><span class="s">"utf-8"</span> <span class="nt">/&gt;</span>
+    <span class="nt">&lt;title&gt;</span>Sistema de Ventas<span class="nt">&lt;/title&gt;</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>A5.</strong> Deja el componente raíz <strong>solo</strong> con el router. Todo el marco visual irá en <code>layout/</code>. <code>src/app/app.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">import</span> <span class="p">{</span> <span class="nx">Component</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">RouterOutlet</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/router</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="cm">/** Componente raíz: solo aloja el router. El marco visual vive en layout/. */</span>
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-root</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">imports</span><span class="p">:</span> <span class="p">[</span><span class="nx">RouterOutlet</span><span class="p">],</span>
+  <span class="na">template</span><span class="p">:</span> <span class="dl">'</span><span class="s1">&lt;router-outlet /&gt;</span><span class="dl">'</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">App</span> <span class="p">{}</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control A.</strong> En <code>package.json</code> tienes <code>@angular/core</code> y <code>@angular/material</code> <strong>22.3.x</strong>, <code>vitest</code> y <strong>ningún</strong> <code>zone.js</code>. <code>npx ng build</code> termina con <code>Application bundle generation complete.</code> Las versiones con las que se probó la rama: Angular 22.3, Angular Material 22.3.2, TypeScript 6.0.3, Vitest 5.1.2, Node 22.22.3 y npm 10.9.8.</p>
+</blockquote>
+<h3>Bloque B · Ambientes, <code>ApiService</code> y providers</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B1.</strong> <code>src/environments/environment.development.ts</code> (lo usa <code>ng serve</code>):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="c1">// Configuración de DESARROLLO (ng serve). angular.json la usa en lugar de environment.ts</span>
+<span class="c1">// gracias a "fileReplacements" de la configuración development.</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">environment</span> <span class="o">=</span> <span class="p">{</span>
+  <span class="na">production</span><span class="p">:</span> <span class="kc">false</span><span class="p">,</span>
+  <span class="na">apiBaseUrl</span><span class="p">:</span> <span class="dl">'</span><span class="s1">http://localhost:8080</span><span class="dl">'</span><span class="p">,</span>
+<span class="p">};</span>
+</code></pre></div></div>
+<p>Y <code>src/environments/environment.ts</code> (lo usa <code>ng build</code>), igual pero con <code>production: true</code> y el comentario <em>&quot;Cambia apiBaseUrl por la URL pública del backend al desplegar&quot;</em>.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B2.</strong> <code>src/app/core/services/api-service.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">import</span> <span class="p">{</span> <span class="nx">Injectable</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">environment</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">../../../environments/environment</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="cm">/** Arma las URL absolutas del backend a partir de environment.apiBaseUrl. */</span>
+<span class="p">@</span><span class="nd">Injectable</span><span class="p">({</span> <span class="na">providedIn</span><span class="p">:</span> <span class="dl">'</span><span class="s1">root</span><span class="dl">'</span> <span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">ApiService</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">baseUrl</span> <span class="o">=</span> <span class="nx">environment</span><span class="p">.</span><span class="nx">apiBaseUrl</span><span class="p">;</span>
+
+  <span class="nf">url</span><span class="p">(</span><span class="nx">path</span><span class="p">:</span> <span class="kr">string</span><span class="p">):</span> <span class="kr">string</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="nx">normalizado</span> <span class="o">=</span> <span class="nx">path</span><span class="p">.</span><span class="nf">startsWith</span><span class="p">(</span><span class="dl">'</span><span class="s1">/</span><span class="dl">'</span><span class="p">)</span> <span class="p">?</span> <span class="nx">path</span> <span class="p">:</span> <span class="s2">`/</span><span class="p">${</span><span class="nx">path</span><span class="p">}</span><span class="s2">`</span><span class="p">;</span>
+    <span class="k">return</span> <span class="s2">`</span><span class="p">${</span><span class="k">this</span><span class="p">.</span><span class="nx">baseUrl</span><span class="p">}${</span><span class="nx">normalizado</span><span class="p">}</span><span class="s2">`</span><span class="p">;</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!IMPORTANT]
+Importa <strong>siempre</strong> <code>environments/environment</code> (sin <code>.development</code>). El reemplazo lo hace <code>angular.json</code> al compilar; si importas el de desarrollo a mano, tu build de producción apuntará a <code>localhost</code>.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>B3.</strong> <code>src/app/app.config.ts</code>, el &quot;<code>application.yml</code>&quot; de Angular: aquí se registran el router, <code>HttpClient</code> con sus interceptores y la fuente de los íconos. Los interceptores los creas en el Bloque C; si tu IDE marca error en los <code>import</code>, es normal por ahora.</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">import</span> <span class="p">{</span> <span class="nx">ApplicationConfig</span><span class="p">,</span> <span class="nx">provideBrowserGlobalErrorListeners</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">provideHttpClient</span><span class="p">,</span> <span class="nx">withInterceptors</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/common/http</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">provideRouter</span><span class="p">,</span> <span class="nx">withComponentInputBinding</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/router</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">MAT_ICON_DEFAULT_OPTIONS</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/material/icon</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">routes</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">./app.routes</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">errorInterceptor</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">./core/interceptors/error-interceptor</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">traceIdInterceptor</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">./core/interceptors/trace-id-interceptor</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">appConfig</span><span class="p">:</span> <span class="nx">ApplicationConfig</span> <span class="o">=</span> <span class="p">{</span>
+  <span class="na">providers</span><span class="p">:</span> <span class="p">[</span>
+    <span class="nf">provideBrowserGlobalErrorListeners</span><span class="p">(),</span>
+    <span class="nf">provideRouter</span><span class="p">(</span><span class="nx">routes</span><span class="p">,</span> <span class="nf">withComponentInputBinding</span><span class="p">()),</span>
+    <span class="c1">// Orden: primero se agrega el X-Trace-ID y luego se vigilan los errores de la respuesta.</span>
+    <span class="nf">provideHttpClient</span><span class="p">(</span><span class="nf">withInterceptors</span><span class="p">([</span><span class="nx">traceIdInterceptor</span><span class="p">,</span> <span class="nx">errorInterceptor</span><span class="p">])),</span>
+    <span class="c1">// index.html carga la fuente "Material Symbols Outlined" (la agregó ng add @angular/material).</span>
+    <span class="p">{</span> <span class="na">provide</span><span class="p">:</span> <span class="nx">MAT_ICON_DEFAULT_OPTIONS</span><span class="p">,</span> <span class="na">useValue</span><span class="p">:</span> <span class="p">{</span> <span class="na">fontSet</span><span class="p">:</span> <span class="dl">'</span><span class="s1">material-symbols-outlined</span><span class="dl">'</span> <span class="p">}</span> <span class="p">},</span>
+  <span class="p">],</span>
+<span class="p">};</span>
+</code></pre></div></div>
+<table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Para qué</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>withComponentInputBinding()</code></td>
+<td>El parámetro <code>:id</code> de la ruta llega al componente como un <code>input()</code>. Ya no necesitas <code>ActivatedRoute.snapshot</code>.</td>
+</tr>
+<tr>
+<td><code>withInterceptors([a, b])</code></td>
+<td>La petición pasa por <code>a</code> y luego por <code>b</code>; la respuesta vuelve en orden inverso.</td>
+</tr>
+<tr>
+<td><code>MAT_ICON_DEFAULT_OPTIONS</code></td>
+<td><code>&lt;mat-icon&gt;delete&lt;/mat-icon&gt;</code> usa la fuente Material Symbols que cargó <code>index.html</code>.</td>
+</tr>
+</tbody>
+</table>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control B.</strong> Tienes <code>environment.ts</code>, <code>environment.development.ts</code>, <code>core/services/api-service.ts</code> y <code>app.config.ts</code>. Abre <code>angular.json</code> y busca <code>fileReplacements</code>: debe reemplazar <code>src/environments/environment.ts</code> por <code>src/environments/environment.development.ts</code> dentro de la configuración <code>development</code>.</p>
+</blockquote>
+<h3>Bloque C · El núcleo HTTP: error del backend e interceptores</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C1.</strong> <code>src/app/core/http/api-error.ts</code>. El modelo <code>ApiError</code> es <strong>el mismo cuerpo</strong> que devuelve tu <code>GlobalExceptionHandler</code> desde la semana 2:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">import</span> <span class="p">{</span> <span class="nx">HttpErrorResponse</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/common/http</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="cm">/** Cuerpo de error que devuelve el GlobalExceptionHandler del backend. */</span>
+<span class="k">export</span> <span class="kr">interface</span> <span class="nx">ApiError</span> <span class="p">{</span>
+  <span class="nl">timestamp</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">status</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">error</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">message</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">path</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="cm">/** Solo en errores de validación (400): mensaje por campo. */</span>
+  <span class="nl">errores</span><span class="p">?:</span> <span class="nb">Record</span><span class="o">&lt;</span><span class="kr">string</span><span class="p">,</span> <span class="kr">string</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kd">function</span> <span class="nf">esApiError</span><span class="p">(</span><span class="nx">body</span><span class="p">:</span> <span class="nx">unknown</span><span class="p">):</span> <span class="nx">body</span> <span class="k">is</span> <span class="nx">ApiError</span> <span class="p">{</span>
+  <span class="k">return</span> <span class="k">typeof</span> <span class="nx">body</span> <span class="o">===</span> <span class="dl">'</span><span class="s1">object</span><span class="dl">'</span> <span class="o">&amp;&amp;</span> <span class="nx">body</span> <span class="o">!==</span> <span class="kc">null</span> <span class="o">&amp;&amp;</span> <span class="dl">'</span><span class="s1">message</span><span class="dl">'</span> <span class="k">in</span> <span class="nx">body</span> <span class="o">&amp;&amp;</span> <span class="dl">'</span><span class="s1">status</span><span class="dl">'</span> <span class="k">in</span> <span class="nx">body</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/** Devuelve el cuerpo ApiError si el backend lo envió. */</span>
+<span class="k">export</span> <span class="kd">function</span> <span class="nf">apiErrorDe</span><span class="p">(</span><span class="nx">err</span><span class="p">:</span> <span class="nx">unknown</span><span class="p">):</span> <span class="nx">ApiError</span> <span class="o">|</span> <span class="kc">null</span> <span class="p">{</span>
+  <span class="k">return</span> <span class="nx">err</span> <span class="k">instanceof</span> <span class="nx">HttpErrorResponse</span> <span class="o">&amp;&amp;</span> <span class="nf">esApiError</span><span class="p">(</span><span class="nx">err</span><span class="p">.</span><span class="nx">error</span><span class="p">)</span> <span class="p">?</span> <span class="nx">err</span><span class="p">.</span><span class="nx">error</span> <span class="p">:</span> <span class="kc">null</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/** Traduce cualquier error HTTP a un mensaje que el usuario pueda leer. */</span>
+<span class="k">export</span> <span class="kd">function</span> <span class="nf">mensajeDeError</span><span class="p">(</span><span class="nx">err</span><span class="p">:</span> <span class="nx">unknown</span><span class="p">,</span> <span class="nx">porDefecto</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">Ocurrió un error inesperado.</span><span class="dl">'</span><span class="p">):</span> <span class="kr">string</span> <span class="p">{</span>
+  <span class="k">if </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="nx">err</span> <span class="k">instanceof</span> <span class="nx">HttpErrorResponse</span><span class="p">))</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="nx">porDefecto</span><span class="p">;</span>
+  <span class="p">}</span>
+  <span class="k">if </span><span class="p">(</span><span class="nx">err</span><span class="p">.</span><span class="nx">status</span> <span class="o">===</span> <span class="mi">0</span><span class="p">)</span> <span class="p">{</span>
+    <span class="c1">// status 0 = la petición ni siquiera obtuvo respuesta legible: servidor caído o CORS rechazado.</span>
+    <span class="k">return</span> <span class="dl">'</span><span class="s1">No se pudo conectar con el servidor. Verifica que el backend esté arriba y que permita este origen (CORS).</span><span class="dl">'</span><span class="p">;</span>
+  <span class="p">}</span>
+  <span class="kd">const</span> <span class="nx">body</span> <span class="o">=</span> <span class="nf">apiErrorDe</span><span class="p">(</span><span class="nx">err</span><span class="p">);</span>
+  <span class="k">if </span><span class="p">(</span><span class="nx">body</span><span class="p">?.</span><span class="nx">message</span><span class="p">)</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="nx">body</span><span class="p">.</span><span class="nx">message</span><span class="p">;</span>
+  <span class="p">}</span>
+  <span class="k">return</span> <span class="nx">err</span><span class="p">.</span><span class="nx">status</span> <span class="o">&gt;=</span> <span class="mi">500</span> <span class="p">?</span> <span class="dl">'</span><span class="s1">Error interno del servidor.</span><span class="dl">'</span> <span class="p">:</span> <span class="nx">porDefecto</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p>Recuerda cómo luce ese cuerpo con un 409 real (semana 3):</p>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="json"><span class="p">{</span><span class="nl">"timestamp"</span><span class="p">:</span><span class="s2">"2026-12-07T21:35:37.995161Z"</span><span class="p">,</span><span class="nl">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"Conflict"</span><span class="p">,</span><span class="nl">"message"</span><span class="p">:</span><span class="s2">"No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)"</span><span class="p">,</span><span class="nl">"path"</span><span class="p">:</span><span class="s2">"/api/v1/categorias/1"</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C2.</strong> <code>src/app/shared/notificacion/notificacion-service.ts</code>, mensajes breves al pie de la pantalla:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">import</span> <span class="p">{</span> <span class="nx">Injectable</span><span class="p">,</span> <span class="nx">inject</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">MatSnackBar</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/material/snack-bar</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="cm">/** Mensajes breves al pie de la pantalla (MatSnackBar), reutilizables por cualquier feature. */</span>
+<span class="p">@</span><span class="nd">Injectable</span><span class="p">({</span> <span class="na">providedIn</span><span class="p">:</span> <span class="dl">'</span><span class="s1">root</span><span class="dl">'</span> <span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">NotificacionService</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">snackBar</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">MatSnackBar</span><span class="p">);</span>
+
+  <span class="nf">exito</span><span class="p">(</span><span class="nx">mensaje</span><span class="p">:</span> <span class="kr">string</span><span class="p">):</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">snackBar</span><span class="p">.</span><span class="nf">open</span><span class="p">(</span><span class="nx">mensaje</span><span class="p">,</span> <span class="dl">'</span><span class="s1">OK</span><span class="dl">'</span><span class="p">,</span> <span class="p">{</span> <span class="na">duration</span><span class="p">:</span> <span class="mi">3000</span> <span class="p">});</span>
+  <span class="p">}</span>
+
+  <span class="nf">error</span><span class="p">(</span><span class="nx">mensaje</span><span class="p">:</span> <span class="kr">string</span><span class="p">):</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">snackBar</span><span class="p">.</span><span class="nf">open</span><span class="p">(</span><span class="nx">mensaje</span><span class="p">,</span> <span class="dl">'</span><span class="s1">Cerrar</span><span class="dl">'</span><span class="p">,</span> <span class="p">{</span> <span class="na">duration</span><span class="p">:</span> <span class="mi">8000</span><span class="p">,</span> <span class="na">panelClass</span><span class="p">:</span> <span class="dl">'</span><span class="s1">snack-error</span><span class="dl">'</span> <span class="p">});</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p>Y en <code>src/styles.css</code> las dos clases globales que usan la alerta y el snackbar de error (con los colores del tema Material 3):</p>
+<div class="language-css highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="css"><span class="nt">html</span><span class="o">,</span>
+<span class="nt">body</span> <span class="p">{</span>
+  <span class="nl">height</span><span class="p">:</span> <span class="m">100%</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="nc">.alerta-error</span> <span class="p">{</span>
+  <span class="nl">padding</span><span class="p">:</span> <span class="m">12px</span> <span class="m">16px</span><span class="p">;</span>
+  <span class="nl">border-radius</span><span class="p">:</span> <span class="m">8px</span><span class="p">;</span>
+  <span class="nl">background</span><span class="p">:</span> <span class="nf">var</span><span class="p">(</span><span class="l">--mat-sys-error-container</span><span class="p">);</span>
+  <span class="nl">color</span><span class="p">:</span> <span class="nf">var</span><span class="p">(</span><span class="l">--mat-sys-on-error-container</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="nc">.snack-error</span> <span class="p">{</span>
+  <span class="py">--mat-snack-bar-container-color</span><span class="p">:</span> <span class="nf">var</span><span class="p">(</span><span class="l">--mat-sys-error-container</span><span class="p">);</span>
+  <span class="py">--mat-snack-bar-supporting-text-color</span><span class="p">:</span> <span class="nf">var</span><span class="p">(</span><span class="l">--mat-sys-on-error-container</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C3.</strong> <code>src/app/core/interceptors/trace-id-interceptor.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">import</span> <span class="p">{</span> <span class="nx">HttpInterceptorFn</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/common/http</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">TRACE_ID_HEADER</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">X-Trace-ID</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="cm">/**
+ * Agrega a cada petición un identificador de traza. El CorrelationIdFilter del backend lo reutiliza,
+ * lo escribe en cada línea de log y lo devuelve en la respuesta: así un error que ve el usuario
+ * se puede buscar en el log del servidor.
+ */</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">traceIdInterceptor</span><span class="p">:</span> <span class="nx">HttpInterceptorFn</span> <span class="o">=</span> <span class="p">(</span><span class="nx">req</span><span class="p">,</span> <span class="nx">next</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="k">if </span><span class="p">(</span><span class="nx">req</span><span class="p">.</span><span class="nx">headers</span><span class="p">.</span><span class="nf">has</span><span class="p">(</span><span class="nx">TRACE_ID_HEADER</span><span class="p">))</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="nf">next</span><span class="p">(</span><span class="nx">req</span><span class="p">);</span>
+  <span class="p">}</span>
+  <span class="k">return</span> <span class="nf">next</span><span class="p">(</span><span class="nx">req</span><span class="p">.</span><span class="nf">clone</span><span class="p">({</span> <span class="na">setHeaders</span><span class="p">:</span> <span class="p">{</span> <span class="p">[</span><span class="nx">TRACE_ID_HEADER</span><span class="p">]:</span> <span class="nx">crypto</span><span class="p">.</span><span class="nf">randomUUID</span><span class="p">()</span> <span class="p">}</span> <span class="p">}));</span>
+<span class="p">};</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!NOTE]
+Las peticiones de Angular son <strong>inmutables</strong>: no se modifica <code>req</code>, se crea una copia con <code>req.clone(...)</code>. Y como <code>X-Trace-ID</code> no es una cabecera &quot;simple&quot;, <strong>cada</strong> petición, incluso un <code>GET</code>, dispara un <em>preflight</em> <code>OPTIONS</code>. Tu <code>CorsConfig</code> lo permite (<code>allowedHeaders(&quot;*&quot;)</code>) y el navegador recuerda la respuesta una hora (<code>maxAge(3600)</code>).</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C4.</strong> <code>src/app/core/interceptors/error-interceptor.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">import</span> <span class="p">{</span> <span class="nx">HttpErrorResponse</span><span class="p">,</span> <span class="nx">HttpInterceptorFn</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/common/http</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">inject</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/core</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">catchError</span><span class="p">,</span> <span class="nx">throwError</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">rxjs</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">mensajeDeError</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">../http/api-error</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">NotificacionService</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">../../shared/notificacion/notificacion-service</span><span class="dl">'</span><span class="p">;</span>
+<span class="k">import</span> <span class="p">{</span> <span class="nx">TRACE_ID_HEADER</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">./trace-id-interceptor</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="cm">/**
+ * Manejo GLOBAL de errores HTTP: los que ninguna pantalla puede resolver (sin conexión/CORS = 0,
+ * error del servidor = 5xx) se avisan aquí con un snackbar que incluye el X-Trace-ID.
+ * Los 4xx (400 validación, 404, 409 conflicto) se re-lanzan sin aviso para que cada componente
+ * muestre el mensaje del backend donde corresponde.
+ */</span>
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">errorInterceptor</span><span class="p">:</span> <span class="nx">HttpInterceptorFn</span> <span class="o">=</span> <span class="p">(</span><span class="nx">req</span><span class="p">,</span> <span class="nx">next</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">notificacion</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">NotificacionService</span><span class="p">);</span>
+  <span class="k">return</span> <span class="nf">next</span><span class="p">(</span><span class="nx">req</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span>
+    <span class="nf">catchError</span><span class="p">((</span><span class="na">err</span><span class="p">:</span> <span class="nx">unknown</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+      <span class="k">if </span><span class="p">(</span><span class="nx">err</span> <span class="k">instanceof</span> <span class="nx">HttpErrorResponse</span> <span class="o">&amp;&amp;</span> <span class="p">(</span><span class="nx">err</span><span class="p">.</span><span class="nx">status</span> <span class="o">===</span> <span class="mi">0</span> <span class="o">||</span> <span class="nx">err</span><span class="p">.</span><span class="nx">status</span> <span class="o">&gt;=</span> <span class="mi">500</span><span class="p">))</span> <span class="p">{</span>
+        <span class="kd">const</span> <span class="nx">traza</span> <span class="o">=</span> <span class="nx">err</span><span class="p">.</span><span class="nx">headers</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="nx">TRACE_ID_HEADER</span><span class="p">)</span> <span class="o">??</span> <span class="nx">req</span><span class="p">.</span><span class="nx">headers</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="nx">TRACE_ID_HEADER</span><span class="p">);</span>
+        <span class="nx">notificacion</span><span class="p">.</span><span class="nf">error</span><span class="p">(</span><span class="s2">`</span><span class="p">${</span><span class="nf">mensajeDeError</span><span class="p">(</span><span class="nx">err</span><span class="p">)}${</span><span class="nx">traza</span> <span class="p">?</span> <span class="s2">` (traza </span><span class="p">${</span><span class="nx">traza</span><span class="p">.</span><span class="nf">slice</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">8</span><span class="p">)}</span><span class="s2">)`</span> <span class="p">:</span> <span class="dl">''</span><span class="p">}</span><span class="s2">`</span><span class="p">);</span>
+      <span class="p">}</span>
+      <span class="k">return</span> <span class="nf">throwError</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="nx">err</span><span class="p">);</span>
+    <span class="p">}),</span>
+  <span class="p">);</span>
+<span class="p">};</span>
+</code></pre></div></div>
+<p>Fíjate en <code>err.headers.get(TRACE_ID_HEADER) ?? req.headers.get(TRACE_ID_HEADER)</code>: primero se intenta leer la traza <strong>de la respuesta</strong> (solo es posible porque tu <code>CorsConfig</code> tiene <code>exposedHeaders(&quot;X-Trace-ID&quot;)</code>). Con status 0 no hay respuesta, así que se usa la que se envió.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>C5.</strong> Prueba el interceptor sin backend. Así se ve el caso &quot;4xx no avisa&quot; en <code>error-interceptor.spec.ts</code> (la rama trae también el de 5xx y el de status 0):</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="nf">beforeEach</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="nx">notificacion</span><span class="p">.</span><span class="nx">error</span><span class="p">.</span><span class="nf">mockClear</span><span class="p">();</span>
+  <span class="nx">TestBed</span><span class="p">.</span><span class="nf">configureTestingModule</span><span class="p">({</span>
+    <span class="na">providers</span><span class="p">:</span> <span class="p">[</span>
+      <span class="nf">provideHttpClient</span><span class="p">(</span><span class="nf">withInterceptors</span><span class="p">([</span><span class="nx">errorInterceptor</span><span class="p">])),</span>
+      <span class="nf">provideHttpClientTesting</span><span class="p">(),</span>
+      <span class="p">{</span> <span class="na">provide</span><span class="p">:</span> <span class="nx">NotificacionService</span><span class="p">,</span> <span class="na">useValue</span><span class="p">:</span> <span class="nx">notificacion</span> <span class="p">},</span>
+    <span class="p">],</span>
+  <span class="p">});</span>
+  <span class="nx">http</span> <span class="o">=</span> <span class="nx">TestBed</span><span class="p">.</span><span class="nf">inject</span><span class="p">(</span><span class="nx">HttpClient</span><span class="p">);</span>
+  <span class="nx">httpMock</span> <span class="o">=</span> <span class="nx">TestBed</span><span class="p">.</span><span class="nf">inject</span><span class="p">(</span><span class="nx">HttpTestingController</span><span class="p">);</span>
+<span class="p">});</span>
+
+<span class="nf">it</span><span class="p">(</span><span class="dl">'</span><span class="s1">NO avisa los 4xx: los resuelve cada pantalla</span><span class="dl">'</span><span class="p">,</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">recibido</span> <span class="o">=</span> <span class="nx">vi</span><span class="p">.</span><span class="nf">fn</span><span class="p">();</span>
+  <span class="nx">http</span><span class="p">.</span><span class="k">delete</span><span class="p">(</span><span class="dl">'</span><span class="s1">/x</span><span class="dl">'</span><span class="p">).</span><span class="nf">subscribe</span><span class="p">({</span> <span class="na">error</span><span class="p">:</span> <span class="nx">recibido</span> <span class="p">});</span>
+  <span class="nx">httpMock</span>
+    <span class="p">.</span><span class="nf">expectOne</span><span class="p">(</span><span class="dl">'</span><span class="s1">/x</span><span class="dl">'</span><span class="p">)</span>
+    <span class="p">.</span><span class="nf">flush</span><span class="p">({</span> <span class="na">status</span><span class="p">:</span> <span class="mi">409</span><span class="p">,</span> <span class="na">message</span><span class="p">:</span> <span class="dl">'</span><span class="s1">conflicto</span><span class="dl">'</span> <span class="p">},</span> <span class="p">{</span> <span class="na">status</span><span class="p">:</span> <span class="mi">409</span><span class="p">,</span> <span class="na">statusText</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Conflict</span><span class="dl">'</span> <span class="p">});</span>
+  <span class="nf">expect</span><span class="p">(</span><span class="nx">notificacion</span><span class="p">.</span><span class="nx">error</span><span class="p">).</span><span class="nx">not</span><span class="p">.</span><span class="nf">toHaveBeenCalled</span><span class="p">();</span>
+  <span class="nf">expect</span><span class="p">(</span><span class="nx">recibido</span><span class="p">).</span><span class="nf">toHaveBeenCalled</span><span class="p">();</span>
+<span class="p">});</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control C.</strong> <code>npx ng test --watch=false</code> muestra en verde, entre otras, estas líneas:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text"> ✓ src/app/core/http/api-error.spec.ts (4)
+ ✓ src/app/core/interceptors/trace-id-interceptor.spec.ts (2)
+ ✓ src/app/core/interceptors/error-interceptor.spec.ts (3)
+</code></pre></div></div>
+<p>Las pruebas del interceptor <strong>no</strong> necesitan el backend: <code>HttpTestingController</code> responde lo que tú le dices con <code>flush(...)</code>.</p>
+</blockquote>
+<h3>Bloque D · Layout, inicio y rutas lazy</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D1.</strong> <code>src/app/layout/layout.ts</code>. El estado del menú es un <code>signal</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="kr">interface</span> <span class="nx">OpcionMenu</span> <span class="p">{</span>
+  <span class="nl">ruta</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">icono</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">texto</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/** Marco de la aplicación: barra superior + menú lateral + &lt;router-outlet&gt; para las páginas hijas. */</span>
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-layout</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">imports</span><span class="p">:</span> <span class="p">[</span>
+    <span class="nx">RouterOutlet</span><span class="p">,</span>
+    <span class="nx">RouterLink</span><span class="p">,</span>
+    <span class="nx">RouterLinkActive</span><span class="p">,</span>
+    <span class="nx">MatToolbarModule</span><span class="p">,</span>
+    <span class="nx">MatSidenavModule</span><span class="p">,</span>
+    <span class="nx">MatListModule</span><span class="p">,</span>
+    <span class="nx">MatIconModule</span><span class="p">,</span>
+    <span class="nx">MatButtonModule</span><span class="p">,</span>
+  <span class="p">],</span>
+  <span class="na">templateUrl</span><span class="p">:</span> <span class="dl">'</span><span class="s1">./layout.html</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">styleUrl</span><span class="p">:</span> <span class="dl">'</span><span class="s1">./layout.css</span><span class="dl">'</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">Layout</span> <span class="p">{</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">menuAbierto</span> <span class="o">=</span> <span class="nf">signal</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">opciones</span><span class="p">:</span> <span class="nx">OpcionMenu</span><span class="p">[]</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span> <span class="na">ruta</span><span class="p">:</span> <span class="dl">'</span><span class="s1">/inicio</span><span class="dl">'</span><span class="p">,</span> <span class="na">icono</span><span class="p">:</span> <span class="dl">'</span><span class="s1">home</span><span class="dl">'</span><span class="p">,</span> <span class="na">texto</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Inicio</span><span class="dl">'</span> <span class="p">},</span>
+    <span class="p">{</span> <span class="na">ruta</span><span class="p">:</span> <span class="dl">'</span><span class="s1">/catalogo/categorias</span><span class="dl">'</span><span class="p">,</span> <span class="na">icono</span><span class="p">:</span> <span class="dl">'</span><span class="s1">category</span><span class="dl">'</span><span class="p">,</span> <span class="na">texto</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Categorías</span><span class="dl">'</span> <span class="p">},</span>
+  <span class="p">];</span>
+
+  <span class="k">protected</span> <span class="nf">alternarMenu</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">menuAbierto</span><span class="p">.</span><span class="nf">update</span><span class="p">((</span><span class="nx">abierto</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="o">!</span><span class="nx">abierto</span><span class="p">);</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D2.</strong> <code>src/app/layout/layout.html</code>. <code>routerLinkActive</code> resalta la opción de la ruta actual:</p>
+<div class="language-html highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="html"><span class="nt">&lt;mat-toolbar</span> <span class="na">class=</span><span class="s">"toolbar"</span><span class="nt">&gt;</span>
+  <span class="nt">&lt;button</span> <span class="na">matIconButton</span> <span class="na">aria-label=</span><span class="s">"Mostrar u ocultar el menú"</span> <span class="na">(click)=</span><span class="s">"alternarMenu()"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;mat-icon&gt;</span>menu<span class="nt">&lt;/mat-icon&gt;</span>
+  <span class="nt">&lt;/button&gt;</span>
+  <span class="nt">&lt;a</span> <span class="na">routerLink=</span><span class="s">"/inicio"</span> <span class="na">class=</span><span class="s">"marca"</span><span class="nt">&gt;</span>Sistema de Ventas<span class="nt">&lt;/a&gt;</span>
+<span class="nt">&lt;/mat-toolbar&gt;</span>
+
+<span class="nt">&lt;mat-sidenav-container</span> <span class="na">class=</span><span class="s">"contenedor"</span><span class="nt">&gt;</span>
+  <span class="nt">&lt;mat-sidenav</span> <span class="na">mode=</span><span class="s">"side"</span> <span class="na">[opened]=</span><span class="s">"menuAbierto()"</span> <span class="na">class=</span><span class="s">"sidenav"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;mat-nav-list&gt;</span>
+      @for (opcion of opciones; track opcion.ruta) {
+        <span class="nt">&lt;a</span>
+          <span class="na">mat-list-item</span>
+          <span class="na">[routerLink]=</span><span class="s">"opcion.ruta"</span>
+          <span class="na">routerLinkActive</span>
+          <span class="na">#rla</span><span class="err">="</span><span class="na">routerLinkActive</span><span class="err">"</span>
+          <span class="na">[activated]=</span><span class="s">"rla.isActive"</span>
+        <span class="nt">&gt;</span>
+          <span class="nt">&lt;mat-icon</span> <span class="na">matListItemIcon</span><span class="nt">&gt;</span>{{ opcion.icono }}<span class="nt">&lt;/mat-icon&gt;</span>
+          <span class="nt">&lt;span</span> <span class="na">matListItemTitle</span><span class="nt">&gt;</span>{{ opcion.texto }}<span class="nt">&lt;/span&gt;</span>
+        <span class="nt">&lt;/a&gt;</span>
+      }
+    <span class="nt">&lt;/mat-nav-list&gt;</span>
+  <span class="nt">&lt;/mat-sidenav&gt;</span>
+
+  <span class="nt">&lt;mat-sidenav-content</span> <span class="na">class=</span><span class="s">"contenido"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;router-outlet</span> <span class="nt">/&gt;</span>
+  <span class="nt">&lt;/mat-sidenav-content&gt;</span>
+<span class="nt">&lt;/mat-sidenav-container&gt;</span>
+</code></pre></div></div>
+<p>Copia <code>layout.css</code> de la <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/semana-07/sales-frontend/src/app/layout/layout.css">rama <code>semana-07</code></a>: la barra usa <code>var(--mat-sys-primary)</code>, el menú mide 220 px y el contenido tiene 24 px de margen.</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D3.</strong> <code>src/app/features/inicio/inicio.ts</code>: una bienvenida con un <code>mat-card</code> que lleva a categorías. Cópialo de la <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/semana-07/sales-frontend/src/app/features/inicio/inicio.ts">rama</a> (plantilla y estilos <em>inline</em>, sin archivos aparte).</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D4.</strong> <code>src/app/app.routes.ts</code>. El <code>Layout</code> es la <strong>ruta padre</strong> y las páginas son sus <strong>hijas</strong>; todas lazy:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">import</span> <span class="p">{</span> <span class="nx">Routes</span> <span class="p">}</span> <span class="k">from</span> <span class="dl">'</span><span class="s1">@angular/router</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="k">export</span> <span class="kd">const</span> <span class="nx">routes</span><span class="p">:</span> <span class="nx">Routes</span> <span class="o">=</span> <span class="p">[</span>
+  <span class="p">{</span>
+    <span class="na">path</span><span class="p">:</span> <span class="dl">''</span><span class="p">,</span>
+    <span class="na">loadComponent</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">./layout/layout</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">Layout</span><span class="p">),</span>
+    <span class="na">children</span><span class="p">:</span> <span class="p">[</span>
+      <span class="p">{</span> <span class="na">path</span><span class="p">:</span> <span class="dl">''</span><span class="p">,</span> <span class="na">pathMatch</span><span class="p">:</span> <span class="dl">'</span><span class="s1">full</span><span class="dl">'</span><span class="p">,</span> <span class="na">redirectTo</span><span class="p">:</span> <span class="dl">'</span><span class="s1">inicio</span><span class="dl">'</span> <span class="p">},</span>
+      <span class="p">{</span>
+        <span class="na">path</span><span class="p">:</span> <span class="dl">'</span><span class="s1">inicio</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">title</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Inicio · Sistema de Ventas</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">loadComponent</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">./features/inicio/inicio</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">Inicio</span><span class="p">),</span>
+      <span class="p">},</span>
+      <span class="p">{</span>
+        <span class="na">path</span><span class="p">:</span> <span class="dl">'</span><span class="s1">catalogo/categorias</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">title</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Categorías · Sistema de Ventas</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">loadComponent</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span>
+          <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">./features/catalogo/categoria/categoria-list</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">CategoriaList</span><span class="p">),</span>
+      <span class="p">},</span>
+      <span class="p">{</span>
+        <span class="na">path</span><span class="p">:</span> <span class="dl">'</span><span class="s1">catalogo/categorias/nueva</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">title</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Nueva categoría · Sistema de Ventas</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">loadComponent</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span>
+          <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">./features/catalogo/categoria/categoria-form</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">CategoriaForm</span><span class="p">),</span>
+      <span class="p">},</span>
+      <span class="p">{</span>
+        <span class="na">path</span><span class="p">:</span> <span class="dl">'</span><span class="s1">catalogo/categorias/:id/editar</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">title</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Editar categoría · Sistema de Ventas</span><span class="dl">'</span><span class="p">,</span>
+        <span class="na">loadComponent</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span>
+          <span class="k">import</span><span class="p">(</span><span class="dl">'</span><span class="s1">./features/catalogo/categoria/categoria-form</span><span class="dl">'</span><span class="p">).</span><span class="nf">then</span><span class="p">((</span><span class="nx">m</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">m</span><span class="p">.</span><span class="nx">CategoriaForm</span><span class="p">),</span>
+      <span class="p">},</span>
+    <span class="p">],</span>
+  <span class="p">},</span>
+  <span class="p">{</span> <span class="na">path</span><span class="p">:</span> <span class="dl">'</span><span class="s1">**</span><span class="dl">'</span><span class="p">,</span> <span class="na">redirectTo</span><span class="p">:</span> <span class="dl">''</span> <span class="p">},</span>
+<span class="p">];</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!NOTE]
+<code>nueva</code> y <code>:id/editar</code> cargan <strong>el mismo componente</strong>. El componente sabe en qué modo está porque <code>id</code> llega <code>undefined</code> en <code>/nueva</code>. Las rutas de categorías fallarán hasta que crees esos componentes en los bloques F y G: si quieres ver el layout ya, comenta temporalmente esas tres rutas.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>D5.</strong> Arranca el frontend (y déjalo corriendo):</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">npx ng serve          <span class="c"># http://localhost:4200</span>
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control D.</strong> Abre <a href="http://localhost:4200">http://localhost:4200</a>. Te redirige a <code>/inicio</code>, la pestaña del navegador dice <strong>&quot;Inicio · Sistema de Ventas&quot;</strong> y ves la barra azul, el menú con <strong>Inicio</strong> y <strong>Categorías</strong>, y el texto <em>&quot;Bienvenido al Sistema de Ventas&quot;</em>. El botón ☰ oculta y muestra el menú. En DevTools → <strong>Network</strong> → filtro <strong>JS</strong>, entra y sal de las rutas: los chunks de cada página aparecen <strong>solo</strong> la primera vez que visitas esa página.</p>
+</blockquote>
+<h3>Bloque E · Modelo y servicio de categorías</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E1.</strong> <code>src/app/features/catalogo/categoria/categoria.model.ts</code>. Son los <strong>mismos</strong> DTO del backend, escritos en TypeScript:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/** Lo que devuelve el backend (CategoriaResponse). */</span>
+<span class="k">export</span> <span class="kr">interface</span> <span class="nx">Categoria</span> <span class="p">{</span>
+  <span class="nl">id</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">nombre</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">descripcion</span><span class="p">:</span> <span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/** Lo que se envía al crear o actualizar (CategoriaRequest). */</span>
+<span class="k">export</span> <span class="kr">interface</span> <span class="nx">CategoriaRequest</span> <span class="p">{</span>
+  <span class="nl">nombre</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">descripcion</span><span class="p">:</span> <span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E2.</strong> <code>src/app/features/catalogo/categoria/categoria-service.ts</code>. Un método por endpoint, sin estado:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="cm">/** Acceso HTTP a /api/v1/categorias. No guarda estado: cada método devuelve un Observable. */</span>
+<span class="p">@</span><span class="nd">Injectable</span><span class="p">({</span> <span class="na">providedIn</span><span class="p">:</span> <span class="dl">'</span><span class="s1">root</span><span class="dl">'</span> <span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">CategoriaService</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">http</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">HttpClient</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">api</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">ApiService</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">recurso</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">/api/v1/categorias</span><span class="dl">'</span><span class="p">;</span>
+
+  <span class="nf">listar</span><span class="p">():</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">Categoria</span><span class="p">[]</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="kd">get</span><span class="o">&lt;</span><span class="nx">Categoria</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">api</span><span class="p">.</span><span class="nf">url</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">recurso</span><span class="p">));</span>
+  <span class="p">}</span>
+
+  <span class="nf">obtener</span><span class="p">(</span><span class="nx">id</span><span class="p">:</span> <span class="kr">number</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">Categoria</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="kd">get</span><span class="o">&lt;</span><span class="nx">Categoria</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">api</span><span class="p">.</span><span class="nf">url</span><span class="p">(</span><span class="s2">`</span><span class="p">${</span><span class="k">this</span><span class="p">.</span><span class="nx">recurso</span><span class="p">}</span><span class="s2">/</span><span class="p">${</span><span class="nx">id</span><span class="p">}</span><span class="s2">`</span><span class="p">));</span>
+  <span class="p">}</span>
+
+  <span class="nf">crear</span><span class="p">(</span><span class="nx">categoria</span><span class="p">:</span> <span class="nx">CategoriaRequest</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">Categoria</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="nx">post</span><span class="o">&lt;</span><span class="nx">Categoria</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">api</span><span class="p">.</span><span class="nf">url</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">recurso</span><span class="p">),</span> <span class="nx">categoria</span><span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="nf">actualizar</span><span class="p">(</span><span class="nx">id</span><span class="p">:</span> <span class="kr">number</span><span class="p">,</span> <span class="nx">categoria</span><span class="p">:</span> <span class="nx">CategoriaRequest</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">Categoria</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="nx">put</span><span class="o">&lt;</span><span class="nx">Categoria</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">api</span><span class="p">.</span><span class="nf">url</span><span class="p">(</span><span class="s2">`</span><span class="p">${</span><span class="k">this</span><span class="p">.</span><span class="nx">recurso</span><span class="p">}</span><span class="s2">/</span><span class="p">${</span><span class="nx">id</span><span class="p">}</span><span class="s2">`</span><span class="p">),</span> <span class="nx">categoria</span><span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="nf">eliminar</span><span class="p">(</span><span class="nx">id</span><span class="p">:</span> <span class="kr">number</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="k">void</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="k">delete</span><span class="o">&lt;</span><span class="k">void</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">api</span><span class="p">.</span><span class="nf">url</span><span class="p">(</span><span class="s2">`</span><span class="p">${</span><span class="k">this</span><span class="p">.</span><span class="nx">recurso</span><span class="p">}</span><span class="s2">/</span><span class="p">${</span><span class="nx">id</span><span class="p">}</span><span class="s2">`</span><span class="p">));</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<blockquote>
+<p>[!IMPORTANT]
+Un <code>Observable</code> de <code>HttpClient</code> es <strong>perezoso</strong>: <code>listar()</code> <strong>no</strong> envía nada. La petición sale recién cuando alguien hace <code>.subscribe(...)</code>. Si olvidas suscribirte, en la pestaña Network no aparece ninguna petición.</p>
+</blockquote>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>E3.</strong> <code>categoria-service.spec.ts</code>, con <code>HttpTestingController</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="nf">beforeEach</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="nx">TestBed</span><span class="p">.</span><span class="nf">configureTestingModule</span><span class="p">({</span> <span class="na">providers</span><span class="p">:</span> <span class="p">[</span><span class="nf">provideHttpClient</span><span class="p">(),</span> <span class="nf">provideHttpClientTesting</span><span class="p">()]</span> <span class="p">});</span>
+  <span class="nx">service</span> <span class="o">=</span> <span class="nx">TestBed</span><span class="p">.</span><span class="nf">inject</span><span class="p">(</span><span class="nx">CategoriaService</span><span class="p">);</span>
+  <span class="nx">httpMock</span> <span class="o">=</span> <span class="nx">TestBed</span><span class="p">.</span><span class="nf">inject</span><span class="p">(</span><span class="nx">HttpTestingController</span><span class="p">);</span>
+<span class="p">});</span>
+<span class="nf">afterEach</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="nx">httpMock</span><span class="p">.</span><span class="nf">verify</span><span class="p">());</span> <span class="c1">// falla si quedó una petición sin atender o hubo una inesperada</span>
+
+<span class="nf">it</span><span class="p">(</span><span class="dl">'</span><span class="s1">listar hace GET /api/v1/categorias y devuelve el arreglo</span><span class="dl">'</span><span class="p">,</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="kd">let</span> <span class="na">recibido</span><span class="p">:</span> <span class="nx">Categoria</span><span class="p">[]</span> <span class="o">|</span> <span class="kc">undefined</span><span class="p">;</span>
+  <span class="nx">service</span><span class="p">.</span><span class="nf">listar</span><span class="p">().</span><span class="nf">subscribe</span><span class="p">((</span><span class="nx">c</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">(</span><span class="nx">recibido</span> <span class="o">=</span> <span class="nx">c</span><span class="p">));</span>
+  <span class="kd">const</span> <span class="nx">req</span> <span class="o">=</span> <span class="nx">httpMock</span><span class="p">.</span><span class="nf">expectOne</span><span class="p">(</span><span class="nx">url</span><span class="p">);</span>
+  <span class="nf">expect</span><span class="p">(</span><span class="nx">req</span><span class="p">.</span><span class="nx">request</span><span class="p">.</span><span class="nx">method</span><span class="p">).</span><span class="nf">toBe</span><span class="p">(</span><span class="dl">'</span><span class="s1">GET</span><span class="dl">'</span><span class="p">);</span>
+  <span class="nx">req</span><span class="p">.</span><span class="nf">flush</span><span class="p">(</span><span class="nx">datos</span><span class="p">);</span>
+  <span class="nf">expect</span><span class="p">(</span><span class="nx">recibido</span><span class="p">).</span><span class="nf">toEqual</span><span class="p">(</span><span class="nx">datos</span><span class="p">);</span>
+<span class="p">});</span>
+</code></pre></div></div>
+<p>Completa los casos de <code>obtener</code>, <code>crear</code> (POST), <code>actualizar</code> (PUT) y <code>eliminar</code> que <strong>propaga el 409</strong>, o cópialos de la rama.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control E.</strong> <code>npx ng test --watch=false</code> muestra <code>✓ src/app/features/catalogo/categoria/categoria-service.spec.ts (5)</code>.</p>
+</blockquote>
+<h3>Bloque F · Lista con <code>mat-table</code> y eliminación con confirmación</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F1.</strong> <code>src/app/shared/confirm-dialog/confirm-dialog.ts</code>, un diálogo Sí/No reutilizable. <code>[mat-dialog-close]</code> cierra el diálogo y <strong>entrega ese valor</strong> a quien lo abrió:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">export</span> <span class="kr">interface</span> <span class="nx">ConfirmDialogData</span> <span class="p">{</span>
+  <span class="nl">titulo</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">mensaje</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">textoConfirmar</span><span class="p">?:</span> <span class="kr">string</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/** Diálogo genérico Sí/No. Se abre con MatDialog y devuelve true si el usuario confirma. */</span>
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-confirm-dialog</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">imports</span><span class="p">:</span> <span class="p">[</span><span class="nx">MatDialogModule</span><span class="p">,</span> <span class="nx">MatButtonModule</span><span class="p">],</span>
+  <span class="na">template</span><span class="p">:</span> <span class="s2">`
+    &lt;h2 mat-dialog-title&gt;{{ data.titulo }}&lt;/h2&gt;
+    &lt;mat-dialog-content&gt;{{ data.mensaje }}&lt;/mat-dialog-content&gt;
+    &lt;mat-dialog-actions align="end"&gt;
+      &lt;button matButton [mat-dialog-close]="false"&gt;Cancelar&lt;/button&gt;
+      &lt;button matButton="filled" [mat-dialog-close]="true"&gt;
+        {{ data.textoConfirmar ?? 'Aceptar' }}
+      &lt;/button&gt;
+    &lt;/mat-dialog-actions&gt;
+  `</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">ConfirmDialog</span> <span class="p">{</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">data</span> <span class="o">=</span> <span class="nx">inject</span><span class="o">&lt;</span><span class="nx">ConfirmDialogData</span><span class="o">&gt;</span><span class="p">(</span><span class="nx">MAT_DIALOG_DATA</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F2.</strong> <code>src/app/features/catalogo/categoria/categoria-list.ts</code>. El estado son <strong>tres signals</strong> y la eliminación encadena diálogo → filtro → petición:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-categoria-list</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">imports</span><span class="p">:</span> <span class="p">[</span><span class="nx">RouterLink</span><span class="p">,</span> <span class="nx">MatTableModule</span><span class="p">,</span> <span class="nx">MatButtonModule</span><span class="p">,</span> <span class="nx">MatIconModule</span><span class="p">,</span> <span class="nx">MatProgressBarModule</span><span class="p">,</span> <span class="nx">MatTooltipModule</span><span class="p">],</span>
+  <span class="na">templateUrl</span><span class="p">:</span> <span class="dl">'</span><span class="s1">./categoria-list.html</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">styleUrl</span><span class="p">:</span> <span class="dl">'</span><span class="s1">./categoria-list.css</span><span class="dl">'</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">CategoriaList</span> <span class="k">implements</span> <span class="nx">OnInit</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">categoriaService</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">CategoriaService</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">dialog</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">MatDialog</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">notificacion</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">NotificacionService</span><span class="p">);</span>
+
+  <span class="cm">/** Estado de la pantalla como signals: la vista se actualiza sola cuando cambian. */</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">categorias</span> <span class="o">=</span> <span class="nx">signal</span><span class="o">&lt;</span><span class="nx">Categoria</span><span class="p">[]</span><span class="o">&gt;</span><span class="p">([]);</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">cargando</span> <span class="o">=</span> <span class="nf">signal</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">error</span> <span class="o">=</span> <span class="nx">signal</span><span class="o">&lt;</span><span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span><span class="o">&gt;</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">columnas</span> <span class="o">=</span> <span class="p">[</span><span class="dl">'</span><span class="s1">id</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">nombre</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">descripcion</span><span class="dl">'</span><span class="p">,</span> <span class="dl">'</span><span class="s1">acciones</span><span class="dl">'</span><span class="p">];</span>
+
+  <span class="nf">ngOnInit</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nf">cargar</span><span class="p">();</span>
+  <span class="p">}</span>
+
+  <span class="nf">cargar</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">cargando</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">error</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">categoriaService</span><span class="p">.</span><span class="nf">listar</span><span class="p">().</span><span class="nf">subscribe</span><span class="p">({</span>
+      <span class="na">next</span><span class="p">:</span> <span class="p">(</span><span class="nx">datos</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">categorias</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="nx">datos</span><span class="p">);</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">cargando</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+      <span class="p">},</span>
+      <span class="na">error</span><span class="p">:</span> <span class="p">(</span><span class="na">err</span><span class="p">:</span> <span class="nx">HttpErrorResponse</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">error</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="nf">mensajeDeError</span><span class="p">(</span><span class="nx">err</span><span class="p">,</span> <span class="dl">'</span><span class="s1">No se pudo cargar la lista de categorías.</span><span class="dl">'</span><span class="p">));</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">cargando</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+      <span class="p">},</span>
+    <span class="p">});</span>
+  <span class="p">}</span>
+
+  <span class="nf">eliminar</span><span class="p">(</span><span class="nx">categoria</span><span class="p">:</span> <span class="nx">Categoria</span><span class="p">):</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="na">data</span><span class="p">:</span> <span class="nx">ConfirmDialogData</span> <span class="o">=</span> <span class="p">{</span>
+      <span class="na">titulo</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Eliminar categoría</span><span class="dl">'</span><span class="p">,</span>
+      <span class="na">mensaje</span><span class="p">:</span> <span class="s2">`¿Seguro que deseas eliminar la categoría "</span><span class="p">${</span><span class="nx">categoria</span><span class="p">.</span><span class="nx">nombre</span><span class="p">}</span><span class="s2">"?`</span><span class="p">,</span>
+      <span class="na">textoConfirmar</span><span class="p">:</span> <span class="dl">'</span><span class="s1">Eliminar</span><span class="dl">'</span><span class="p">,</span>
+    <span class="p">};</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">dialog</span>
+      <span class="p">.</span><span class="nf">open</span><span class="p">(</span><span class="nx">ConfirmDialog</span><span class="p">,</span> <span class="p">{</span> <span class="nx">data</span> <span class="p">})</span>
+      <span class="p">.</span><span class="nf">afterClosed</span><span class="p">()</span>
+      <span class="p">.</span><span class="nf">pipe</span><span class="p">(</span>
+        <span class="nf">filter</span><span class="p">((</span><span class="nx">confirmado</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">confirmado</span> <span class="o">===</span> <span class="kc">true</span><span class="p">),</span>
+        <span class="nf">switchMap</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nx">categoriaService</span><span class="p">.</span><span class="nf">eliminar</span><span class="p">(</span><span class="nx">categoria</span><span class="p">.</span><span class="nx">id</span><span class="p">)),</span>
+      <span class="p">)</span>
+      <span class="p">.</span><span class="nf">subscribe</span><span class="p">({</span>
+        <span class="na">next</span><span class="p">:</span> <span class="p">()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+          <span class="k">this</span><span class="p">.</span><span class="nx">notificacion</span><span class="p">.</span><span class="nf">exito</span><span class="p">(</span><span class="s2">`Categoría "</span><span class="p">${</span><span class="nx">categoria</span><span class="p">.</span><span class="nx">nombre</span><span class="p">}</span><span class="s2">" eliminada.`</span><span class="p">);</span>
+          <span class="k">this</span><span class="p">.</span><span class="nf">cargar</span><span class="p">();</span>
+        <span class="p">},</span>
+        <span class="c1">// 409: el backend explica por qué (tiene productos asociados); se muestra tal cual.</span>
+        <span class="na">error</span><span class="p">:</span> <span class="p">(</span><span class="na">err</span><span class="p">:</span> <span class="nx">HttpErrorResponse</span><span class="p">)</span> <span class="o">=&gt;</span>
+          <span class="k">this</span><span class="p">.</span><span class="nx">error</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="nf">mensajeDeError</span><span class="p">(</span><span class="nx">err</span><span class="p">,</span> <span class="dl">'</span><span class="s1">No se pudo eliminar la categoría.</span><span class="dl">'</span><span class="p">)),</span>
+      <span class="p">});</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<table>
+<thead>
+<tr>
+<th>Operador</th>
+<th>Qué hace aquí</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>afterClosed()</code></td>
+<td>Emite <strong>una vez</strong> el valor de <code>[mat-dialog-close]</code> (<code>true</code>, <code>false</code>) o <code>undefined</code> si cierras con Esc o clic afuera.</td>
+</tr>
+<tr>
+<td><code>filter(c =&gt; c === true)</code></td>
+<td>Si no fue <code>true</code>, el flujo termina ahí: <strong>no</strong> sale ninguna petición.</td>
+</tr>
+<tr>
+<td><code>switchMap(...)</code></td>
+<td>Cambia el &quot;sí&quot; del diálogo por el <code>Observable</code> del <code>DELETE</code>.</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>F3.</strong> <code>categoria-list.html</code>. A la tabla se le pasa el <strong>valor</strong> del signal (<code>categorias()</code>, con paréntesis):</p>
+<div class="language-html highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="html"><span class="nt">&lt;div</span> <span class="na">class=</span><span class="s">"encabezado"</span><span class="nt">&gt;</span>
+  <span class="nt">&lt;h1&gt;</span>Categorías<span class="nt">&lt;/h1&gt;</span>
+  <span class="nt">&lt;a</span> <span class="na">matButton=</span><span class="s">"filled"</span> <span class="na">routerLink=</span><span class="s">"/catalogo/categorias/nueva"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;mat-icon&gt;</span>add<span class="nt">&lt;/mat-icon&gt;</span>
+    Nueva categoría
+  <span class="nt">&lt;/a&gt;</span>
+<span class="nt">&lt;/div&gt;</span>
+
+@if (cargando()) {
+  <span class="nt">&lt;mat-progress-bar</span> <span class="na">mode=</span><span class="s">"indeterminate"</span> <span class="nt">/&gt;</span>
+}
+
+@if (error(); as mensaje) {
+  <span class="nt">&lt;p</span> <span class="na">class=</span><span class="s">"alerta-error"</span> <span class="na">role=</span><span class="s">"alert"</span><span class="nt">&gt;</span>{{ mensaje }}<span class="nt">&lt;/p&gt;</span>
+}
+
+<span class="nt">&lt;table</span> <span class="na">mat-table</span> <span class="na">[dataSource]=</span><span class="s">"categorias()"</span> <span class="na">class=</span><span class="s">"mat-elevation-z1"</span><span class="nt">&gt;</span>
+  <span class="nt">&lt;ng-container</span> <span class="na">matColumnDef=</span><span class="s">"id"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;th</span> <span class="na">mat-header-cell</span> <span class="na">*matHeaderCellDef</span><span class="nt">&gt;</span>ID<span class="nt">&lt;/th&gt;</span>
+    <span class="nt">&lt;td</span> <span class="na">mat-cell</span> <span class="na">*matCellDef=</span><span class="s">"let categoria"</span><span class="nt">&gt;</span>{{ categoria.id }}<span class="nt">&lt;/td&gt;</span>
+  <span class="nt">&lt;/ng-container&gt;</span>
+
+  <span class="nt">&lt;ng-container</span> <span class="na">matColumnDef=</span><span class="s">"nombre"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;th</span> <span class="na">mat-header-cell</span> <span class="na">*matHeaderCellDef</span><span class="nt">&gt;</span>Nombre<span class="nt">&lt;/th&gt;</span>
+    <span class="nt">&lt;td</span> <span class="na">mat-cell</span> <span class="na">*matCellDef=</span><span class="s">"let categoria"</span><span class="nt">&gt;</span>{{ categoria.nombre }}<span class="nt">&lt;/td&gt;</span>
+  <span class="nt">&lt;/ng-container&gt;</span>
+
+  <span class="nt">&lt;ng-container</span> <span class="na">matColumnDef=</span><span class="s">"descripcion"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;th</span> <span class="na">mat-header-cell</span> <span class="na">*matHeaderCellDef</span><span class="nt">&gt;</span>Descripción<span class="nt">&lt;/th&gt;</span>
+    <span class="nt">&lt;td</span> <span class="na">mat-cell</span> <span class="na">*matCellDef=</span><span class="s">"let categoria"</span><span class="nt">&gt;</span>{{ categoria.descripcion ?? '—' }}<span class="nt">&lt;/td&gt;</span>
+  <span class="nt">&lt;/ng-container&gt;</span>
+
+  <span class="nt">&lt;ng-container</span> <span class="na">matColumnDef=</span><span class="s">"acciones"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;th</span> <span class="na">mat-header-cell</span> <span class="na">*matHeaderCellDef</span><span class="nt">&gt;&lt;/th&gt;</span>
+    <span class="nt">&lt;td</span> <span class="na">mat-cell</span> <span class="na">*matCellDef=</span><span class="s">"let categoria"</span> <span class="na">class=</span><span class="s">"acciones"</span><span class="nt">&gt;</span>
+      <span class="nt">&lt;a</span>
+        <span class="na">matIconButton</span>
+        <span class="na">[routerLink]=</span><span class="s">"['/catalogo/categorias', categoria.id, 'editar']"</span>
+        <span class="na">matTooltip=</span><span class="s">"Editar"</span>
+        <span class="na">[attr.aria-label]=</span><span class="s">"'Editar ' + categoria.nombre"</span>
+      <span class="nt">&gt;</span>
+        <span class="nt">&lt;mat-icon&gt;</span>edit<span class="nt">&lt;/mat-icon&gt;</span>
+      <span class="nt">&lt;/a&gt;</span>
+      <span class="nt">&lt;button</span>
+        <span class="na">matIconButton</span>
+        <span class="na">(click)=</span><span class="s">"eliminar(categoria)"</span>
+        <span class="na">matTooltip=</span><span class="s">"Eliminar"</span>
+        <span class="na">[attr.aria-label]=</span><span class="s">"'Eliminar ' + categoria.nombre"</span>
+      <span class="nt">&gt;</span>
+        <span class="nt">&lt;mat-icon&gt;</span>delete<span class="nt">&lt;/mat-icon&gt;</span>
+      <span class="nt">&lt;/button&gt;</span>
+    <span class="nt">&lt;/td&gt;</span>
+  <span class="nt">&lt;/ng-container&gt;</span>
+
+  <span class="nt">&lt;tr</span> <span class="na">mat-header-row</span> <span class="na">*matHeaderRowDef=</span><span class="s">"columnas"</span><span class="nt">&gt;&lt;/tr&gt;</span>
+  <span class="nt">&lt;tr</span> <span class="na">mat-row</span> <span class="na">*matRowDef=</span><span class="s">"let fila; columns: columnas"</span><span class="nt">&gt;&lt;/tr&gt;</span>
+
+  <span class="nt">&lt;tr</span> <span class="na">class=</span><span class="s">"mat-row"</span> <span class="na">*matNoDataRow</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;td</span> <span class="na">class=</span><span class="s">"mat-cell sin-datos"</span> <span class="na">[attr.colspan]=</span><span class="s">"columnas.length"</span><span class="nt">&gt;</span>
+      @if (!cargando() <span class="err">&amp;&amp;</span> !error()) {
+        No hay categorías registradas.
+      }
+    <span class="nt">&lt;/td&gt;</span>
+  <span class="nt">&lt;/tr&gt;</span>
+<span class="nt">&lt;/table&gt;</span>
+</code></pre></div></div>
+<p>Copia <code>categoria-list.css</code> de la <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/semana-07/sales-frontend/src/app/features/catalogo/categoria/categoria-list.css">rama</a> (encabezado en fila, tabla al 100 %, acciones a la derecha).</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control F.</strong> Entra a <strong>Categorías</strong>. Ves las 4 categorías del backend:</p>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-07/02-lista-categorias.png" alt="Lista de categorías con mat-table: 1 Bebidas, 2 Abarrotes, 3 Limpieza y 4 Lácteos, cada una con los íconos de editar y eliminar" /></p>
+<p>Haz clic en el ícono 🗑 de <strong>Bebidas</strong>. Se abre el diálogo:</p>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-07/03-confirmar-eliminar.png" alt="Diálogo &quot;Eliminar categoría&quot; con el texto ¿Seguro que deseas eliminar la categoría &quot;Bebidas&quot;? y los botones Cancelar y Eliminar" /></p>
+<p>Primero pulsa <strong>Cancelar</strong>: en Network <strong>no</strong> aparece ningún <code>DELETE</code>. Repite y pulsa <strong>Eliminar</strong>: el backend responde <strong><code>409</code></strong> y la pantalla muestra su mensaje tal cual, sin adivinar nada:</p>
+<p><img src="/271-LP2-corp-sales/curso/sesiones/img/semana-07/04-eliminar-409.png" alt="Lista de categorías con la alerta roja &quot;No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)&quot;" /></p>
+<p>En DevTools → Network verás <strong>dos</strong> filas para <code>categorias/1</code>: el preflight <code>OPTIONS</code> y el <code>DELETE</code> con estado <code>409</code>. Abre el <code>DELETE</code> → <strong>Headers</strong>: la petición lleva <code>X-Trace-ID</code>. Busca ese id en el log del backend y encontrarás la misma operación:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">2026-12-07 17:09:27.430 [a08e23f2-3eff-4bd2-a4b9-c85e78edb37b] WARN  o.s.w.s.m.m.a.ExceptionHandlerExceptionResolver - Resolved [pe.edu.upeu.sales.exception.ConflictException: No se puede eliminar la categoría 'Bebidas' porque tiene 3 producto(s) asociado(s)]
+</code></pre></div></div>
+</blockquote>
+<blockquote>
+<p>[!NOTE]
+La consola de Chrome mostrará <code>Failed to load resource: the server responded with a status of 409 ()</code>. <strong>No es un error de tu app</strong>: el navegador escribe esa línea para <strong>cualquier</strong> respuesta 4xx o 5xx. Lo importante es que no haya excepciones de Angular (líneas <code>ERROR</code> ni <code>NG0...</code>).</p>
+</blockquote>
+<h3>Bloque G · Formulario reactivo para crear y editar</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G1.</strong> <code>src/app/features/catalogo/categoria/categoria-form.ts</code>. Un solo componente para los dos modos:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="kd">type</span> <span class="nx">Campo</span> <span class="o">=</span> <span class="dl">'</span><span class="s1">nombre</span><span class="dl">'</span> <span class="o">|</span> <span class="dl">'</span><span class="s1">descripcion</span><span class="dl">'</span><span class="p">;</span>
+
+<span class="cm">/** Un solo formulario para crear (/nueva) y editar (/:id/editar). */</span>
+<span class="p">@</span><span class="nd">Component</span><span class="p">({</span>
+  <span class="na">selector</span><span class="p">:</span> <span class="dl">'</span><span class="s1">app-categoria-form</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">imports</span><span class="p">:</span> <span class="p">[</span>
+    <span class="nx">ReactiveFormsModule</span><span class="p">,</span>
+    <span class="nx">RouterLink</span><span class="p">,</span>
+    <span class="nx">MatCardModule</span><span class="p">,</span>
+    <span class="nx">MatFormFieldModule</span><span class="p">,</span>
+    <span class="nx">MatInputModule</span><span class="p">,</span>
+    <span class="nx">MatButtonModule</span><span class="p">,</span>
+    <span class="nx">MatProgressBarModule</span><span class="p">,</span>
+  <span class="p">],</span>
+  <span class="na">templateUrl</span><span class="p">:</span> <span class="dl">'</span><span class="s1">./categoria-form.html</span><span class="dl">'</span><span class="p">,</span>
+  <span class="na">styleUrl</span><span class="p">:</span> <span class="dl">'</span><span class="s1">./categoria-form.css</span><span class="dl">'</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">CategoriaForm</span> <span class="k">implements</span> <span class="nx">OnInit</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">fb</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">NonNullableFormBuilder</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">categoriaService</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">CategoriaService</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">notificacion</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">NotificacionService</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">router</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">Router</span><span class="p">);</span>
+
+  <span class="cm">/** Parámetro :id de la ruta (withComponentInputBinding). Es undefined en /nueva. */</span>
+  <span class="k">readonly</span> <span class="nx">id</span> <span class="o">=</span> <span class="nx">input</span><span class="o">&lt;</span><span class="kr">string</span><span class="o">&gt;</span><span class="p">();</span>
+
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">esEdicion</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">id</span><span class="p">()</span> <span class="o">!==</span> <span class="kc">undefined</span><span class="p">);</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">cargando</span> <span class="o">=</span> <span class="nf">signal</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">guardando</span> <span class="o">=</span> <span class="nf">signal</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">error</span> <span class="o">=</span> <span class="nx">signal</span><span class="o">&lt;</span><span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span><span class="o">&gt;</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+
+  <span class="cm">/** Las mismas reglas que CategoriaRequest en el backend (@NotBlank, @Size). */</span>
+  <span class="k">protected</span> <span class="k">readonly</span> <span class="nx">form</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">fb</span><span class="p">.</span><span class="nf">group</span><span class="p">({</span>
+    <span class="na">nombre</span><span class="p">:</span> <span class="p">[</span><span class="dl">''</span><span class="p">,</span> <span class="p">[</span><span class="nx">Validators</span><span class="p">.</span><span class="nx">required</span><span class="p">,</span> <span class="nx">Validators</span><span class="p">.</span><span class="nf">maxLength</span><span class="p">(</span><span class="mi">80</span><span class="p">)]],</span>
+    <span class="na">descripcion</span><span class="p">:</span> <span class="p">[</span><span class="dl">''</span><span class="p">,</span> <span class="p">[</span><span class="nx">Validators</span><span class="p">.</span><span class="nf">maxLength</span><span class="p">(</span><span class="mi">200</span><span class="p">)]],</span>
+  <span class="p">});</span>
+
+  <span class="nf">ngOnInit</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="nx">id</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nf">id</span><span class="p">();</span>
+    <span class="k">if </span><span class="p">(</span><span class="nx">id</span> <span class="o">===</span> <span class="kc">undefined</span><span class="p">)</span> <span class="p">{</span>
+      <span class="k">return</span><span class="p">;</span>
+    <span class="p">}</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">cargando</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">categoriaService</span><span class="p">.</span><span class="nf">obtener</span><span class="p">(</span><span class="nc">Number</span><span class="p">(</span><span class="nx">id</span><span class="p">)).</span><span class="nf">subscribe</span><span class="p">({</span>
+      <span class="na">next</span><span class="p">:</span> <span class="p">(</span><span class="nx">categoria</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">form</span><span class="p">.</span><span class="nf">setValue</span><span class="p">({</span> <span class="na">nombre</span><span class="p">:</span> <span class="nx">categoria</span><span class="p">.</span><span class="nx">nombre</span><span class="p">,</span> <span class="na">descripcion</span><span class="p">:</span> <span class="nx">categoria</span><span class="p">.</span><span class="nx">descripcion</span> <span class="o">??</span> <span class="dl">''</span> <span class="p">});</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">cargando</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+      <span class="p">},</span>
+      <span class="na">error</span><span class="p">:</span> <span class="p">(</span><span class="na">err</span><span class="p">:</span> <span class="nx">HttpErrorResponse</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">error</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="nf">mensajeDeError</span><span class="p">(</span><span class="nx">err</span><span class="p">,</span> <span class="dl">'</span><span class="s1">No se pudo cargar la categoría.</span><span class="dl">'</span><span class="p">));</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">form</span><span class="p">.</span><span class="nf">disable</span><span class="p">();</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">cargando</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+      <span class="p">},</span>
+    <span class="p">});</span>
+  <span class="p">}</span>
+
+  <span class="nf">guardar</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">error</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+    <span class="kd">const</span> <span class="nx">nombre</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">form</span><span class="p">.</span><span class="nx">controls</span><span class="p">.</span><span class="nx">nombre</span><span class="p">;</span>
+    <span class="nx">nombre</span><span class="p">.</span><span class="nf">setValue</span><span class="p">(</span><span class="nx">nombre</span><span class="p">.</span><span class="nx">value</span><span class="p">.</span><span class="nf">trim</span><span class="p">());</span>
+    <span class="k">if </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">form</span><span class="p">.</span><span class="nx">invalid</span><span class="p">)</span> <span class="p">{</span>
+      <span class="k">this</span><span class="p">.</span><span class="nx">form</span><span class="p">.</span><span class="nf">markAllAsTouched</span><span class="p">();</span>
+      <span class="k">return</span><span class="p">;</span>
+    <span class="p">}</span>
+
+    <span class="kd">const</span> <span class="p">{</span> <span class="na">nombre</span><span class="p">:</span> <span class="nx">n</span><span class="p">,</span> <span class="na">descripcion</span><span class="p">:</span> <span class="nx">d</span> <span class="p">}</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">form</span><span class="p">.</span><span class="nf">getRawValue</span><span class="p">();</span>
+    <span class="kd">const</span> <span class="na">request</span><span class="p">:</span> <span class="nx">CategoriaRequest</span> <span class="o">=</span> <span class="p">{</span> <span class="na">nombre</span><span class="p">:</span> <span class="nx">n</span><span class="p">,</span> <span class="na">descripcion</span><span class="p">:</span> <span class="nx">d</span><span class="p">.</span><span class="nf">trim</span><span class="p">()</span> <span class="o">||</span> <span class="kc">null</span> <span class="p">};</span>
+    <span class="kd">const</span> <span class="nx">id</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nf">id</span><span class="p">();</span>
+    <span class="kd">const</span> <span class="nx">peticion</span> <span class="o">=</span>
+      <span class="nx">id</span> <span class="o">===</span> <span class="kc">undefined</span>
+        <span class="p">?</span> <span class="k">this</span><span class="p">.</span><span class="nx">categoriaService</span><span class="p">.</span><span class="nf">crear</span><span class="p">(</span><span class="nx">request</span><span class="p">)</span>
+        <span class="p">:</span> <span class="k">this</span><span class="p">.</span><span class="nx">categoriaService</span><span class="p">.</span><span class="nf">actualizar</span><span class="p">(</span><span class="nc">Number</span><span class="p">(</span><span class="nx">id</span><span class="p">),</span> <span class="nx">request</span><span class="p">);</span>
+
+    <span class="k">this</span><span class="p">.</span><span class="nx">guardando</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+    <span class="nx">peticion</span><span class="p">.</span><span class="nf">subscribe</span><span class="p">({</span>
+      <span class="na">next</span><span class="p">:</span> <span class="p">(</span><span class="nx">categoria</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">notificacion</span><span class="p">.</span><span class="nf">exito</span><span class="p">(</span><span class="s2">`Categoría "</span><span class="p">${</span><span class="nx">categoria</span><span class="p">.</span><span class="nx">nombre</span><span class="p">}</span><span class="s2">" guardada.`</span><span class="p">);</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">router</span><span class="p">.</span><span class="nf">navigate</span><span class="p">([</span><span class="dl">'</span><span class="s1">/catalogo/categorias</span><span class="dl">'</span><span class="p">]);</span>
+      <span class="p">},</span>
+      <span class="na">error</span><span class="p">:</span> <span class="p">(</span><span class="na">err</span><span class="p">:</span> <span class="nx">HttpErrorResponse</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+        <span class="k">this</span><span class="p">.</span><span class="nx">guardando</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+        <span class="k">this</span><span class="p">.</span><span class="nf">mostrarErrorDelServidor</span><span class="p">(</span><span class="nx">err</span><span class="p">);</span>
+      <span class="p">},</span>
+    <span class="p">});</span>
+  <span class="p">}</span>
+
+  <span class="k">protected</span> <span class="nf">mensajeValidacion</span><span class="p">(</span><span class="nx">campo</span><span class="p">:</span> <span class="nx">Campo</span><span class="p">):</span> <span class="kr">string</span> <span class="o">|</span> <span class="kc">null</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="nx">control</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">form</span><span class="p">.</span><span class="nx">controls</span><span class="p">[</span><span class="nx">campo</span><span class="p">];</span>
+    <span class="k">if </span><span class="p">(</span><span class="nx">control</span><span class="p">.</span><span class="nf">hasError</span><span class="p">(</span><span class="dl">'</span><span class="s1">required</span><span class="dl">'</span><span class="p">))</span> <span class="p">{</span>
+      <span class="k">return</span> <span class="dl">'</span><span class="s1">El nombre es obligatorio.</span><span class="dl">'</span><span class="p">;</span>
+    <span class="p">}</span>
+    <span class="k">if </span><span class="p">(</span><span class="nx">control</span><span class="p">.</span><span class="nf">hasError</span><span class="p">(</span><span class="dl">'</span><span class="s1">maxlength</span><span class="dl">'</span><span class="p">))</span> <span class="p">{</span>
+      <span class="k">return</span> <span class="s2">`Máximo </span><span class="p">${</span><span class="nx">control</span><span class="p">.</span><span class="nf">getError</span><span class="p">(</span><span class="dl">'</span><span class="s1">maxlength</span><span class="dl">'</span><span class="p">).</span><span class="nx">requiredLength</span><span class="p">}</span><span class="s2"> caracteres.`</span><span class="p">;</span>
+    <span class="p">}</span>
+    <span class="k">if </span><span class="p">(</span><span class="nx">control</span><span class="p">.</span><span class="nf">hasError</span><span class="p">(</span><span class="dl">'</span><span class="s1">servidor</span><span class="dl">'</span><span class="p">))</span> <span class="p">{</span>
+      <span class="k">return</span> <span class="nx">control</span><span class="p">.</span><span class="nf">getError</span><span class="p">(</span><span class="dl">'</span><span class="s1">servidor</span><span class="dl">'</span><span class="p">);</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="kc">null</span><span class="p">;</span>
+  <span class="p">}</span>
+
+  <span class="cm">/** 400 con "errores" por campo -&gt; se pintan bajo cada campo; el resto (404, 409...) arriba. */</span>
+  <span class="k">private</span> <span class="nf">mostrarErrorDelServidor</span><span class="p">(</span><span class="nx">err</span><span class="p">:</span> <span class="nx">HttpErrorResponse</span><span class="p">):</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="kd">const</span> <span class="nx">errores</span> <span class="o">=</span> <span class="nf">apiErrorDe</span><span class="p">(</span><span class="nx">err</span><span class="p">)?.</span><span class="nx">errores</span><span class="p">;</span>
+    <span class="k">if </span><span class="p">(</span><span class="nx">err</span><span class="p">.</span><span class="nx">status</span> <span class="o">===</span> <span class="mi">400</span> <span class="o">&amp;&amp;</span> <span class="nx">errores</span><span class="p">)</span> <span class="p">{</span>
+      <span class="k">for </span><span class="p">(</span><span class="kd">const</span> <span class="p">[</span><span class="nx">campo</span><span class="p">,</span> <span class="nx">mensaje</span><span class="p">]</span> <span class="k">of</span> <span class="nb">Object</span><span class="p">.</span><span class="nf">entries</span><span class="p">(</span><span class="nx">errores</span><span class="p">))</span> <span class="p">{</span>
+        <span class="kd">const</span> <span class="nx">control</span> <span class="o">=</span> <span class="k">this</span><span class="p">.</span><span class="nx">form</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="nx">campo</span><span class="p">);</span>
+        <span class="nx">control</span><span class="p">?.</span><span class="nf">setErrors</span><span class="p">({</span> <span class="na">servidor</span><span class="p">:</span> <span class="nx">mensaje</span> <span class="p">});</span>
+        <span class="nx">control</span><span class="p">?.</span><span class="nf">markAsTouched</span><span class="p">();</span>
+      <span class="p">}</span>
+    <span class="p">}</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">error</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="nf">mensajeDeError</span><span class="p">(</span><span class="nx">err</span><span class="p">,</span> <span class="dl">'</span><span class="s1">No se pudo guardar la categoría.</span><span class="dl">'</span><span class="p">));</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<table>
+<thead>
+<tr>
+<th>Detalle</th>
+<th>Por qué</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NonNullableFormBuilder</code></td>
+<td><code>form.getRawValue()</code> tiene tipo <code>{ nombre: string; descripcion: string }</code>, sin <code>null</code> colados.</td>
+</tr>
+<tr>
+<td><code>nombre.value.trim()</code> antes de validar</td>
+<td><code>&quot;   &quot;</code> cuenta como vacío, igual que <code>@NotBlank</code> en el backend.</td>
+</tr>
+<tr>
+<td><code>d.trim() || null</code></td>
+<td>Una descripción vacía se envía como <code>null</code>, que es lo que guarda Oracle.</td>
+</tr>
+<tr>
+<td><code>form.disable()</code> en el 404</td>
+<td>Si la categoría no existe, no tiene sentido dejar guardar.</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>G2.</strong> <code>categoria-form.html</code>. <code>&lt;mat-error&gt;</code> solo aparece cuando el campo es inválido <strong>y</strong> fue tocado:</p>
+<div class="language-html highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="html"><span class="nt">&lt;mat-card</span> <span class="na">appearance=</span><span class="s">"outlined"</span> <span class="na">class=</span><span class="s">"tarjeta"</span><span class="nt">&gt;</span>
+  <span class="nt">&lt;mat-card-header&gt;</span>
+    <span class="nt">&lt;mat-card-title&gt;</span>{{ esEdicion() ? 'Editar categoría' : 'Nueva categoría' }}<span class="nt">&lt;/mat-card-title&gt;</span>
+  <span class="nt">&lt;/mat-card-header&gt;</span>
+
+  @if (cargando() || guardando()) {
+    <span class="nt">&lt;mat-progress-bar</span> <span class="na">mode=</span><span class="s">"indeterminate"</span> <span class="nt">/&gt;</span>
+  }
+
+  <span class="nt">&lt;form</span> <span class="na">[formGroup]=</span><span class="s">"form"</span> <span class="na">(ngSubmit)=</span><span class="s">"guardar()"</span><span class="nt">&gt;</span>
+    <span class="nt">&lt;mat-card-content&gt;</span>
+      @if (error(); as mensaje) {
+        <span class="nt">&lt;p</span> <span class="na">class=</span><span class="s">"alerta-error"</span> <span class="na">role=</span><span class="s">"alert"</span><span class="nt">&gt;</span>{{ mensaje }}<span class="nt">&lt;/p&gt;</span>
+      }
+
+      <span class="nt">&lt;mat-form-field</span> <span class="na">appearance=</span><span class="s">"outline"</span><span class="nt">&gt;</span>
+        <span class="nt">&lt;mat-label&gt;</span>Nombre<span class="nt">&lt;/mat-label&gt;</span>
+        <span class="nt">&lt;input</span> <span class="na">matInput</span> <span class="na">formControlName=</span><span class="s">"nombre"</span> <span class="na">maxlength=</span><span class="s">"80"</span> <span class="na">autocomplete=</span><span class="s">"off"</span> <span class="nt">/&gt;</span>
+        <span class="nt">&lt;mat-hint</span> <span class="na">align=</span><span class="s">"end"</span><span class="nt">&gt;</span>{{ form.controls.nombre.value.length }}/80<span class="nt">&lt;/mat-hint&gt;</span>
+        <span class="nt">&lt;mat-error&gt;</span>{{ mensajeValidacion('nombre') }}<span class="nt">&lt;/mat-error&gt;</span>
+      <span class="nt">&lt;/mat-form-field&gt;</span>
+
+      <span class="nt">&lt;mat-form-field</span> <span class="na">appearance=</span><span class="s">"outline"</span><span class="nt">&gt;</span>
+        <span class="nt">&lt;mat-label&gt;</span>Descripción<span class="nt">&lt;/mat-label&gt;</span>
+        <span class="nt">&lt;textarea</span> <span class="na">matInput</span> <span class="na">formControlName=</span><span class="s">"descripcion"</span> <span class="na">rows=</span><span class="s">"3"</span> <span class="na">maxlength=</span><span class="s">"200"</span><span class="nt">&gt;&lt;/textarea&gt;</span>
+        <span class="nt">&lt;mat-hint</span> <span class="na">align=</span><span class="s">"end"</span><span class="nt">&gt;</span>{{ form.controls.descripcion.value.length }}/200<span class="nt">&lt;/mat-hint&gt;</span>
+        <span class="nt">&lt;mat-error&gt;</span>{{ mensajeValidacion('descripcion') }}<span class="nt">&lt;/mat-error&gt;</span>
+      <span class="nt">&lt;/mat-form-field&gt;</span>
+    <span class="nt">&lt;/mat-card-content&gt;</span>
+
+    <span class="nt">&lt;mat-card-actions</span> <span class="na">align=</span><span class="s">"end"</span><span class="nt">&gt;</span>
+      <span class="nt">&lt;a</span> <span class="na">matButton</span> <span class="na">routerLink=</span><span class="s">"/catalogo/categorias"</span><span class="nt">&gt;</span>Cancelar<span class="nt">&lt;/a&gt;</span>
+      <span class="nt">&lt;button</span>
+        <span class="na">matButton=</span><span class="s">"filled"</span>
+        <span class="na">type=</span><span class="s">"submit"</span>
+        <span class="na">[disabled]=</span><span class="s">"cargando() || guardando() || form.disabled"</span>
+      <span class="nt">&gt;</span>
+        Guardar
+      <span class="nt">&lt;/button&gt;</span>
+    <span class="nt">&lt;/mat-card-actions&gt;</span>
+  <span class="nt">&lt;/form&gt;</span>
+<span class="nt">&lt;/mat-card&gt;</span>
+</code></pre></div></div>
+<p>Copia <code>categoria-form.css</code> de la <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/semana-07/sales-frontend/src/app/features/catalogo/categoria/categoria-form.css">rama</a>.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control G.</strong> Prueba estos cuatro casos, uno por uno:</p>
+<table>
+<thead>
+<tr>
+<th>Haces</th>
+<th>Ves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Nueva categoría</strong> → <strong>Guardar</strong> sin escribir nada</td>
+<td>Bajo Nombre: <em>&quot;El nombre es obligatorio.&quot;</em> En Network <strong>no</strong> sale ningún <code>POST</code>.</td>
+</tr>
+<tr>
+<td>Nombre <code>bebidas</code> → <strong>Guardar</strong></td>
+<td><code>POST</code> → <strong>409</strong> y arriba la alerta <em>&quot;Ya existe una categoría con el nombre 'bebidas'&quot;</em>. El contador dice <code>7/80</code>.</td>
+</tr>
+<tr>
+<td>Nombre <code>Congelados</code>, descripción <code>Helados y productos congelados</code> → <strong>Guardar</strong></td>
+<td><code>POST</code> → <strong>201</strong>, vuelves a la lista, aparece <strong>Congelados</strong> y el snackbar <em>Categoría &quot;Congelados&quot; guardada.</em></td>
+</tr>
+<tr>
+<td>Edita Congelados, cambia la descripción a <code>Helados, hielo y comida congelada</code> → <strong>Guardar</strong></td>
+<td><code>PUT</code> → <strong>200</strong> y la lista muestra la nueva descripción. La URL fue <code>/catalogo/categorias/5/editar</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Luego elimina <strong>Congelados</strong> (no tiene productos): <code>DELETE</code> → <strong>204</strong>, snackbar <em>Categoría &quot;Congelados&quot; eliminada.</em> y la lista vuelve a las 4 categorías. Por último, entra a <a href="http://localhost:4200/catalogo/categorias/99/editar">http://localhost:4200/catalogo/categorias/99/editar</a>: la alerta dice <em>&quot;Categoría no encontrada: 99&quot;</em> y el formulario y <strong>Guardar</strong> quedan deshabilitados.</p>
+</blockquote>
+<blockquote>
+<p>[!NOTE]
+El id de Congelados será <strong>5</strong> si la identidad de <code>CATEGORIAS</code> no avanzó. Si en semanas anteriores creaste y borraste categorías, Oracle no reutiliza números y verás uno mayor (por ejemplo, <code>21</code>). Es normal: una identidad no rellena huecos.</p>
+</blockquote>
+<h3>Bloque H · Pruebas de componentes y build de producción</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H1.</strong> Los specs de componentes <strong>no</strong> usan el backend real: reemplazan el servicio y el diálogo por dobles de prueba. Así se prueba en <code>categoria-list.spec.ts</code> que un 409 muestra el mensaje y <strong>no</strong> recarga:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="kd">const</span> <span class="nx">servicio</span> <span class="o">=</span> <span class="p">{</span> <span class="na">listar</span><span class="p">:</span> <span class="nx">vi</span><span class="p">.</span><span class="nf">fn</span><span class="p">(),</span> <span class="na">eliminar</span><span class="p">:</span> <span class="nx">vi</span><span class="p">.</span><span class="nf">fn</span><span class="p">()</span> <span class="p">};</span>
+<span class="kd">const</span> <span class="nx">dialogo</span> <span class="o">=</span> <span class="p">{</span> <span class="na">open</span><span class="p">:</span> <span class="nx">vi</span><span class="p">.</span><span class="nf">fn</span><span class="p">()</span> <span class="p">};</span>
+<span class="kd">const</span> <span class="nx">notificacion</span> <span class="o">=</span> <span class="p">{</span> <span class="na">exito</span><span class="p">:</span> <span class="nx">vi</span><span class="p">.</span><span class="nf">fn</span><span class="p">(),</span> <span class="na">error</span><span class="p">:</span> <span class="nx">vi</span><span class="p">.</span><span class="nf">fn</span><span class="p">()</span> <span class="p">};</span>
+
+<span class="nf">beforeEach</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="nx">vi</span><span class="p">.</span><span class="nf">resetAllMocks</span><span class="p">();</span>
+  <span class="nx">TestBed</span><span class="p">.</span><span class="nf">configureTestingModule</span><span class="p">({</span>
+    <span class="na">imports</span><span class="p">:</span> <span class="p">[</span><span class="nx">CategoriaList</span><span class="p">],</span>
+    <span class="na">providers</span><span class="p">:</span> <span class="p">[</span>
+      <span class="nf">provideRouter</span><span class="p">([]),</span>
+      <span class="p">{</span> <span class="na">provide</span><span class="p">:</span> <span class="nx">CategoriaService</span><span class="p">,</span> <span class="na">useValue</span><span class="p">:</span> <span class="nx">servicio</span> <span class="p">},</span>
+      <span class="p">{</span> <span class="na">provide</span><span class="p">:</span> <span class="nx">MatDialog</span><span class="p">,</span> <span class="na">useValue</span><span class="p">:</span> <span class="nx">dialogo</span> <span class="p">},</span>
+      <span class="p">{</span> <span class="na">provide</span><span class="p">:</span> <span class="nx">NotificacionService</span><span class="p">,</span> <span class="na">useValue</span><span class="p">:</span> <span class="nx">notificacion</span> <span class="p">},</span>
+    <span class="p">],</span>
+  <span class="p">});</span>
+<span class="p">});</span>
+</code></pre></div></div>
+<p>El diálogo falso responde &quot;sí&quot; con <code>dialogo.open.mockReturnValue({ afterClosed: () =&gt; of(true) })</code>, y en el formulario el <code>:id</code> se fija con <code>fixture.componentRef.setInput('id', '1')</code>. Como la app es <strong>zoneless</strong>, se espera con <code>await fixture.whenStable()</code> (no hay <code>fakeAsync</code>).</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H2.</strong> Corre todas las pruebas:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">npx ng <span class="nb">test</span> <span class="nt">--watch</span><span class="o">=</span><span class="nb">false</span>
+</code></pre></div></div>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>H3.</strong> Compila para producción y mira cómo quedaron los chunks:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">npx ng build
+</code></pre></div></div>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control H.</strong> Las pruebas: <strong>8 archivos, 26 pruebas</strong>, todas en verde, en poco más de un segundo:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text"> ✓ src/app/app.spec.ts &gt; App &gt; crea el componente raíz con su router-outlet
+ ✓ src/app/core/http/api-error.spec.ts (4)
+ ✓ src/app/core/interceptors/trace-id-interceptor.spec.ts (2)
+ ✓ src/app/core/interceptors/error-interceptor.spec.ts (3)
+ ✓ src/app/layout/layout.spec.ts &gt; muestra la barra superior y el menú con Inicio y Categorías
+ ✓ src/app/features/catalogo/categoria/categoria-service.spec.ts (5)
+ ✓ src/app/features/catalogo/categoria/categoria-list.spec.ts (5)
+ ✓ src/app/features/catalogo/categoria/categoria-form.spec.ts (5)
+ Test Files  8 passed (8)
+      Tests  26 passed (26)
+</code></pre></div></div>
+<p>El build (los hashes de los nombres cambian en tu máquina):</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Initial chunk files | Names          |  Raw size | Estimated transfer size
+main-WUULRWAK.js    | main           | 461.48 kB |               112.55 kB
+styles-OGHAVXZA.css | styles         |   8.35 kB |                 1.37 kB
+                    | Initial total  | 469.82 kB |               113.93 kB
+Lazy chunk files    | Names          |  Raw size | Estimated transfer size
+chunk-BZSFtQ6R.js   | categoria-list |  94.46 kB |                20.33 kB
+chunk-C4T_IeMw.js   | categoria-form |  76.50 kB |                13.80 kB
+chunk-CBh21JJW.js   | layout         |  63.03 kB |                10.29 kB
+chunk-CAKp1zzB.js   | -              |  44.01 kB |                 9.59 kB
+chunk-CnM516yN.js   | -              |  12.85 kB |                 2.80 kB
+chunk-BtShkFRu.js   | -              |   7.79 kB |                 1.58 kB
+chunk-0iQkWF25.js   | inicio         |   1.04 kB |               605 bytes
+Application bundle generation complete. [1.909 seconds]
+</code></pre></div></div>
+<p>Cada página es su propio chunk. Los que no tienen nombre (<code>-</code>) son código de Material <strong>compartido</strong> por varias páginas.</p>
+</blockquote>
+<blockquote>
+<p>[!NOTE]
+<code>angular.json</code> avisa si la carga inicial pasa de <strong>500 kB</strong> (<code>maximumWarning</code>) y falla a partir de <strong>1 MB</strong>. Estás en 461 kB: <code>MatSnackBar</code> entra en <code>main</code> porque el <code>errorInterceptor</code>, registrado en <code>app.config.ts</code>, depende de <code>NotificacionService</code>. Todo lo que registres en <code>app.config.ts</code> va a la carga inicial; lo que solo usa una página, mejor dentro de esa página.</p>
+</blockquote>
+<h3>Bloque I · Rómpelo a propósito: CORS y backend caído</h3>
+<ul>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>I1. Origen no permitido.</strong> Detén <code>ng serve</code> y levántalo en otro puerto:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">npx ng serve <span class="nt">--port</span> 4300
+</code></pre></div></div>
+<p>Entra a <a href="http://localhost:4300/catalogo/categorias">http://localhost:4300/catalogo/categorias</a>. Verás la pantalla del reto de arranque: la alerta, el snackbar con la traza y en la consola <code>Access to fetch at 'http://localhost:8080/api/v1/categorias' from origin 'http://localhost:4300' has been blocked by CORS policy: Response to preflight request doesn't pass access control check...</code></p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>I2.</strong> Reproduce el preflight con <code>curl</code> y compáralo con el de la semana 5:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">$ curl -i -X OPTIONS http://localhost:8080/api/v1/categorias -H 'Origin: http://localhost:4300' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: x-trace-id'
+HTTP/1.1 403
+X-Trace-ID: dd430d26-8cf1-4b45-b004-6715a475e28d
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+</code></pre></div></div>
+<p><code>403</code> y <strong>ninguna</strong> cabecera <code>Access-Control-Allow-Origin</code>: el backend no autoriza ese origen, y el navegador ni siquiera envía el <code>GET</code> real. Por eso la traza del snackbar <strong>no</strong> aparece en el log del backend. Vuelve a <code>npx ng serve</code> (4200).</p>
+</li>
+<li><input type="checkbox" disabled="" /> 
+<p><strong>I3. Backend apagado.</strong> Detén el backend (<code>Ctrl+C</code>) y recarga la lista. La pantalla es <strong>idéntica</strong> a la de CORS, pero la consola dice otra cosa:</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Failed to load resource: net::ERR_CONNECTION_REFUSED http://localhost:8080/api/v1/categorias
+</code></pre></div></div>
+<p>En los dos casos Angular recibe un <code>HttpErrorResponse</code> con <strong>status 0</strong>: el navegador no le deja ver ninguna respuesta. Por eso <code>mensajeDeError</code> menciona las dos causas, y por eso <strong>la consola es la que te dice cuál de las dos es</strong>. Vuelve a levantar el backend.</p>
+</li>
+</ul>
+<blockquote>
+<p>[!TIP]
+<strong>Punto de control I.</strong> Sabes explicar con tus palabras por qué un <code>GET</code> dispara preflight en esta app (la cabecera <code>X-Trace-ID</code>), por qué el mensaje dice <em>&quot;Access to <strong>fetch</strong>&quot;</em> (en Angular 22, <code>HttpClient</code> usa <code>fetch</code> por defecto, no <code>XMLHttpRequest</code>) y cómo distinguir CORS de servidor caído mirando la consola.</p>
+</blockquote>
+<h2>🆘 ¿Te atascaste?</h2>
+<details>
+<summary><b><code>has been blocked by CORS policy: Response to preflight request doesn't pass access control check</code></b></summary>
+<p>El backend solo permite los orígenes de <code>sales.cors.allowed-origins</code> (por defecto <code>http://localhost:4200</code>). Un origen es <strong>esquema + host + puerto</strong>: <code>http://localhost:4300</code> y <code>http://127.0.0.1:4200</code> son orígenes <strong>distintos</strong> de <code>http://localhost:4200</code>.</p>
+<ul>
+<li>Lo más simple: sirve el frontend en 4200 (<code>npx ng serve</code> sin <code>--port</code>) y ábrelo como <code>http://localhost:4200</code>.</li>
+<li>Si de verdad necesitas otro origen, agrégalo en el backend sin recompilar, con la variable de entorno <code>SALES_CORS_ALLOWED_ORIGINS=http://localhost:4200,http://localhost:4300</code>, y reinicia el backend.</li>
+</ul>
+<p>En Angular este error llega como <strong>status 0</strong>. La traza que muestra el snackbar no estará en el log del backend, porque el <code>GET</code> real nunca salió del navegador.</p>
+</details>
+<details>
+<summary><b>"No se pudo conectar con el servidor..." y en la consola <code>net::ERR_CONNECTION_REFUSED</code></b></summary>
+<p>No hay nadie escuchando en la URL de <code>apiBaseUrl</code>. Revisa que el backend esté corriendo (<code>curl -i http://localhost:8080/actuator/health</code>) y que Oracle esté <strong>healthy</strong>. Si ves <code>ERR_FAILED</code> con un mensaje de CORS, es el problema anterior, no este.</p>
+</details>
+<details>
+<summary><b>El puerto 8080 lo usa otra aplicación y mi backend corre en 8081</b></summary>
+<p>Arranca el backend en otro puerto con <code>./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081</code> y cambia <code>apiBaseUrl</code> a <code>'http://localhost:8081'</code> <strong>solo</strong> en <code>src/environments/environment.development.ts</code>, <strong>sin subir ese cambio</strong> al repositorio (el de todos debe decir 8080). <code>ng serve</code> detecta el cambio y recarga solo. Para dejarlo como estaba: <code>git checkout -- src/environments/environment.development.ts</code>.</p>
+</details>
+<details>
+<summary><b>Una prueba falla con <code>NG0201: No provider found for `ActivatedRoute`</code></b></summary>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">ɵNotFound: NG0201: No provider found for `ActivatedRoute`. Source: Standalone[_CategoriaList]. Find more at https://v22.angular.dev/errors/NG0201
+ ❯ NodeInjectorFactory.RouterLink_Factory [as factory] ng:/RouterLink/ɵfac.js:5:92
+</code></pre></div></div>
+<p>La plantilla usa <code>routerLink</code>, y <code>RouterLink</code> necesita <code>ActivatedRoute</code>, que solo existe si hay un router configurado. En el <code>TestBed</code> agrega <code>providers: [provideRouter([])]</code>. Todos los specs de componentes con enlaces (<code>App</code>, <code>Layout</code>, <code>CategoriaList</code>, <code>CategoriaForm</code>) lo hacen.</p>
+</details>
+<details>
+<summary><b>La app funciona, pero las peticiones no llevan <code>X-Trace-ID</code> y los errores no muestran snackbar</b></summary>
+<p>Revisa <code>app.config.ts</code>: debe decir <code>provideHttpClient(withInterceptors([traceIdInterceptor, errorInterceptor]))</code>. Si quitaste <code>provideHttpClient(...)</code> o lo dejaste sin <code>withInterceptors</code>, <strong>la app sigue funcionando sin dar ningún error</strong>: en Angular 22 <code>HttpClient</code> es <code>providedIn: 'root'</code> y se puede inyectar igual. Lo que se pierde, en silencio, son los interceptores.</p>
+<p>El clásico <code>NullInjectorError: No provider for HttpClient</code> de tutoriales antiguos ya <strong>no</strong> aparece. En los specs de servicio sí se sigue usando <code>provideHttpClient(), provideHttpClientTesting()</code>, para que <code>HttpTestingController</code> intercepte las peticiones.</p>
+</details>
+<details>
+<summary><b>La consola muestra <code>Failed to load resource: the server responded with a status of 409 ()</code></b></summary>
+<p>Eso lo escribe <strong>el navegador</strong> para toda respuesta 4xx o 5xx; no es una excepción de tu aplicación. Si la pantalla muestra el mensaje del backend en la alerta roja, todo funciona como se diseñó. Preocúpate si ves líneas <code>ERROR</code> o códigos <code>NG0...</code> de Angular.</p>
+</details>
+<details>
+<summary><b>Al eliminar una categoría con productos aparece "Error interno del servidor."</b></summary>
+<p>Tu backend está devolviendo <code>500</code> en vez de <code>409</code>: probablemente le falta la verificación <code>countByCategoriaId</code> de la semana 3 y la FK de Oracle (<code>ORA-02292</code>) es la que corta el borrado. <strong>No</strong> lo &quot;arregles&quot; en el frontend escribiendo <code>if (err.status === 500) mostrar('tiene productos')</code>: adivinar la causa por el código es frágil. Corrige el backend para que responda <code>409</code> con su <code>message</code>; el frontend solo muestra <code>error.message</code>.</p>
+</details>
+<details>
+<summary><b>Edito <code>/catalogo/categorias/1/editar</code> y el formulario aparece vacío</b></summary>
+<p>El <code>id</code> no está llegando al componente. Revisa que <code>app.config.ts</code> tenga <code>provideRouter(routes, withComponentInputBinding())</code> y que el nombre del input sea <strong>igual</strong> al parámetro de la ruta: <code>readonly id = input&lt;string&gt;()</code> para <code>:id</code>. Sin <code>withComponentInputBinding()</code>, <code>id()</code> siempre vale <code>undefined</code> y el componente cree que está en modo &quot;nueva&quot;.</p>
+</details>
+<h2>🏆 Retos por niveles</h2>
+<h3>🥉 Básico · Contador de categorías</h3>
+<p>Haz que el título de la lista diga <strong>&quot;Categorías (4)&quot;</strong> y que el número se actualice solo al crear o eliminar.</p>
+<details>
+<summary>Pista</summary>
+<p>Un valor que se <strong>deriva</strong> de otro signal es un <code>computed</code>.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p>En <code>categoria-list.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">protected</span> <span class="k">readonly</span> <span class="nx">total</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">categorias</span><span class="p">().</span><span class="nx">length</span><span class="p">);</span>
+</code></pre></div></div>
+<p>En <code>categoria-list.html</code>:</p>
+<div class="language-html highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="html"><span class="nt">&lt;h1&gt;</span>Categorías ({{ total() }})<span class="nt">&lt;/h1&gt;</span>
+</code></pre></div></div>
+<p>Agrega <code>computed</code> al <code>import</code> de <code>@angular/core</code>. Como <code>cargar()</code> hace <code>categorias.set(datos)</code> después de cada alta o baja, <code>total()</code> se recalcula y la vista se repinta, sin ningún código extra.</p>
+</details>
+<h3>🥈 Intermedio · Lista de productos (solo lectura)</h3>
+<p>Agrega la ruta <code>/catalogo/productos</code> con una <code>mat-table</code> de <strong>ID, Nombre, Categoría, Precio y Stock</strong>, y su opción en el menú. Ojo: desde la semana 5, <code>GET /api/v1/productos</code> <strong>no</strong> devuelve una lista, sino una <strong>página</strong>.</p>
+<details>
+<summary>Pista</summary>
+<p>El backend responde <code>PaginaResponse&lt;ProductoResponse&gt;</code>: <code>{&quot;content&quot;:[...],&quot;page&quot;,&quot;size&quot;,&quot;totalElements&quot;,&quot;totalPages&quot;,&quot;first&quot;,&quot;last&quot;}</code>, y cada producto trae <code>categoria: {id, nombre}</code> (<code>CategoriaResumen</code>). Modela eso en TypeScript con un genérico y pinta <code>content</code>.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p><code>features/catalogo/producto/producto.model.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">export</span> <span class="kr">interface</span> <span class="nx">Pagina</span><span class="o">&lt;</span><span class="nx">T</span><span class="o">&gt;</span> <span class="p">{</span>
+  <span class="na">content</span><span class="p">:</span> <span class="nx">T</span><span class="p">[];</span>
+  <span class="nl">page</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">size</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">totalElements</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">totalPages</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">first</span><span class="p">:</span> <span class="nx">boolean</span><span class="p">;</span>
+  <span class="nl">last</span><span class="p">:</span> <span class="nx">boolean</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">export</span> <span class="kr">interface</span> <span class="nx">Producto</span> <span class="p">{</span>
+  <span class="nl">id</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">nombre</span><span class="p">:</span> <span class="kr">string</span><span class="p">;</span>
+  <span class="nl">precio</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">stock</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span>
+  <span class="nl">categoria</span><span class="p">:</span> <span class="p">{</span> <span class="na">id</span><span class="p">:</span> <span class="kr">number</span><span class="p">;</span> <span class="nl">nombre</span><span class="p">:</span> <span class="kr">string</span> <span class="p">};</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p><code>producto-service.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="p">@</span><span class="nd">Injectable</span><span class="p">({</span> <span class="na">providedIn</span><span class="p">:</span> <span class="dl">'</span><span class="s1">root</span><span class="dl">'</span> <span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">ProductoService</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">http</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">HttpClient</span><span class="p">);</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">api</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">ApiService</span><span class="p">);</span>
+
+  <span class="nf">listar</span><span class="p">(</span><span class="nx">page</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="nx">size</span> <span class="o">=</span> <span class="mi">20</span><span class="p">):</span> <span class="nx">Observable</span><span class="o">&lt;</span><span class="nx">Pagina</span><span class="o">&lt;</span><span class="nx">Producto</span><span class="o">&gt;&gt;</span> <span class="p">{</span>
+    <span class="k">return</span> <span class="k">this</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="kd">get</span><span class="o">&lt;</span><span class="nx">Pagina</span><span class="o">&lt;</span><span class="nx">Producto</span><span class="o">&gt;&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">api</span><span class="p">.</span><span class="nf">url</span><span class="p">(</span><span class="dl">'</span><span class="s1">/api/v1/productos</span><span class="dl">'</span><span class="p">),</span> <span class="p">{</span>
+      <span class="na">params</span><span class="p">:</span> <span class="p">{</span> <span class="nx">page</span><span class="p">,</span> <span class="nx">size</span> <span class="p">},</span>
+    <span class="p">});</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p>En <code>producto-list.ts</code>, <code>productos = signal&lt;Producto[]&gt;([])</code> y en el <code>next</code> del <code>subscribe</code>: <code>this.productos.set(pagina.content)</code>. En la plantilla, la columna de categoría es <code>{{ p.categoria.nombre }}</code> y la de precio <code>{{ p.precio | number: '1.2-2' }}</code> (importa <code>DecimalPipe</code>). Agrega la ruta lazy en <code>app.routes.ts</code> y <code>{ ruta: '/catalogo/productos', icono: 'inventory_2', texto: 'Productos' }</code> en el menú del <code>Layout</code>.</p>
+</details>
+<h3>🥇 Avanzado · Barra de carga global con un tercer interceptor</h3>
+<p>Muestra una <code>mat-progress-bar</code> debajo de la barra superior <strong>mientras haya cualquier petición HTTP en curso</strong>, sin tocar <code>CategoriaList</code> ni <code>CategoriaForm</code>.</p>
+<details>
+<summary>Pista</summary>
+<p>Un servicio en <code>core/</code> con un contador en un signal; un interceptor que lo sube al salir la petición y lo baja cuando termina <strong>por cualquier motivo</strong> (éxito, error o cancelación). El operador de RxJS para &quot;pase lo que pase&quot; es <code>finalize</code>.</p>
+</details>
+<details>
+<summary>Solución</summary>
+<p><code>core/services/carga-service.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="p">@</span><span class="nd">Injectable</span><span class="p">({</span> <span class="na">providedIn</span><span class="p">:</span> <span class="dl">'</span><span class="s1">root</span><span class="dl">'</span> <span class="p">})</span>
+<span class="k">export</span> <span class="kd">class</span> <span class="nc">CargaService</span> <span class="p">{</span>
+  <span class="k">private</span> <span class="k">readonly</span> <span class="nx">pendientes</span> <span class="o">=</span> <span class="nf">signal</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span>
+  <span class="k">readonly</span> <span class="nx">activa</span> <span class="o">=</span> <span class="nf">computed</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="k">this</span><span class="p">.</span><span class="nf">pendientes</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">);</span>
+
+  <span class="nf">iniciar</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">pendientes</span><span class="p">.</span><span class="nf">update</span><span class="p">((</span><span class="nx">n</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nx">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">);</span>
+  <span class="p">}</span>
+
+  <span class="nf">terminar</span><span class="p">():</span> <span class="k">void</span> <span class="p">{</span>
+    <span class="k">this</span><span class="p">.</span><span class="nx">pendientes</span><span class="p">.</span><span class="nf">update</span><span class="p">((</span><span class="nx">n</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="nb">Math</span><span class="p">.</span><span class="nf">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nx">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">));</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p><code>core/interceptors/carga-interceptor.ts</code>:</p>
+<div class="language-ts highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="ts"><span class="k">export</span> <span class="kd">const</span> <span class="nx">cargaInterceptor</span><span class="p">:</span> <span class="nx">HttpInterceptorFn</span> <span class="o">=</span> <span class="p">(</span><span class="nx">req</span><span class="p">,</span> <span class="nx">next</span><span class="p">)</span> <span class="o">=&gt;</span> <span class="p">{</span>
+  <span class="kd">const</span> <span class="nx">carga</span> <span class="o">=</span> <span class="nf">inject</span><span class="p">(</span><span class="nx">CargaService</span><span class="p">);</span>
+  <span class="nx">carga</span><span class="p">.</span><span class="nf">iniciar</span><span class="p">();</span>
+  <span class="k">return</span> <span class="nf">next</span><span class="p">(</span><span class="nx">req</span><span class="p">).</span><span class="nf">pipe</span><span class="p">(</span><span class="nf">finalize</span><span class="p">(()</span> <span class="o">=&gt;</span> <span class="nx">carga</span><span class="p">.</span><span class="nf">terminar</span><span class="p">()));</span>
+<span class="p">};</span>
+</code></pre></div></div>
+<p>Regístralo en <code>app.config.ts</code>: <code>withInterceptors([traceIdInterceptor, cargaInterceptor, errorInterceptor])</code>. En <code>Layout</code>, <code>protected readonly carga = inject(CargaService);</code> (importa <code>MatProgressBarModule</code>) y, justo después de <code>&lt;/mat-toolbar&gt;</code>:</p>
+<div class="language-html highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="html">@if (carga.activa()) {
+  <span class="nt">&lt;mat-progress-bar</span> <span class="na">mode=</span><span class="s">"indeterminate"</span> <span class="nt">/&gt;</span>
+}
+</code></pre></div></div>
+<p>Es un contador y no un <code>boolean</code> porque puede haber <strong>varias</strong> peticiones a la vez: la barra se oculta cuando termina la última.</p>
+</details>
+<h2>✅ Autoevaluación</h2>
+<details>
+<summary><b>1. ¿Por qué un simple <code>GET /api/v1/categorias</code> desde la SPA dispara un preflight <code>OPTIONS</code>?</b></summary>
+<p>Porque el <code>traceIdInterceptor</code> le agrega <code>X-Trace-ID</code>, que no es una cabecera &quot;simple&quot; para el navegador. Con esa cabecera la petición deja de ser simple y el navegador pregunta primero con <code>OPTIONS</code> si el origen, el método y la cabecera están permitidos. Gracias a <code>maxAge(3600)</code> del <code>CorsConfig</code>, el navegador recuerda esa respuesta durante una hora.</p>
+</details>
+<details>
+<summary><b>2. ¿Por qué el <code>errorInterceptor</code> muestra un snackbar con un 500 pero no con un 409?</b></summary>
+<p>Porque con un 5xx o un status 0 ninguna pantalla puede hacer nada útil: es un problema de infraestructura, y conviene darle al usuario la traza para reportarlo. Un 4xx, en cambio, es un problema <strong>del dato que envió el usuario</strong> (nombre duplicado, categoría con productos, campo vacío) y cada pantalla sabe dónde mostrarlo: en una alerta arriba o bajo el campo. Si el interceptor también avisara los 4xx, el usuario vería el mensaje dos veces.</p>
+</details>
+<details>
+<summary><b>3. Tu app muestra "No se pudo conectar con el servidor..." ¿Cómo sabes si es CORS o el backend apagado?</b></summary>
+<p>Para Angular las dos cosas son <strong>status 0</strong>, así que la pantalla no lo puede distinguir. Lo dice la consola del navegador: <code>blocked by CORS policy</code> con <code>net::ERR_FAILED</code> es CORS; <code>net::ERR_CONNECTION_REFUSED</code> es que no hay servidor. Otra pista: con CORS, <code>curl</code> al backend sí responde.</p>
+</details>
+<details>
+<summary><b>4. ¿Qué ganas con <code>loadComponent</code> en vez de <code>component</code> en las rutas?</b></summary>
+<p>Cada página se compila en un chunk aparte que el navegador descarga <strong>solo</strong> cuando alguien entra a esa ruta. La carga inicial es más pequeña y el sistema puede crecer (productos, ventas, reportes) sin que cada nueva pantalla haga más lenta la primera carga. En el build se ve: <code>categoria-list</code> 94 kB e <code>inicio</code> 1 kB, fuera del <code>main</code>.</p>
+</details>
+<details>
+<summary><b>5. Si el formulario ya valida <code>required</code> y <code>maxLength(80)</code>, ¿por qué el backend sigue validando con <code>@NotBlank</code> y <code>@Size</code>?</b></summary>
+<p>Porque el frontend corre en la máquina del usuario y cualquiera puede saltárselo con <code>curl</code>, Postman o las DevTools. La validación del cliente es <strong>comodidad</strong> (avisa antes y ahorra una petición); la del servidor es la <strong>garantía</strong>. Por eso el formulario además sabe pintar los <code>errores</code> de un <code>400</code> bajo cada campo.</p>
+</details>
+<h2>🏠 Actividad autónoma (1.5 h)</h2>
+<p><strong>Documenta la arquitectura de la SPA y demuestra el manejo de errores de punta a punta.</strong></p>
+<p>Entrega en tu repositorio, en <code>sales-frontend/EVIDENCIAS-semana-07.md</code>:</p>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>Arquitectura:</strong> el árbol de <code>src/app/</code> con una línea por carpeta (<code>core</code>, <code>shared</code>, <code>layout</code>, <code>features</code>) que explique qué va ahí y <strong>qué no</strong>. Agrega una tabla <code>Ruta | Componente | Chunk | Tamaño</code> con los datos de tu <code>npx ng build</code>.</li>
+<li><input type="checkbox" disabled="" /> <strong>Trazabilidad:</strong> una captura de DevTools → Network con el <code>DELETE</code> de Bebidas (estado 409 y la cabecera <code>X-Trace-ID</code> visible) y la línea del log del backend con <strong>ese mismo</strong> id.</li>
+<li><input type="checkbox" disabled="" /> <strong>Matriz de errores:</strong> una tabla <code>Caso | Código HTTP | ¿Quién lo muestra? (interceptor / pantalla) | Dónde | Mensaje exacto</code> con al menos: nombre vacío, nombre duplicado, eliminar con productos, editar id 99, origen 4300 y backend apagado. Incluye una captura de cada uno.</li>
+<li><input type="checkbox" disabled="" /> <strong>Pruebas:</strong> la salida de <code>npx ng test --watch=false</code> (<code>Tests 26 passed (26)</code>, o más si hiciste los retos).</li>
+<li><input type="checkbox" disabled="" /> <strong>Para pensar</strong> (un párrafo): si mañana despliegas el frontend en <code>https://ventas.miempresa.pe</code>, ¿qué <strong>dos</strong> archivos o variables tienes que cambiar, uno en cada proyecto? Pista: <code>environment.ts</code> y <code>sales.cors.allowed-origins</code>.</li>
+</ul>
+<h2>🏁 Cierre</h2>
+<p><strong>Ya sé hacer…</strong></p>
+<ul>
+<li><input type="checkbox" disabled="" /> Crear una SPA Angular 22 con Angular Material y explicar qué significa standalone, signals y zoneless.</li>
+<li><input type="checkbox" disabled="" /> Organizar el código en <code>core/</code>, <code>shared/</code>, <code>layout/</code> y <code>features/</code>, y decidir dónde va una pieza nueva.</li>
+<li><input type="checkbox" disabled="" /> Declarar rutas hijas y lazy con <code>loadComponent</code>, y comprobar los chunks en el build.</li>
+<li><input type="checkbox" disabled="" /> Separar la URL del backend en <code>environments/</code> y centralizarla en <code>ApiService</code>.</li>
+<li><input type="checkbox" disabled="" /> Escribir interceptores funcionales para agregar el <code>X-Trace-ID</code> y manejar los errores globales (status 0 y 5xx).</li>
+<li><input type="checkbox" disabled="" /> Construir un CRUD con <code>mat-table</code>, un formulario reactivo espejo del DTO y un diálogo de confirmación que muestra el 409 real.</li>
+<li><input type="checkbox" disabled="" /> Diagnosticar CORS, backend caído y <code>NG0201</code> leyendo la consola y la pestaña Network.</li>
+</ul>
+<p><strong>Guarda tu avance:</strong></p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="bash">git add sales-frontend
+git commit <span class="nt">-m</span> <span class="s2">"Semana 7: SPA Angular con layout, interceptores y CRUD de categorías"</span>
+git push
+</code></pre></div></div>
+<blockquote>
+<p>[!WARNING]
+Verifica antes de hacer commit que <code>sales-frontend/.gitignore</code> excluye <code>node_modules/</code> y <code>dist/</code> (el que genera Angular CLI ya lo hace). Nunca subas <code>node_modules</code>: se reconstruye con <code>npm ci</code> a partir de <code>package-lock.json</code>.</p>
+</blockquote>
+<p>Compara tu trabajo con la solución: <code>git fetch origin &amp;&amp; git diff origin/semana-07 -- sales-frontend/src</code>.</p>
+<p><strong>La próxima semana:</strong> <strong>CRUD de tablas dependientes</strong>. Vas a construir la pantalla de <strong>productos</strong>, que depende de categorías: un <code>mat-select</code> para elegir la categoría, la página de <code>/api/v1/productos</code> con paginación y la misma arquitectura de hoy, reutilizando <code>ApiService</code>, los interceptores y el <code>ConfirmDialog</code>.</p>
+
+    </article>
+    <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-07-arquitectura-spa.md">Ver este archivo en GitHub</a> ·
+      <a href="/271-LP2-corp-sales/">Simulación de la arquitectura</a>
+    </div>
+  </footer>
+
+  <script src="/271-LP2-corp-sales/interactivo/assets/calendario.js"></script>
+  <script src="/271-LP2-corp-sales/interactivo/assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var BASE = '/271-LP2-corp-sales';
+    var C = window.CURSO;
+    var articulo = document.querySelector('.markdown');
+
+    // ---------- Anclas de encabezados con el mismo algoritmo que GitHub ----------
+    var usados = {};
+    articulo.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (h.id) return;
+      var base = h.textContent.trim().toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
+        .replace(/\s/g, '-');
+      var id = base, n = 1;
+      while (usados[id]) id = base + '-' + n++;
+      usados[id] = true;
+      h.id = id;
+    });
+    if (location.hash) {
+      var destinoAncla = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (destinoAncla) destinoAncla.scrollIntoView();
+    }
+
+    // ---------- Alertas de GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] ----------
+    var NOMBRES = { NOTE: 'Nota', TIP: 'Consejo', IMPORTANT: 'Importante', WARNING: 'Advertencia', CAUTION: 'Precaución' };
+    var ICONOS = { NOTE: 'ℹ️', TIP: '💡', IMPORTANT: '❗', WARNING: '⚠️', CAUTION: '⛔' };
+    articulo.querySelectorAll('blockquote').forEach(function (bq) {
+      var p = bq.querySelector('p');
+      if (!p) return;
+      var m = p.innerHTML.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(<br\s*\/?>)?\s*/i);
+      if (!m) return;
+      var tipo = m[1].toUpperCase();
+      p.innerHTML = p.innerHTML.slice(m[0].length);
+      if (!p.innerHTML.trim()) p.remove();
+      bq.classList.add('alerta', 'alerta-' + tipo.toLowerCase());
+      var t = document.createElement('p');
+      t.className = 'alerta-titulo';
+      t.textContent = ICONOS[tipo] + ' ' + NOMBRES[tipo];
+      bq.insertBefore(t, bq.firstChild);
+    });
+
+    // ---------- Botón copiar en bloques de código ----------
+    articulo.querySelectorAll('div.highlighter-rouge').forEach(function (bloque) {
+      if (bloque.querySelector('code[data-lang="mermaid"]')) return;
+      var codigo = bloque.querySelector('code');
+      if (!codigo || !navigator.clipboard) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton chico copiar'; b.textContent = 'Copiar';
+      b.setAttribute('aria-label', 'Copiar el código');
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(codigo.textContent).then(function () {
+          b.textContent = '¡Copiado!';
+          setTimeout(function () { b.textContent = 'Copiar'; }, 1500);
+        }, function () { b.textContent = 'No se pudo copiar'; });
+      });
+      bloque.style.position = 'relative';
+      bloque.appendChild(b);
+    });
+
+    // ---------- Casillas de tareas que recuerdan su estado ----------
+    var clavePagina = 'tareas:' + location.pathname;
+    var marcadas = Curso.almacen.leer(clavePagina, []);
+    articulo.querySelectorAll('li > input[type="checkbox"]').forEach(function (c, i) {
+      c.classList.add('task-list-item-checkbox');
+      c.parentNode.classList.add('task-list-item');
+      c.disabled = false;
+      c.checked = marcadas.indexOf(i) >= 0;
+      var texto = c.parentNode.textContent.trim().slice(0, 80);
+      c.setAttribute('aria-label', texto || 'Tarea ' + (i + 1));
+      c.addEventListener('change', function () {
+        var actual = Curso.almacen.leer(clavePagina, []).filter(function (x) { return x !== i; });
+        if (c.checked) actual.push(i);
+        Curso.almacen.guardar(clavePagina, actual);
+      });
+    });
+
+    // ---------- Navegación entre semanas ----------
+    var m = location.pathname.match(/\/curso\/(sesiones|meditaciones)\/semana-(\d{2})/);
+    if (C && m) {
+      var tipo = m[1], numero = parseInt(m[2], 10);
+      var s = C.semanas.filter(function (x) { return x.numero === numero; })[0];
+      var url = function (rel) { return BASE + '/' + rel; };
+      var barra = document.querySelector('[data-semana-barra]');
+      var enlaces = [
+        '<strong>Semana ' + s.numero + '</strong> · ' + Curso.escapar(s.tema) + ' · lunes ' + s.fecha
+      ];
+      if (tipo === 'meditaciones' && s.tieneGuia) enlaces.push('<a href="' + url(s.guiaSitio) + '">📘 Guía</a>');
+      if (tipo === 'sesiones') enlaces.push('<a href="' + url(s.meditacionSitio) + '">🙏 Meditación</a>');
+      if (s.publicada) enlaces.push('<a href="' + url('interactivo/semana-' + m[2] + '/index.html') + '">▶ Interactiva</a>');
+      enlaces.push('<a href="' + C.urlRepo + '/tree/' + s.rama + '">🌿 Rama ' + s.rama + '</a>');
+      barra.innerHTML = enlaces.join(' <span aria-hidden="true">·</span> ');
+      barra.hidden = false;
+
+      var nav = document.querySelector('[data-nav-guias]');
+      var destino = function (otra) {
+        if (!otra) return null;
+        if (tipo === 'sesiones') return otra.tieneGuia ? url(otra.guiaSitio) : null;
+        return url(otra.meditacionSitio);
+      };
+      [[numero - 1, 'anterior', '← '], [numero + 1, 'siguiente', '']].forEach(function (par) {
+        var otra = C.semanas.filter(function (x) { return x.numero === par[0]; })[0];
+        if (!otra) { nav.appendChild(document.createElement('span')); return; }
+        var href = destino(otra);
+        var texto = par[2] + 'Semana ' + otra.numero + ': ' + otra.tema + (par[1] === 'siguiente' ? ' →' : '');
+        var a = document.createElement(href ? 'a' : 'span');
+        a.className = 'boton ' + par[1];
+        a.textContent = href ? texto : texto + ' (próximamente)';
+        if (href) a.href = href; else a.setAttribute('aria-disabled', 'true');
+        nav.appendChild(a);
+      });
+    }
+  })();
+  </script>
+  <script type="module">
+    // ---------- Diagramas Mermaid (los ```mermaid de GitHub) ----------
+    const bloques = document.querySelectorAll('.markdown code[data-lang="mermaid"], .markdown code.language-mermaid');
+    if (bloques.length) {
+      bloques.forEach((code) => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.textContent = code.textContent;
+        (code.closest('div.highlighter-rouge') || code.closest('pre')).replaceWith(pre);
+      });
+      try {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+        const oscuro = document.documentElement.getAttribute('data-tema') === 'oscuro';
+        mermaid.initialize({ startOnLoad: false, theme: oscuro ? 'dark' : 'default', securityLevel: 'strict' });
+        await mermaid.run({ querySelector: 'pre.mermaid' });
+      } catch (e) {
+        document.querySelectorAll('pre.mermaid').forEach((p) => p.classList.add('mermaid-sin-red'));
+      }
+    }
+  </script>
+</body>
+</html>

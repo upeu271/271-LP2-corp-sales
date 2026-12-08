@@ -1,10 +1,10 @@
-// Generado por curso/generar.mjs a partir de curso/calendario.json. No lo edites a mano.
+// Generado por docs/curso/generar.mjs a partir de calendario.json. No lo edites a mano.
 window.CURSO = {
   "curso": "Lenguaje de Programación II",
   "proyecto": "Sistema de Ventas",
   "semestre": "2027-1",
   "urlRepo": "https://github.com/upeu271/271-LP2-corp-sales",
-  "urlPages": "https://upeu271.github.io/271-LP2-corp-sales/interactivo/",
+  "urlPages": "https://upeu271.github.io/271-LP2-corp-sales/",
   "unidades": [
     {
       "numero": 1,
@@ -27,8 +27,11 @@ window.CURSO = {
       "tema": "Arquitectura backend REST profesional",
       "evaluacion": false,
       "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-01",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-01-arquitectura-backend-rest.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-01-arquitectura-backend-rest.md",
+      "guiaSitio": "curso/sesiones/semana-01-arquitectura-backend-rest.html",
+      "meditacionSitio": "curso/meditaciones/semana-01.html"
     },
     {
       "numero": 2,
@@ -36,9 +39,12 @@ window.CURSO = {
       "fecha": "22-03-2027",
       "tema": "CRUD REST completo de Producto",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-02",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-02-crud-rest-producto.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-02-crud-rest-producto.md",
+      "guiaSitio": "curso/sesiones/semana-02-crud-rest-producto.html",
+      "meditacionSitio": "curso/meditaciones/semana-02.html"
     },
     {
       "numero": 3,
@@ -46,9 +52,12 @@ window.CURSO = {
       "fecha": "29-03-2027",
       "tema": "Objetos relacionados: Categoría–Producto",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-03",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-03-objetos-relacionados.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-03-objetos-relacionados.md",
+      "guiaSitio": "curso/sesiones/semana-03-objetos-relacionados.html",
+      "meditacionSitio": "curso/meditaciones/semana-03.html"
     },
     {
       "numero": 4,
@@ -56,9 +65,12 @@ window.CURSO = {
       "fecha": "05-04-2027",
       "tema": "Operación cabecera–detalle: Venta y DetalleVenta",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-04",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-04-venta-cabecera-detalle.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-04-venta-cabecera-detalle.md",
+      "guiaSitio": "curso/sesiones/semana-04-venta-cabecera-detalle.html",
+      "meditacionSitio": "curso/meditaciones/semana-04.html"
     },
     {
       "numero": 5,
@@ -66,9 +78,12 @@ window.CURSO = {
       "fecha": "12-04-2027",
       "tema": "Consultas, reportes REST y CORS",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-05",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-05-consultas-reportes-cors.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-05-consultas-reportes-cors.md",
+      "guiaSitio": "curso/sesiones/semana-05-consultas-reportes-cors.html",
+      "meditacionSitio": "curso/meditaciones/semana-05.html"
     },
     {
       "numero": 6,
@@ -76,9 +91,12 @@ window.CURSO = {
       "fecha": "19-04-2027",
       "tema": "Evaluación U1: integración del backend REST",
       "evaluacion": true,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-06",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-06-evaluacion-unidad-1.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-06-evaluacion-unidad-1.md",
+      "guiaSitio": "curso/sesiones/semana-06-evaluacion-unidad-1.html",
+      "meditacionSitio": "curso/meditaciones/semana-06.html"
     },
     {
       "numero": 7,
@@ -86,9 +104,12 @@ window.CURSO = {
       "fecha": "26-04-2027",
       "tema": "Creación y arquitectura de la SPA",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-07",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-07-arquitectura-spa.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-07-arquitectura-spa.md",
+      "guiaSitio": "curso/sesiones/semana-07-arquitectura-spa.html",
+      "meditacionSitio": "curso/meditaciones/semana-07.html"
     },
     {
       "numero": 8,
@@ -96,9 +117,12 @@ window.CURSO = {
       "fecha": "03-05-2027",
       "tema": "CRUD de tablas dependientes",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-08",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-08-crud-tablas-dependientes.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-08-crud-tablas-dependientes.md",
+      "guiaSitio": "curso/sesiones/semana-08-crud-tablas-dependientes.html",
+      "meditacionSitio": "curso/meditaciones/semana-08.html"
     },
     {
       "numero": 9,
@@ -106,9 +130,12 @@ window.CURSO = {
       "fecha": "10-05-2027",
       "tema": "Formularios transaccionales cabecera–detalle",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-09",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-09-formulario-cabecera-detalle.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-09-formulario-cabecera-detalle.md",
+      "guiaSitio": "curso/sesiones/semana-09-formulario-cabecera-detalle.html",
+      "meditacionSitio": "curso/meditaciones/semana-09.html"
     },
     {
       "numero": 10,
@@ -116,9 +143,12 @@ window.CURSO = {
       "fecha": "17-05-2027",
       "tema": "Seguridad backend: JWT y roles",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-10",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-10-seguridad-backend-jwt.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-10-seguridad-backend-jwt.md",
+      "guiaSitio": "curso/sesiones/semana-10-seguridad-backend-jwt.html",
+      "meditacionSitio": "curso/meditaciones/semana-10.html"
     },
     {
       "numero": 11,
@@ -126,9 +156,12 @@ window.CURSO = {
       "fecha": "24-05-2027",
       "tema": "Seguridad frontend: login, guards e interceptores",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-11",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-11-seguridad-frontend.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-11-seguridad-frontend.md",
+      "guiaSitio": "curso/sesiones/semana-11-seguridad-frontend.html",
+      "meditacionSitio": "curso/meditaciones/semana-11.html"
     },
     {
       "numero": 12,
@@ -136,9 +169,12 @@ window.CURSO = {
       "fecha": "31-05-2027",
       "tema": "Evaluación U2: integración de la SPA segura",
       "evaluacion": true,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-12",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-12-evaluacion-unidad-2.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-12-evaluacion-unidad-2.md",
+      "guiaSitio": "curso/sesiones/semana-12-evaluacion-unidad-2.html",
+      "meditacionSitio": "curso/meditaciones/semana-12.html"
     },
     {
       "numero": 13,
@@ -146,9 +182,12 @@ window.CURSO = {
       "fecha": "07-06-2027",
       "tema": "Optimización y preparación para producción",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-13",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-13-optimizacion-produccion.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-13-optimizacion-produccion.md",
+      "guiaSitio": "curso/sesiones/semana-13-optimizacion-produccion.html",
+      "meditacionSitio": "curso/meditaciones/semana-13.html"
     },
     {
       "numero": 14,
@@ -156,9 +195,12 @@ window.CURSO = {
       "fecha": "14-06-2027",
       "tema": "Integración y estabilización",
       "evaluacion": false,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-14",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-14-integracion-estabilizacion.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-14-integracion-estabilizacion.md",
+      "guiaSitio": "curso/sesiones/semana-14-integracion-estabilizacion.html",
+      "meditacionSitio": "curso/meditaciones/semana-14.html"
     },
     {
       "numero": 15,
@@ -166,9 +208,12 @@ window.CURSO = {
       "fecha": "21-06-2027",
       "tema": "Evaluación U3: demostración del Proyecto Integrador",
       "evaluacion": true,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-15",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-15-evaluacion-unidad-3.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-15-evaluacion-unidad-3.md",
+      "guiaSitio": "curso/sesiones/semana-15-evaluacion-unidad-3.html",
+      "meditacionSitio": "curso/meditaciones/semana-15.html"
     },
     {
       "numero": 16,
@@ -176,9 +221,12 @@ window.CURSO = {
       "fecha": "28-06-2027",
       "tema": "Evaluación final individual y sustentaciones",
       "evaluacion": true,
-      "publicada": false,
+      "publicada": true,
+      "tieneGuia": true,
       "rama": "semana-16",
-      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/curso/sesiones/semana-16-evaluacion-final.md"
+      "guia": "https://github.com/upeu271/271-LP2-corp-sales/blob/main/docs/curso/sesiones/semana-16-evaluacion-final.md",
+      "guiaSitio": "curso/sesiones/semana-16-evaluacion-final.html",
+      "meditacionSitio": "curso/meditaciones/semana-16.html"
     }
   ]
 };

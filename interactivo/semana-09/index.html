@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semana 9 · Formularios transaccionales cabecera–detalle · LP2 Sistema de Ventas</title>
+  <meta name="description" content="Sigue una venta desde la tecla del autocomplete hasta el commit en Oracle, llena un formulario cabecera–detalle con FormArray, provoca el 409 de stock, anula la venta con PATCH y revisa los errores reales de la semana 9.">
+  <link rel="stylesheet" href="../assets/curso.css">
+  <style>
+    .diagrama .flecha.vuelta.activa.error { stroke: var(--error); }
+    .diagrama .nodo.error rect { fill: var(--error-suave); stroke: var(--error); stroke-width: 2.5; }
+    .diagrama .zona { fill: none; stroke: var(--borde); stroke-width: 1.5; stroke-dasharray: 6 5; }
+    .diagrama .rotulo { fill: var(--texto-suave); font-size: 11px; font-family: var(--fuente); }
+
+    .lab input[type="text"], .lab input[type="number"] {
+      font: inherit; min-height: 40px; padding: .3rem .6rem; width: 100%;
+      border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); color: var(--texto);
+    }
+    .lab input[aria-invalid="true"] { border-color: var(--error); }
+    .lab select { width: 100%; max-width: 100%; }
+    .lab .opciones label { max-width: 100%; }
+    .url { font-family: var(--mono); font-size: .82rem; background: var(--superficie-2); border-radius: 8px; padding: .5rem .7rem; overflow-wrap: anywhere; margin: .3rem 0 .8rem; }
+
+    /* Líneas del formulario de venta */
+    .linea-venta { border: 1px solid var(--borde); border-radius: 10px; padding: .6rem; margin-bottom: .6rem; background: var(--superficie); }
+    .linea-venta .cabeza { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-weight: 600; font-size: .85rem; color: var(--texto-suave); margin-bottom: .3rem; }
+    .linea-venta .fila { display: grid; grid-template-columns: 1fr 96px; gap: .5rem; }
+    .linea-venta label { font-size: .8rem; font-weight: 600; display: block; margin-bottom: .15rem; }
+    .linea-venta .montos { display: flex; justify-content: space-between; font-size: .85rem; margin-top: .35rem; font-variant-numeric: tabular-nums; }
+    .linea-venta .msg { font-size: .78rem; margin: .2rem 0 0; }
+    .linea-venta .msg.err { color: var(--error); }
+    .linea-venta .msg.aviso { color: var(--aviso); }
+    .sugerencias { display: flex; flex-direction: column; gap: .25rem; margin-top: .3rem; }
+    .sugerencias button { text-align: left; font: inherit; font-size: .85rem; padding: .35rem .55rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie-2); color: var(--texto); cursor: pointer; }
+    .sugerencias button:hover, .sugerencias button:focus-visible { border-color: var(--acento); }
+    .sugerencias small { color: var(--texto-suave); }
+    .pie-venta { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; margin: .4rem 0; }
+    .pie-venta .total { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+    .alerta { border-radius: 8px; padding: .5rem .7rem; margin: .4rem 0; font-size: .88rem; }
+    .alerta.err { background: var(--error-suave); color: var(--error); }
+    .alerta.ok { background: var(--ok-suave); color: var(--ok); }
+    .contador { font-size: .85rem; color: var(--texto-suave); margin: .2rem 0 .6rem; }
+
+    /* Maqueta de pantallas */
+    .maqueta { border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; background: var(--superficie); font-size: .86rem; }
+    .maqueta .m-barra { background: #0b5cbf; color: #fff; padding: .45rem .75rem; font-weight: 600; }
+    .maqueta .m-cuerpo { padding: .75rem; min-height: 80px; }
+    .maqueta .m-titulo { font-weight: 700; font-size: 1.05rem; margin: 0 0 .5rem; }
+    .maqueta .m-alerta { background: var(--error-suave); color: var(--error); border-radius: 6px; padding: .5rem .7rem; margin: 0 0 .6rem; }
+    .maqueta .m-ok { background: var(--ok-suave); color: var(--ok); border-radius: 6px; padding: .5rem .7rem; margin: 0 0 .6rem; }
+    .maqueta .tabla-scroll { overflow-x: auto; }
+    .maqueta table { width: 100%; border-collapse: collapse; }
+    .maqueta th, .maqueta td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+    .maqueta th { font-size: .78rem; color: var(--texto-suave); }
+    .maqueta .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .maqueta .m-estado { padding: 1px 7px; border-radius: 8px; font-size: .78rem; background: var(--acento-suave); color: var(--acento); }
+    .maqueta .m-estado.anulada { background: var(--error-suave); color: var(--error); }
+    .red { list-style: none; padding: 0; margin: .4rem 0 .9rem; font-family: var(--mono); font-size: .8rem; max-height: 240px; overflow-y: auto; }
+    .red li { padding: .25rem .5rem; border-left: 3px solid var(--borde); margin-bottom: .25rem; background: var(--superficie-2); border-radius: 0 6px 6px 0; overflow-wrap: anywhere; }
+    .red li.ok { border-left-color: var(--ok); }
+    .red li.mal { border-left-color: var(--error); }
+    .red li.nada { border-left-color: var(--borde); font-family: var(--fuente); color: var(--texto-suave); }
+    .stock { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .3rem; font-size: .82rem; margin: .3rem 0 .8rem; }
+    .stock span { background: var(--superficie-2); border-radius: 6px; padding: .25rem .45rem; font-variant-numeric: tabular-nums; }
+    .stock span.cambio { outline: 2px solid var(--acento); }
+    pre.compacto { white-space: pre-wrap; word-break: break-word; }
+    main :not(pre) > code { overflow-wrap: anywhere; }
+    .lab .opciones code { white-space: normal; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor">
+      <a class="marca" href="../index.html">LP2 · <span>Sistema de Ventas</span></a>
+      <a class="boton chico" data-enlace="guia" href="#">📘 Guía</a>
+      <button class="boton chico" type="button" data-accion="tema" aria-pressed="false">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenedor">
+    <div class="portada">
+      <span class="etiqueta">Unidad 2 · Semana 9 · <span data-dato="fecha"></span></span>
+      <h1>Formularios transaccionales cabecera–detalle</h1>
+      <p>Sigue una venta desde la tecla del <code>mat-autocomplete</code> hasta el <code>commit</code> en Oracle: <code>FormArray</code>, <code>toSignal</code> + <code>computed</code>, validadores, el <code>409</code> de stock y la anulación con <code>PATCH</code>. Después registra y anula ventas en una caja simulada y provoca los errores reales de la semana.</p>
+      <div class="acciones">
+        <a class="boton primario" data-enlace="guia" href="#">Abrir la guía paso a paso</a>
+        <a class="boton" data-enlace="rama" href="#">Ver el código de la rama <code>semana-09</code></a>
+      </div>
+    </div>
+
+    <!-- ===================== 1. Recorrido ===================== -->
+    <section id="recorrido" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido">1. Una venta, pieza por pieza</h2>
+      <p class="bajada">Avanza con los botones o con las flechas ← → del teclado. El círculo es lo que viaja: azul petición, verde respuesta correcta, rojo error.</p>
+
+      <div class="tarjeta" data-recorrido tabindex="0" aria-label="Recorrido paso a paso; usa las flechas izquierda y derecha">
+        <div class="diagrama-marco" role="region" aria-label="Diagrama del formulario de venta y el backend (desliza horizontalmente en pantallas pequeñas)" tabindex="0">
+        <svg class="diagrama" viewBox="0 0 980 240" role="img" aria-labelledby="svg-titulo svg-desc">
+          <title id="svg-titulo">Del autocomplete al commit de la venta</title>
+          <desc id="svg-desc">De izquierda a derecha: el usuario, la línea del formulario con su autocomplete, VentaForm con el FormArray y los computed, los servicios HTTP de la SPA, los controllers del backend en el puerto 8080, VentaServiceImpl con la transacción, ProductoService que descuenta o repone stock, y Oracle. La petición viaja por arriba y la respuesta vuelve por abajo.</desc>
+          <defs>
+            <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <rect class="zona" x="125" y="62" width="362" height="106" rx="12"></rect>
+          <text class="rotulo" x="133" y="182">SPA Angular · http://localhost:4200</text>
+          <rect class="zona" x="488" y="62" width="362" height="106" rx="12"></rect>
+          <text class="rotulo" x="496" y="182">sales-backend :8080 · una transacción</text>
+          <rect class="zona" x="851" y="62" width="125" height="106" rx="12"></rect>
+          <text class="rotulo" x="858" y="182">Oracle (Docker)</text>
+          <g data-flechas></g>
+          <g data-nodos></g>
+          <g class="paquete" data-paquete>
+            <circle r="16" data-paquete-circulo></circle>
+            <text y="4" data-paquete-texto>UI</text>
+          </g>
+        </svg>
+        </div>
+
+        <div class="paso-panel" aria-live="polite">
+          <h3><span class="numero" data-paso-numero></span><span data-paso-titulo></span></h3>
+          <div data-paso-cuerpo></div>
+        </div>
+
+        <div class="controles-paso">
+          <button class="boton" type="button" data-paso="anterior">← Anterior</button>
+          <div class="puntos" data-paso-puntos aria-label="Ir a un paso"></div>
+          <button class="boton primario" type="button" data-paso="siguiente">Siguiente →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2a. Laboratorio: caja ===================== -->
+    <section id="laboratorio" aria-labelledby="t-lab">
+      <h2 id="t-lab">2. Laboratorio A: la caja</h2>
+      <p class="bajada">Llena el formulario como en <code>/ventas/nueva</code>: escribe en <strong>Producto</strong> (de verdad espera 300 ms), elige una opción, pon la cantidad y registra. El "backend" de la derecha aplica las mismas reglas que <code>sales-backend</code>: precio vigente, stock y transacción todo o nada. Prueba Detergente 2 kg × 26 (hay 25), repite un producto y deja una línea sin elegir.</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-caja onsubmit="return false" novalidate>
+          <h3 style="margin-top:0">Nueva venta</h3>
+          <p class="contador" data-contador aria-live="polite">Teclas: 0 · búsquedas en el servidor: 0</p>
+          <div data-alerta-form aria-live="polite"></div>
+          <div data-lineas></div>
+          <div data-alerta-array aria-live="polite"></div>
+          <div class="pie-venta">
+            <button class="boton chico" type="button" data-agregar>+ Agregar producto</button>
+            <span class="total">Total <strong data-total>S/ 0.00</strong></span>
+          </div>
+          <p class="bajada" style="font-size:.8rem;margin:.2rem 0 .6rem">Total referencial: al registrar, el servidor recalcula con el precio vigente.</p>
+          <div class="acciones">
+            <button class="boton primario" type="button" data-registrar>Registrar venta</button>
+            <button class="boton" type="button" data-reiniciar>Reiniciar la base de datos</button>
+          </div>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>Stock en Oracle (<code>PRODUCTOS.STOCK</code>)</h3>
+          <div class="stock" data-stock></div>
+          <h3>Pantalla</h3>
+          <div class="maqueta" data-caja-pantalla></div>
+          <h3 style="margin-top:1rem">Pestaña Network (las más recientes arriba)</h3>
+          <ul class="red" data-caja-red></ul>
+          <p class="bajada" data-caja-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2b. Laboratorio: errores ===================== -->
+    <section id="laboratorio-errores" aria-labelledby="t-lab2">
+      <h2 id="t-lab2">2. Laboratorio B: los errores reales de la semana</h2>
+      <p class="bajada">Elige un caso. Las respuestas, mensajes y peticiones son los de la verificación de la rama <code>semana-09</code> (en la corrida real la venta de prueba salió con id 68; aquí se muestra 7, el que tendrás con la base de datos recién creada).</p>
+
+      <div class="rejilla-2">
+        <form class="tarjeta lab" data-lab onsubmit="return false">
+          <div class="campo">
+            <label for="lab-caso">Caso</label>
+            <select id="lab-caso" name="caso">
+              <option value="405antes">curl POST /ventas/7/anular · backend sin el handler de 405</option>
+              <option value="405despues">curl POST /ventas/7/anular · backend semana-09</option>
+              <option value="anularOtraVez" selected>curl PATCH /ventas/7/anular por segunda vez</option>
+              <option value="anular99">curl PATCH /ventas/99/anular y /ventas/abc/anular</option>
+              <option value="minLength">FormArray sin líneas con Validators.minLength(1)</option>
+              <option value="required">FormArray sin líneas con Validators.required</option>
+              <option value="fechaNativa">Lista: escribir 1/11/2026 – 30/11/2026 con provideNativeDateAdapter()</option>
+              <option value="fechaNativaUS">Lista: escribir 11/1/2026 – 11/30/2026 con provideNativeDateAdapter()</option>
+              <option value="fechaEs">Lista: escribir 1/11/2026 – 30/11/2026 con provideFechasEs()</option>
+              <option value="iso">Enviar el 1/11/2026 elegido a las 23:30 con toISOString()</option>
+              <option value="lista409bug">Lista: anular una venta que otro ya anuló (error.set antes de recargar)</option>
+              <option value="lista409ok">Lista: anular una venta que otro ya anuló (recargar antes de error.set)</option>
+              <option value="budget">npx ng build con las cuatro pantallas nuevas</option>
+            </select>
+          </div>
+          <p class="bajada" style="font-size:.85rem">Cada caso se puede reproducir con la rama: los <code>curl</code> contra <code>http://localhost:8080</code> y los de pantalla en <code>http://localhost:4200</code>.</p>
+        </form>
+
+        <div class="tarjeta" aria-live="polite">
+          <h3>Pantalla o terminal</h3>
+          <div class="maqueta" data-lab-pantalla></div>
+          <h3 style="margin-top:1rem">Pestaña Network / respuesta</h3>
+          <ul class="red" data-lab-red></ul>
+          <p class="bajada" style="margin-top:.75rem" data-lab-leccion></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. Quiz ===================== -->
+    <section id="quiz" aria-labelledby="t-quiz">
+      <h2 id="t-quiz">3. Mini-quiz</h2>
+      <p class="bajada">La retroalimentación es inmediata. Tu mejor puntaje se guarda en este navegador y aparece en la portada del curso.</p>
+      <div class="tarjeta" data-quiz>
+        <div data-quiz-preguntas></div>
+        <p class="puntaje" data-quiz-puntaje aria-live="polite"></p>
+        <button class="boton" type="button" data-quiz-reiniciar>Reintentar</button>
+      </div>
+    </section>
+
+    <nav class="nav-semanas" data-nav-semanas aria-label="Otras semanas"></nav>
+  </main>
+
+  <footer>
+    <div class="contenedor">
+      Lenguaje de Programación II · UPeU ·
+      <a href="../index.html">Volver a la portada del curso</a> ·
+      <a data-enlace="guia" href="#">Guía en GitHub</a>
+    </div>
+  </footer>
+
+  <script src="../assets/calendario.js"></script>
+  <script src="../assets/curso.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SEMANA = 9;
+    var NS = 'http://www.w3.org/2000/svg';
+    var esc = Curso.escapar;
+
+    Curso.navegacion(SEMANA);
+
+    // ---------- Diagrama ----------
+    var nodos = [
+      { titulo: 'Usuario', sub: 'teclas y clics' },
+      { titulo: 'Línea', sub: 'autocomplete' },
+      { titulo: 'VentaForm', sub: 'FormArray' },
+      { titulo: 'Servicios', sub: 'HttpClient' },
+      { titulo: 'Controllers', sub: 'REST /api/v1' },
+      { titulo: 'VentaSvcImpl', sub: '@Transactional' },
+      { titulo: 'ProductoSvc', sub: 'stock' },
+      { titulo: 'Oracle', sub: 'VENTAS' }
+    ];
+    var ANCHO = 108, ALTO = 64, Y = 83, X0 = 10, PASO = 121;
+    function cx(i) { return X0 + i * PASO + ANCHO / 2; }
+
+    var gNodos = document.querySelector('[data-nodos]');
+    var gFlechas = document.querySelector('[data-flechas]');
+    var refNodo = [];
+    var ida = [], vuelta = [];
+
+    nodos.forEach(function (n, i) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo');
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', X0 + i * PASO); r.setAttribute('y', Y);
+      r.setAttribute('width', ANCHO); r.setAttribute('height', ALTO); r.setAttribute('rx', 10);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', cx(i)); t.setAttribute('y', Y + 28); t.textContent = n.titulo;
+      var s = document.createElementNS(NS, 'text');
+      s.setAttribute('x', cx(i)); s.setAttribute('y', Y + 47); s.setAttribute('class', 'sub'); s.textContent = n.sub;
+      g.appendChild(r); g.appendChild(t); g.appendChild(s);
+      gNodos.appendChild(g);
+      refNodo.push(g);
+    });
+
+    function flecha(i, esIda) {
+      var p = document.createElementNS(NS, 'path');
+      var x1 = X0 + i * PASO + ANCHO, x2 = X0 + (i + 1) * PASO;
+      var y = esIda ? Y + 18 : Y + ALTO - 18;
+      p.setAttribute('d', esIda ? 'M' + (x1 + 1) + ',' + y + ' L' + (x2 - 3) + ',' + y : 'M' + (x2 - 1) + ',' + y + ' L' + (x1 + 3) + ',' + y);
+      p.setAttribute('class', 'flecha ' + (esIda ? 'ida' : 'vuelta'));
+      p.setAttribute('marker-end', 'url(#punta)');
+      gFlechas.appendChild(p);
+      return p;
+    }
+    for (var i = 0; i < nodos.length - 1; i++) {
+      ida.push(flecha(i, true));
+      vuelta.push(flecha(i, false));
+    }
+    [['petición →', 40], ['← respuesta', 222]].forEach(function (e) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', 490); t.setAttribute('y', e[1]); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('class', 'rotulo');
+      t.textContent = e[0];
+      gFlechas.appendChild(t);
+    });
+
+    var paquete = document.querySelector('[data-paquete]');
+    var circulo = document.querySelector('[data-paquete-circulo]');
+    var textoPaquete = document.querySelector('[data-paquete-texto]');
+    var colores = { peticion: 'var(--acento)', error: 'var(--error)', ok: 'var(--ok)' };
+
+    function codigo(archivo, texto) {
+      return '<p class="archivo">' + esc(archivo) + '</p><pre><code>' + esc(texto) + '</code></pre>';
+    }
+
+    var pasos = [
+      { titulo: 'Entras a /ventas/nueva: ninguna petición', nodo: 2, ida: true, carga: 'peticion', etiqueta: 'UI',
+        html: '<p>El formulario no precarga productos: <code>GET /api/v1/productos</code> está paginado y en un minimarket real hay miles. Empieza con <strong>una</strong> línea vacía dentro de un <code>FormArray</code>.</p>' +
+          codigo('venta-form.ts', "export type LineaForm = FormGroup<{\n  producto: FormControl<Producto | string | null>;   // texto mientras escribe, Producto al elegir\n  cantidad: FormControl<number | null>;\n}>;\n\nprotected readonly detalles = this.fb.array<LineaForm>([this.crearLinea()], {\n  validators: [Validators.required, sinProductosRepetidos],\n});") },
+      { titulo: 'Escribes "a" y "ag": el debounce espera', nodo: 1, ida: true, carga: 'peticion', etiqueta: 'ag',
+        html: '<p>Cada línea tiene su propio flujo sobre <code>valueChanges</code> del control <code>producto</code>. El <code>filter</code> deja pasar solo <strong>strings</strong> (al elegir una opción el valor es un objeto y no se busca). <code>debounceTime(300)</code> descarta "a".</p>' +
+          codigo('venta-form.ts · crearLinea()', "linea.controls.producto.valueChanges.pipe(\n  filter((valor): valor is string => typeof valor === 'string'),\n  map((texto) => texto.trim()),\n  debounceTime(DEBOUNCE_PRODUCTO_MS),   // 300\n  distinctUntilChanged(),\n  switchMap(...),\n  takeUntilDestroyed(this.destroyRef),\n)") },
+      { titulo: 'Una sola búsqueda en el servidor', nodo: 4, ida: true, carga: 'peticion', etiqueta: 'GET',
+        html: '<p><code>switchMap</code> llama a <code>ProductoService.buscar</code> (el de la semana 8). Si el usuario sigue escribiendo, cancela la búsqueda anterior. El <code>catchError</code> va <strong>dentro</strong>: un error da <code>of([])</code> y la línea sigue buscando.</p>' +
+          codigo('pestaña Network', 'GET /api/v1/productos?page=0&size=10&q=ag&sort=nombre,asc') },
+      { titulo: 'Vuelven las opciones de esa línea', nodo: 1, ida: false, carga: 'ok', etiqueta: '200',
+        html: '<p>La página trae "Agua mineral 625 ml". Las opciones se guardan en un signal <strong>por línea</strong>, dentro de un <code>WeakMap</code> cuya clave es el <code>FormGroup</code>. La <code>mat-option</code> lleva el <strong>objeto</strong>: <code>[value]="producto"</code>, y <code>[displayWith]="nombreDe"</code> pinta su nombre en el input.</p>' +
+          codigo('panel del autocomplete', 'Agua mineral 625 ml\nS/ 1.50 · stock 120') },
+      { titulo: 'Eliges y el total se recalcula solo', nodo: 2, ida: true, carga: 'peticion', etiqueta: 'Σ',
+        html: '<p><code>toSignal</code> convierte <code>detalles.valueChanges</code> en un signal; los <code>computed</code> se recalculan con cada tecla, línea agregada o quitada. Cada monto se redondea a céntimos: <code>6.9 * 3</code> es <code>20.700000000000003</code> en JavaScript.</p>' +
+          codigo('venta-form.ts', "private readonly valorDetalles = toSignal(this.detalles.valueChanges, {\n  initialValue: this.detalles.value,\n});\nprotected readonly lineas = computed(() => this.valorDetalles().map((valor) => {\n  const producto = productoDe(valor.producto);\n  ...\n  return { producto, precio, subtotal: redondear(precio * cantidad),\n           excedeStock: producto !== null && cantidad > producto.stock };\n}));\nprotected readonly total = computed(() =>\n  redondear(this.lineas().reduce((suma, linea) => suma + linea.subtotal, 0)));") +
+          codigo('pantalla', 'Agua mineral 625 ml  S/ 1.50  3  S/ 4.50\nGaseosa 1.5 L        S/ 6.90  3  S/ 20.70\n                          Total S/ 25.20') },
+      { titulo: 'Validar antes de llamar al servidor', nodo: 2, ida: true, carga: 'peticion', etiqueta: '✓',
+        html: '<p>Si el formulario es inválido, <code>guardar()</code> hace <code>markAllAsTouched()</code> y <strong>no</strong> sale ninguna petición. El stock no está en esa lista: es un aviso.</p>' +
+          codigo('reglas', 'producto  productoElegido        → "Elige un producto." / "Elige un producto de la lista."\ncantidad  required, min(1), entero → "Obligatoria." / "Debe ser mayor que 0." / "Debe ser un número entero."\ndetalles  Validators.required      → "Agrega al menos un producto a la venta."\ndetalles  sinProductosRepetidos    → "Hay un producto repetido: ..."\n(aviso)   excedeStock              → "Solo hay 25 en stock."') +
+          '<p>Ojo: <code>Validators.minLength(1)</code> <strong>no</strong> detecta un <code>FormArray</code> vacío; para Angular <code>[]</code> es "vacío" y <code>minLength</code> no valida vacíos.</p>' },
+      { titulo: 'POST con productoId y cantidad, nada más', nodo: 3, ida: true, carga: 'peticion', etiqueta: 'POST',
+        html: '<p>Precio, subtotales, total, fecha, número y estado los pone el servidor. Si el cliente mandara el precio, cualquiera podría comprar a S/ 0.01 con <code>curl</code>.</p>' +
+          codigo('POST /api/v1/ventas', '{"detalles":[{"productoId":1,"cantidad":3},{"productoId":2,"cantidad":3},{"productoId":5,"cantidad":26}]}') },
+      { titulo: 'Una transacción descuenta línea por línea', nodo: 6, ida: true, carga: 'peticion', etiqueta: 'TX',
+        html: '<p><code>VentaServiceImpl.crear</code> es <code>@Transactional</code> (semana 4). Por cada línea llama a <code>productoService.obtener</code> y <code>descontarStock</code>, que se unen a la misma transacción (propagación <code>REQUIRED</code>). Agua y Gaseosa se descuentan en memoria… y Detergente no alcanza.</p>' },
+      { titulo: '409: ROLLBACK y el formulario intacto', nodo: 2, ida: false, carga: 'error', etiqueta: '409',
+        html: '<p><code>StockInsuficienteException</code> provoca el <code>ROLLBACK</code>: tampoco se descuentan Agua ni Gaseosa. La SPA muestra el <code>message</code> tal cual y <strong>no toca</strong> el formulario; el usuario corrige y reenvía.</p>' +
+          codigo('respuesta', '409 {"message":"Stock insuficiente para Detergente 2 kg: disponible 25, solicitado 26"}') +
+          codigo('venta-form.ts', "error: (err: HttpErrorResponse) => {\n  // No se toca el formulario: el usuario corrige la cantidad y vuelve a enviar.\n  this.guardando.set(false);\n  this.mostrarErrorDelServidor(err);   // 400 por línea: \"detalles[1].cantidad\"\n},") },
+      { titulo: 'Corriges a 2: 201 y al detalle', nodo: 2, ida: false, carga: 'ok', etiqueta: '201',
+        html: '<p>Ahora todo alcanza: <code>INSERT</code> de la cabecera y las líneas, <code>UPDATE</code> del stock y <code>commit</code>. La SPA muestra un snackbar y navega al detalle, que pide la venta.</p>' +
+          codigo('pestaña Network', 'POST /api/v1/ventas      → 201 {"id":7,...,"estado":"REGISTRADA","total":63.0,...}\nGET  /api/v1/ventas/7') +
+          codigo('pantalla', 'Venta N.º 7 · 07/12/2026 17:43 · REGISTRADA        Total S/ 63.00   [Anular venta]\nsnackbar: Venta N.º 7 registrada.') },
+      { titulo: 'Anular: PATCH y reposición en la misma transacción', nodo: 6, ida: true, carga: 'peticion', etiqueta: 'PATCH',
+        html: '<p>Tras el <code>ConfirmDialog</code>, <code>PATCH /api/v1/ventas/7/anular</code> sin cuerpo. <code>anular</code> busca la venta con sus detalles, repone el stock de cada línea y cambia el estado. <strong>Sin <code>save()</code></strong>: los <code>UPDATE</code> salen en el commit (dirty checking).</p>' +
+          codigo('VentaServiceImpl.java', 'if (venta.getEstado() == EstadoVenta.ANULADA) {\n    throw new VentaYaAnuladaException("La venta " + id + " ya está anulada");\n}\nfor (DetalleVenta detalle : venta.getDetalles()) {\n    productoService.reponerStock(detalle.getProductoId(), detalle.getCantidad());\n}\nventa.setEstado(EstadoVenta.ANULADA);') },
+      { titulo: '200 ANULADA… y la segunda vez, 409', nodo: 2, ida: false, carga: 'ok', etiqueta: '200',
+        html: '<p>El detalle usa la respuesta del <code>PATCH</code> (<code>venta.set(anulada)</code>): no hace otro <code>GET</code>. El botón desaparece y el stock vuelve a 120, 60 y 25. Si otra persona la anula antes, el backend responde <code>409</code> y la pantalla recarga para mostrar el estado real. 🎯</p>' +
+          codigo('respuestas', 'PATCH /api/v1/ventas/7/anular → 200 {"id":7,...,"estado":"ANULADA",...}\nPATCH /api/v1/ventas/7/anular → 409 {"message":"La venta 7 ya está anulada"}') }
+    ];
+
+    function mostrar(i, paso) {
+      refNodo.forEach(function (g, k) {
+        g.classList.toggle('activo', k === paso.nodo && paso.carga !== 'error');
+        g.classList.toggle('error', k === paso.nodo && paso.carga === 'error');
+      });
+      ida.concat(vuelta).forEach(function (f) { f.classList.remove('activa', 'error'); });
+      var visitados = {};
+      for (var j = 0; j <= i; j++) {
+        var p = pasos[j];
+        visitados[p.nodo] = true;
+        if (j === 0) continue;
+        var prev = pasos[j - 1].nodo, k;
+        if (p.ida && p.nodo > prev) {
+          for (k = prev; k < p.nodo; k++) ida[k].classList.add('activa');
+        }
+        if (!p.ida && p.nodo < prev) {
+          for (k = p.nodo; k < prev; k++) {
+            vuelta[k].classList.add('activa');
+            if (p.carga === 'error') vuelta[k].classList.add('error');
+          }
+        }
+      }
+      refNodo.forEach(function (g, k) { g.classList.toggle('visitado', !!visitados[k] && k !== paso.nodo); });
+      var y = paso.ida ? 38 : 204;
+      paquete.setAttribute('transform', 'translate(' + cx(paso.nodo) + ',' + y + ')');
+      circulo.setAttribute('style', 'fill:' + colores[paso.carga]);
+      textoPaquete.setAttribute('style', 'fill:#fff');
+      textoPaquete.textContent = paso.etiqueta;
+    }
+
+    Curso.recorrido(document.querySelector('[data-recorrido]'), { semana: SEMANA, pasos: pasos, alMostrar: mostrar });
+
+    // ---------- Laboratorio A: la caja ----------
+    var PRODUCTOS_INICIALES = [
+      { id: 1, nombre: 'Agua mineral 625 ml', precio: 1.50, stock: 120 },
+      { id: 2, nombre: 'Gaseosa 1.5 L', precio: 6.90, stock: 60 },
+      { id: 3, nombre: 'Arroz extra 5 kg', precio: 22.50, stock: 40 },
+      { id: 4, nombre: 'Aceite vegetal 1 L', precio: 9.80, stock: 35 },
+      { id: 5, nombre: 'Detergente 2 kg', precio: 18.90, stock: 25 },
+      { id: 6, nombre: 'Jugo de naranja 1 L', precio: 5.40, stock: 45 },
+      { id: 7, nombre: 'Azúcar rubia 1 kg', precio: 4.20, stock: 80 },
+      { id: 8, nombre: 'Lejía 1 L', precio: 3.50, stock: 50 }
+    ];
+    var DEBOUNCE = 300;
+    var oracle, siguienteId, ventas, lineas, secuencia, teclas, busquedas, historial, cambiados, intentoEnvio, errorForm, pantalla;
+
+    var fc = document.querySelector('[data-caja]');
+    var cSalida = {
+      lineas: fc.querySelector('[data-lineas]'),
+      total: fc.querySelector('[data-total]'),
+      alertaForm: fc.querySelector('[data-alerta-form]'),
+      alertaArray: fc.querySelector('[data-alerta-array]'),
+      contador: fc.querySelector('[data-contador]'),
+      stock: document.querySelector('[data-stock]'),
+      pantalla: document.querySelector('[data-caja-pantalla]'),
+      red: document.querySelector('[data-caja-red]'),
+      leccion: document.querySelector('[data-caja-leccion]')
+    };
+
+    function soles(n) { return 'S/ ' + n.toFixed(2); }
+    function redondear(m) { return Math.round(m * 100) / 100; }
+    function copiar(p) { return { id: p.id, nombre: p.nombre, precio: p.precio, stock: p.stock }; }
+
+    function reiniciar() {
+      oracle = PRODUCTOS_INICIALES.map(copiar);
+      siguienteId = 7;
+      ventas = [];
+      secuencia = 0;
+      teclas = 0; busquedas = 0;
+      historial = [];
+      cambiados = [];
+      lineas = [];
+      intentoEnvio = false;
+      errorForm = null;
+      pantalla = null;
+      agregarLinea();
+      cSalida.red.innerHTML = '';
+      registrar('Entrar a /ventas/nueva: ninguna petición (el formulario no precarga productos).', 'nada');
+      leccion('Escribe "ag" en Producto: verás una sola búsqueda en Network cuando dejes de escribir 300 ms.');
+      pintarTodo();
+    }
+
+    function nuevaLinea() {
+      secuencia++;
+      // valor: string mientras escribe; objeto (copia de la búsqueda) al elegir
+      return { clave: secuencia, valor: null, cantidad: '1', opciones: [], temporizador: null, ultimoQ: null, tocada: false };
+    }
+    function agregarLinea() { lineas.push(nuevaLinea()); }
+
+    function productoDe(v) { return v !== null && typeof v === 'object' ? v : null; }
+    function cantidadNum(l) { return l.cantidad === '' ? null : Number(l.cantidad); }
+    function cantidadValida(l) { var c = cantidadNum(l); return c !== null && Number.isInteger(c) && c > 0; }
+
+    function errorProducto(l) {
+      if (l.valor === null || l.valor === '') return 'Elige un producto.';
+      if (!productoDe(l.valor)) return 'Elige un producto de la lista.';
+      return null;
+    }
+    function errorCantidad(l) {
+      var c = cantidadNum(l);
+      if (c === null || isNaN(c)) return 'Obligatoria.';
+      if (c < 1) return 'Debe ser mayor que 0.';
+      if (!Number.isInteger(c)) return 'Debe ser un número entero.';
+      return null;
+    }
+    function calculadas() {
+      return lineas.map(function (l) {
+        var p = productoDe(l.valor);
+        var cant = cantidadValida(l) ? cantidadNum(l) : 0;
+        var precio = p ? p.precio : 0;
+        return { producto: p, precio: precio, subtotal: redondear(precio * cant), excedeStock: p !== null && cant > p.stock };
+      });
+    }
+    function repetidas(calc) {
+      var vistos = {}, rep = {};
+      calc.forEach(function (c, i) {
+        if (!c.producto) return;
+        if (vistos[c.producto.id]) rep[i] = true;
+        vistos[c.producto.id] = true;
+      });
+      return rep;
+    }
+    function formularioValido() {
+      if (!lineas.length) return false;
+      if (Object.keys(repetidas(calculadas())).length) return false;
+      return lineas.every(function (l) { return !errorProducto(l) && !errorCantidad(l); });
+    }
+
+    function registrar(texto, clase) {
+      historial.unshift({ texto: texto, clase: clase || 'ok' });
+      historial = historial.slice(0, 14);
+      cSalida.red.innerHTML = '';
+      historial.forEach(function (r) { cSalida.red.appendChild(Curso.el('li', { class: r.clase, texto: r.texto })); });
+    }
+    function leccion(t) { cSalida.leccion.textContent = '💡 ' + t; }
+
+    function buscarEnServidor(q) {
+      busquedas++;
+      var url = '/api/v1/productos?page=0&size=10&q=' + encodeURIComponent(q) + '&sort=nombre,asc';
+      var res = oracle.filter(function (p) { return p.nombre.toLowerCase().indexOf(q.toLowerCase()) >= 0; })
+        .sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }).slice(0, 10).map(copiar);
+      registrar('GET ' + url + ' · 200 (' + res.length + ' producto' + (res.length === 1 ? '' : 's') + ')');
+      return res;
+    }
+
+    function actualizarContador(esperando) {
+      cSalida.contador.textContent = 'Teclas: ' + teclas + ' · búsquedas en el servidor: ' + busquedas + (esperando ? ' · esperando 300 ms…' : '');
+    }
+
+    // Pinta todo menos el input que el usuario está usando (para no perder el foco).
+    function pintarTodo(enfocar) {
+      var calc = calculadas();
+      var rep = repetidas(calc);
+      cSalida.lineas.innerHTML = '';
+      lineas.forEach(function (l, i) {
+        var c = calc[i];
+        var idP = 'p-' + l.clave, idC = 'c-' + l.clave;
+        var mostrarErr = l.tocada || intentoEnvio;
+        var eP = mostrarErr ? errorProducto(l) : null;
+        var eC = mostrarErr ? errorCantidad(l) : null;
+        var div = Curso.el('div', { class: 'linea-venta', role: 'group', 'aria-label': 'Línea ' + (i + 1) });
+        var quitar = Curso.el('button', { type: 'button', class: 'boton chico', 'aria-label': 'Quitar línea ' + (i + 1), texto: '🗑 Quitar' });
+        quitar.addEventListener('click', function () {
+          clearTimeout(l.temporizador);
+          lineas.splice(lineas.indexOf(l), 1);
+          leccion('removeAt(i) + markAsTouched(): si quitas la última línea aparece "Agrega al menos un producto a la venta."');
+          pintarTodo();
+        });
+        div.appendChild(Curso.el('div', { class: 'cabeza' }, [Curso.el('span', { texto: 'Línea ' + (i + 1) }), quitar]));
+
+        var fila = Curso.el('div', { class: 'fila' });
+        var colP = Curso.el('div');
+        colP.appendChild(Curso.el('label', { for: idP, texto: 'Producto' }));
+        var inP = Curso.el('input', { type: 'text', id: idP, autocomplete: 'off', placeholder: 'Escribe para buscar…' });
+        inP.value = productoDe(l.valor) ? l.valor.nombre : (l.valor || '');
+        if (eP) { inP.setAttribute('aria-invalid', 'true'); inP.setAttribute('aria-describedby', idP + '-m'); }
+        inP.addEventListener('input', function () {
+          teclas++;
+          l.valor = inP.value;   // string: aún no eligió
+          l.tocada = true;
+          clearTimeout(l.temporizador);
+          actualizarContador(true);
+          l.temporizador = setTimeout(function () {
+            var q = (l.valor && typeof l.valor === 'string') ? l.valor.trim() : '';
+            if (q === l.ultimoQ) { actualizarContador(false); return; }   // distinctUntilChanged
+            l.ultimoQ = q;
+            l.opciones = q ? buscarEnServidor(q) : [];
+            actualizarContador(false);
+            pintarSugerencias(l);
+          }, DEBOUNCE);
+          refrescarCalculos();
+        });
+        colP.appendChild(inP);
+        colP.appendChild(Curso.el('div', { class: 'sugerencias', 'data-sug': String(l.clave), 'aria-live': 'polite' }));
+        if (rep[i]) colP.appendChild(Curso.el('p', { class: 'msg aviso', texto: 'Este producto ya está en otra línea.' }));
+        if (eP) colP.appendChild(Curso.el('p', { class: 'msg err', id: idP + '-m', texto: eP }));
+
+        var colC = Curso.el('div');
+        colC.appendChild(Curso.el('label', { for: idC, texto: 'Cantidad' }));
+        var inC = Curso.el('input', { type: 'number', id: idC, min: '1', step: '1', inputmode: 'numeric' });
+        inC.value = l.cantidad;
+        if (eC) { inC.setAttribute('aria-invalid', 'true'); inC.setAttribute('aria-describedby', idC + '-m'); }
+        inC.addEventListener('input', function () { l.cantidad = inC.value; l.tocada = true; refrescarCalculos(); });
+        inC.addEventListener('change', function () { pintarTodo(idC); });
+        colC.appendChild(inC);
+        if (c.excedeStock) colC.appendChild(Curso.el('p', { class: 'msg aviso', texto: 'Solo hay ' + c.producto.stock + ' en stock.' }));
+        if (eC) colC.appendChild(Curso.el('p', { class: 'msg err', id: idC + '-m', texto: eC }));
+        fila.appendChild(colP); fila.appendChild(colC);
+        div.appendChild(fila);
+        div.appendChild(Curso.el('div', { class: 'montos', 'data-montos': String(l.clave) }));
+        cSalida.lineas.appendChild(div);
+        pintarSugerencias(l);
+      });
+      refrescarCalculos();
+      if (enfocar) { var x = document.getElementById(enfocar); if (x) x.focus(); }
+    }
+
+    function pintarSugerencias(l) {
+      var cont = cSalida.lineas.querySelector('[data-sug="' + l.clave + '"]');
+      if (!cont) return;
+      cont.innerHTML = '';
+      if (productoDe(l.valor)) return;
+      l.opciones.forEach(function (p) {
+        var b = Curso.el('button', { type: 'button', html: esc(p.nombre) + '<br><small>' + soles(p.precio) + ' · stock ' + p.stock + '</small>' });
+        b.addEventListener('click', function () {
+          l.valor = p;           // el control guarda el OBJETO Producto (displayWith muestra el nombre)
+          l.opciones = [];
+          l.ultimoQ = null;
+          l.tocada = true;
+          leccion('Elegiste "' + p.nombre + '": el control ya no es un string sino el objeto Producto. Por eso aparece el precio y el validador productoElegido deja de quejarse.');
+          pintarTodo('c-' + l.clave);
+        });
+        cont.appendChild(b);
+      });
+    }
+
+    // Lo que hacen los computed: montos por línea, total y alertas del FormArray.
+    function refrescarCalculos() {
+      var calc = calculadas();
+      var rep = repetidas(calc);
+      lineas.forEach(function (l, i) {
+        var m = cSalida.lineas.querySelector('[data-montos="' + l.clave + '"]');
+        if (m) m.innerHTML = '<span>Precio unit. ' + soles(calc[i].precio) + '</span><span>Subtotal <strong>' + soles(calc[i].subtotal) + '</strong></span>';
+      });
+      var total = redondear(calc.reduce(function (s, c) { return s + c.subtotal; }, 0));
+      cSalida.total.textContent = soles(total);
+      var h = '';
+      if (!lineas.length) h += '<p class="alerta err" role="alert">Agrega al menos un producto a la venta.</p>';
+      if (Object.keys(rep).length) h += '<p class="alerta err" role="alert">Hay un producto repetido: deja una sola línea por producto y suma las cantidades.</p>';
+      cSalida.alertaArray.innerHTML = h;
+      cSalida.alertaForm.innerHTML = errorForm ? '<p class="alerta err" role="alert">' + esc(errorForm) + '</p>' : '';
+    }
+
+    function pintarStock() {
+      cSalida.stock.innerHTML = '';
+      oracle.forEach(function (p) {
+        cSalida.stock.appendChild(Curso.el('span', { class: cambiados.indexOf(p.id) >= 0 ? 'cambio' : '', texto: p.id + ' ' + p.nombre + ': ' + p.stock }));
+      });
+    }
+
+    function pintarPantalla() {
+      var h = '<div class="m-barra" aria-hidden="true">☰ Sistema de Ventas</div><div class="m-cuerpo">';
+      if (!pantalla) {
+        h += '<p class="m-titulo">/ventas/nueva</p><p>El formulario de la izquierda es esta pantalla. Al registrar con éxito, la SPA navega al detalle de la venta.</p>';
+      } else {
+        var v = pantalla.venta;
+        if (pantalla.ok) h += '<p class="m-ok">' + esc(pantalla.ok) + '</p>';
+        if (pantalla.error) h += '<p class="m-alerta">' + esc(pantalla.error) + '</p>';
+        h += '<p class="m-titulo">Venta N.º ' + v.id + ' · 07/12/2026 17:43 · <span class="m-estado' + (v.estado === 'ANULADA' ? ' anulada' : '') + '">' + v.estado + '</span></p>';
+        h += '<div class="tabla-scroll"><table><thead><tr><th scope="col">Producto</th><th scope="col" class="num">Precio unit.</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Subtotal</th></tr></thead><tbody>';
+        v.detalles.forEach(function (d) {
+          h += '<tr><td>' + esc(d.nombreProducto) + '</td><td class="num">' + soles(d.precioUnitario) + '</td><td class="num">' + d.cantidad + '</td><td class="num">' + soles(d.subtotal) + '</td></tr>';
+        });
+        h += '<tr><td><strong>Total</strong></td><td></td><td></td><td class="num"><strong>' + soles(v.total) + '</strong></td></tr></tbody></table></div>';
+        h += '<div class="acciones" style="margin-top:.6rem">';
+        if (v.estado === 'REGISTRADA') h += '<button class="boton chico" type="button" data-anular>Anular venta</button>';
+        h += '<button class="boton chico" type="button" data-curl-anular>Otra persona: curl PATCH /ventas/' + v.id + '/anular</button>';
+        h += '<button class="boton chico" type="button" data-nueva>Nueva venta</button></div>';
+      }
+      h += '</div>';
+      cSalida.pantalla.innerHTML = h;
+      var a = cSalida.pantalla.querySelector('[data-anular]');
+      if (a) a.addEventListener('click', function () {
+        if (window.confirm('¿Anular la venta N.º ' + pantalla.venta.id + ' por ' + soles(pantalla.venta.total) + '? El stock de sus productos se repondrá y la venta quedará como ANULADA.')) {
+          anular(pantalla.venta, false);
+        }
+      });
+      var c = cSalida.pantalla.querySelector('[data-curl-anular]');
+      if (c) c.addEventListener('click', function () { anular(pantalla.venta, true); });
+      var n = cSalida.pantalla.querySelector('[data-nueva]');
+      if (n) n.addEventListener('click', function () {
+        pantalla = null; lineas = []; agregarLinea(); intentoEnvio = false; errorForm = null;
+        registrar('Volver a /ventas/nueva: ninguna petición.', 'nada');
+        pintarTodo(); pintarPantalla();
+      });
+    }
+
+    // El "backend": POST /api/v1/ventas, todo o nada.
+    function backendCrear(req) {
+      var porId = {};
+      oracle.forEach(function (p) { porId[p.id] = p; });
+      for (var k = 0; k < req.detalles.length; k++) {
+        var d = req.detalles[k], p = porId[d.productoId];
+        if (d.cantidad > p.stock) {
+          return { status: 409, body: { status: 409, error: 'Conflict', message: 'Stock insuficiente para ' + p.nombre + ': disponible ' + p.stock + ', solicitado ' + d.cantidad, path: '/api/v1/ventas' } };
+        }
+      }
+      var detalles = req.detalles.map(function (d) {
+        var p = porId[d.productoId];
+        p.stock -= d.cantidad;
+        return { productoId: p.id, nombreProducto: p.nombre, cantidad: d.cantidad, precioUnitario: p.precio, subtotal: redondear(p.precio * d.cantidad) };
+      });
+      var venta = { id: siguienteId++, estado: 'REGISTRADA', detalles: detalles,
+        total: redondear(detalles.reduce(function (s, d) { return s + d.subtotal; }, 0)) };
+      ventas.push(venta);
+      return { status: 201, body: venta };
+    }
+
+    function backendAnular(id) {
+      var v = ventas.filter(function (x) { return x.id === id; })[0];
+      if (!v) return { status: 404, body: { status: 404, message: 'Venta no encontrada: ' + id } };
+      if (v.estado === 'ANULADA') return { status: 409, body: { status: 409, error: 'Conflict', message: 'La venta ' + id + ' ya está anulada', path: '/api/v1/ventas/' + id + '/anular' } };
+      v.detalles.forEach(function (d) {
+        oracle.filter(function (p) { return p.id === d.productoId; })[0].stock += d.cantidad;
+      });
+      v.estado = 'ANULADA';
+      return { status: 200, body: v };
+    }
+
+    function registrarVenta() {
+      errorForm = null;
+      if (!formularioValido()) {
+        intentoEnvio = true;
+        lineas.forEach(function (l) { l.tocada = true; });
+        registrar('Registrar: formulario inválido → markAllAsTouched(), ninguna petición.', 'nada');
+        leccion('La validación del cliente corta ANTES del HTTP. Fíjate en que el aviso de stock no impide enviar: solo las reglas del formulario.');
+        pintarTodo();
+        return;
+      }
+      var req = { detalles: lineas.map(function (l) { return { productoId: l.valor.id, cantidad: cantidadNum(l) }; }) };
+      var r = backendCrear(req);
+      if (r.status === 409) {
+        errorForm = r.body.message;
+        cambiados = [];
+        registrar('POST /api/v1/ventas ' + JSON.stringify(req) + ' · 409 ' + JSON.stringify({ message: r.body.message }), 'mal');
+        leccion('ROLLBACK: el stock de la derecha no cambió (tampoco el de las líneas que sí alcanzaban). Y el formulario sigue intacto: corrige la cantidad y vuelve a registrar.');
+        pintarTodo(); pintarStock();
+        return;
+      }
+      cambiados = req.detalles.map(function (d) { return d.productoId; });
+      registrar('POST /api/v1/ventas ' + JSON.stringify(req) + ' · 201 {"id":' + r.body.id + ',"estado":"REGISTRADA","total":' + r.body.total + ',...}');
+      registrar('GET /api/v1/ventas/' + r.body.id + ' · 200');
+      pantalla = { venta: r.body, ok: 'snackbar: Venta N.º ' + r.body.id + ' registrada.' };
+      leccion('Solo viajaron productoId y cantidad. El precio y el total (' + soles(r.body.total) + ') los calculó el servidor; el stock bajó en la misma transacción. Prueba ahora Anular venta.');
+      pintarPantalla(); pintarStock();
+    }
+
+    function anular(venta, otraPersona) {
+      var r = backendAnular(venta.id);
+      var linea = (otraPersona ? '$ curl -X PATCH ' : 'PATCH ') + '/api/v1/ventas/' + venta.id + '/anular';
+      if (r.status === 200) {
+        cambiados = venta.detalles.map(function (d) { return d.productoId; });
+        registrar(linea + ' · 200 {"id":' + venta.id + ',"estado":"ANULADA",...}');
+        if (otraPersona) {
+          pantalla = { venta: venta, error: null, ok: null };
+          // la pantalla sigue mostrando REGISTRADA: nadie le avisó
+          pantalla.venta = { id: venta.id, estado: 'REGISTRADA', detalles: venta.detalles, total: venta.total, real: venta };
+          leccion('Otra persona anuló la venta por curl y el stock se repuso. Tu pantalla todavía dice REGISTRADA: haz clic en "Anular venta" y mira qué responde el backend.');
+        } else {
+          pantalla = { venta: venta, ok: 'snackbar: Venta N.º ' + venta.id + ' anulada; stock repuesto.' };
+          leccion('Un solo PATCH, sin GET después: venta.set(anulada) usa la respuesta. El stock volvió a su valor y la venta sigue existiendo, ahora ANULADA. Prueba el botón de "otra persona".');
+        }
+      } else {
+        registrar(linea + ' · ' + r.status + ' ' + JSON.stringify({ message: r.body.message }), 'mal');
+        cambiados = [];
+        if (!otraPersona) {
+          registrar('GET /api/v1/ventas/' + venta.id + ' · 200 (cargar() muestra el estado real)');
+          var real = venta.real || venta;
+          pantalla = { venta: real, error: r.body.message };
+          leccion('409: el backend no repone dos veces. La pantalla muestra el message tal cual y recarga la venta para ver su estado real (ANULADA).');
+        } else {
+          leccion('VentaYaAnuladaException extends ConflictException → 409 por el handler global, sin código extra. El stock no cambió.');
+        }
+      }
+      pintarPantalla(); pintarStock();
+    }
+
+    fc.querySelector('[data-agregar]').addEventListener('click', function () {
+      agregarLinea();
+      leccion('detalles.push(crearLinea()): la nueva línea nace con sus validadores y su propio flujo de búsqueda.');
+      pintarTodo('p-' + lineas[lineas.length - 1].clave);
+    });
+    fc.querySelector('[data-registrar]').addEventListener('click', registrarVenta);
+    fc.querySelector('[data-reiniciar]').addEventListener('click', function () { reiniciar(); pintarStock(); pintarPantalla(); });
+
+    reiniciar();
+    pintarStock();
+    pintarPantalla();
+
+    // ---------- Laboratorio B: errores reales ----------
+    var fb = document.querySelector('[data-lab]');
+    var bSalida = {
+      pantalla: document.querySelector('[data-lab-pantalla]'),
+      red: document.querySelector('[data-lab-red]'),
+      leccion: document.querySelector('[data-lab-leccion]')
+    };
+    function terminal(texto) {
+      return '<div class="m-barra" aria-hidden="true">$ terminal</div><div class="m-cuerpo"><pre class="compacto">' + esc(texto) + '</pre></div>';
+    }
+    function spa(titulo, cuerpo) {
+      return '<div class="m-barra" aria-hidden="true">☰ Sistema de Ventas</div><div class="m-cuerpo"><p class="m-titulo">' + esc(titulo) + '</p>' + cuerpo + '</div>';
+    }
+    var LISTA_NOV = '<div class="tabla-scroll"><table><thead><tr><th scope="col">N.º</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col" class="num">Total</th></tr></thead><tbody>' +
+      '<tr><td>4</td><td>25/11/2026 19:30</td><td><span class="m-estado">REGISTRADA</span></td><td class="num">S/ 58.80</td></tr>' +
+      '<tr><td>3</td><td>18/11/2026 11:05</td><td><span class="m-estado anulada">ANULADA</span></td><td class="num">S/ 37.80</td></tr>' +
+      '<tr><td>2</td><td>10/11/2026 17:40</td><td><span class="m-estado">REGISTRADA</span></td><td class="num">S/ 91.20</td></tr>' +
+      '<tr><td>1</td><td>03/11/2026 09:15</td><td><span class="m-estado">REGISTRADA</span></td><td class="num">S/ 22.80</td></tr></tbody></table></div>';
+
+    var CASOS = {
+      '405antes': {
+        vista: terminal("$ curl -s -X POST http://localhost:8080/api/v1/ventas/7/anular\n{\"timestamp\":\"2026-12-07T22:30:02.620Z\",\"status\":405,\"error\":\"Method Not Allowed\",\"trace\":\"org.springframework.web.HttpRequestMethodNotSupportedException: Request method 'POST' is not supported\\n\\tat org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping.handleNoMatch(RequestMappingInfoHandlerMapping.java:260)\\n\\tat ... (≈50 líneas) ...\\n\\tat pe.edu.upeu.sales.filter.CorrelationIdFilter.doFilterInternal(CorrelationIdFilter.java:36)\\n\\tat ...\",\"message\":\"Method 'POST' is not supported.\",\"path\":\"/api/v1/ventas/7/anular\"}"),
+        red: [{ clase: 'mal', texto: 'POST /api/v1/ventas/7/anular · 405 (con "trace")' }],
+        leccion: 'Ninguna @ExceptionHandler atrapaba HttpRequestMethodNotSupportedException: respondía el /error de Spring Boot, y DevTools incluye el stack trace en desarrollo. Hasta CorrelationIdFilter, una clase propia, viaja al cliente.'
+      },
+      '405despues': {
+        vista: terminal("$ curl -s -i -X POST http://localhost:8080/api/v1/ventas/7/anular\nHTTP/1.1 405\nAllow: PATCH\n...\n{\"timestamp\":\"2026-12-07T22:31:19.336359Z\",\"status\":405,\"error\":\"Method Not Allowed\",\"message\":\"El método POST no está permitido en esta ruta; usa PATCH\",\"path\":\"/api/v1/ventas/7/anular\"}"),
+        red: [{ clase: 'mal', texto: 'POST /api/v1/ventas/7/anular · 405 {"message":"El método POST no está permitido en esta ruta; usa PATCH"}' }],
+        leccion: 'El handler nuevo arma el cuerpo habitual y la cabecera Allow con ex.getSupportedHttpMethods(). La prueba anular_conPost_devuelve405SinStackTrace verifica jsonPath("$.trace").doesNotExist().'
+      },
+      anularOtraVez: {
+        vista: terminal("$ curl -s -X PATCH http://localhost:8080/api/v1/ventas/7/anular\n{\"id\":7,...,\"estado\":\"ANULADA\",\"total\":37.7,...}\n\n$ curl -s -X PATCH http://localhost:8080/api/v1/ventas/7/anular\n{\"timestamp\":\"2026-12-07T22:31:19.273779Z\",\"status\":409,\"error\":\"Conflict\",\"message\":\"La venta 7 ya está anulada\",\"path\":\"/api/v1/ventas/7/anular\"}\n\n(log) WARN ...ExceptionHandlerExceptionResolver - Resolved [pe.edu.upeu.sales.exception.VentaYaAnuladaException: La venta 7 ya está anulada]"),
+        red: [{ clase: 'ok', texto: 'PATCH /api/v1/ventas/7/anular · 200' }, { clase: 'mal', texto: 'PATCH /api/v1/ventas/7/anular · 409' }],
+        leccion: 'Sin esta regla, la segunda anulación repondría el stock otra vez (Agua 120 → 122). VentaYaAnuladaException hereda de ConflictException: 409 sin handler nuevo. La venta 3 de ejemplo responde lo mismo.'
+      },
+      anular99: {
+        vista: terminal("$ curl -s -X PATCH http://localhost:8080/api/v1/ventas/99/anular\n{\"timestamp\":\"2026-12-07T22:31:19.309959Z\",\"status\":404,\"error\":\"Not Found\",\"message\":\"Venta no encontrada: 99\",\"path\":\"/api/v1/ventas/99/anular\"}\n\n$ curl -s -X PATCH http://localhost:8080/api/v1/ventas/abc/anular\n{\"timestamp\":\"2026-12-07T22:31:19.323854Z\",\"status\":400,\"error\":\"Bad Request\",\"message\":\"El parámetro 'id' tiene un valor inválido: abc\",\"path\":\"/api/v1/ventas/abc/anular\"}"),
+        red: [{ clase: 'mal', texto: 'PATCH /api/v1/ventas/99/anular · 404' }, { clase: 'mal', texto: 'PATCH /api/v1/ventas/abc/anular · 400' }],
+        leccion: 'Los handlers de las semanas 2 y 5 ya cubren estos casos: ResourceNotFoundException → 404 y MethodArgumentTypeMismatchException → 400. El endpoint nuevo los hereda gratis.'
+      },
+      minLength: {
+        vista: spa('Nueva venta', '<p>(sin líneas)</p><p><strong>Total S/ 0.00</strong> · [Registrar venta]</p><p class="m-ok">form.valid === true 😬</p>'),
+        red: [{ clase: 'mal', texto: 'POST /api/v1/ventas {"detalles":[]} · 400 {"errores":{"detalles":"La venta debe tener al menos un detalle"}}' }],
+        leccion: 'Validators.minLength(1)([]) devuelve null: minLength no valida valores vacíos, y [] es vacío para Angular. Con la mutación, la prueba "sin líneas pide al menos un producto" falla: expected \'Nueva ventaLa fecha, el número y el e…\' to contain \'Agrega al menos un producto a la vent…\'.'
+      },
+      required: {
+        vista: spa('Nueva venta', '<p>(sin líneas)</p><p class="m-alerta">Agrega al menos un producto a la venta.</p><p><strong>Total S/ 0.00</strong></p>'),
+        red: [{ clase: 'nada', texto: 'Registrar: formulario inválido, ninguna petición.' }],
+        leccion: 'Validators.required([]) devuelve { required: true }. El mensaje aparece al quitar la última línea porque quitarLinea() hace detalles.markAsTouched().'
+      },
+      fechaNativa: {
+        vista: spa('Ventas', '<p>Rango de fechas: <code>1/11/2026 – 30/11/2026</code></p><p class="m-alerta">"30/11/2026" no es una fecha para Date.parse → error matDatepickerParse. "1/11/2026" se leyó como 11 de enero.</p><p>(la tabla no cambia)</p>'),
+        red: [{ clase: 'nada', texto: 'Ninguna petición: filtros.valid es false y el filter() no deja pasar la consulta.' }],
+        leccion: 'NativeDateAdapter MUESTRA según el locale pero LEE con Date.parse, que usa el formato de EE. UU. (mes/día/año).'
+      },
+      fechaNativaUS: {
+        vista: spa('Ventas', '<p>Rango de fechas: <code>11/1/2026 – 11/30/2026</code></p>' + LISTA_NOV),
+        red: [{ clase: 'ok', texto: 'GET /api/v1/ventas?desde=2026-11-01&hasta=2026-11-30 · 200' }],
+        leccion: 'Con el adaptador nativo hay que escribir a la estadounidense para que funcione. Ningún usuario en Perú lo haría.'
+      },
+      fechaEs: {
+        vista: spa('Ventas', '<p>Rango de fechas: <code>1/11/2026 – 30/11/2026</code> · calendario "DIC. 2026", "D L M M J V S"</p>' + LISTA_NOV),
+        red: [{ clase: 'ok', texto: 'GET /api/v1/ventas?desde=2026-11-01&hasta=2026-11-30 · 200' }],
+        leccion: 'FechaAdapter lee d/M/yyyy (31/02/2026 → inválida) y MAT_DATE_LOCALE = es-PE pinta el calendario en español. Con este adaptador, "11/1/2026 – 11/30/2026" ya no consulta: el mes 30 no existe.'
+      },
+      iso: {
+        vista: terminal("> const f = new Date(2026, 10, 1, 23, 30)   // 1 de noviembre, 23:30 en Lima (UTC-5)\n> f.toISOString().slice(0, 10)\n'2026-11-02'      ← un día de más\n> aFechaIso(f)\n'2026-11-01'"),
+        red: [{ clase: 'mal', texto: 'con toISOString: GET /api/v1/ventas?desde=2026-11-02 ...' }, { clase: 'ok', texto: 'con aFechaIso:   GET /api/v1/ventas?desde=2026-11-01 ...' }],
+        leccion: 'toISOString() convierte a UTC. aFechaIso usa getFullYear, getMonth y getDate locales. El spec de la lista lo prueba: "el rango de fechas viaja como yyyy-MM-dd (fecha local, sin pasar a UTC)".'
+      },
+      lista409bug: {
+        vista: spa('Ventas', '<p>(la alerta aparece un instante y se borra)</p><p>8 · 07/12/2026 · <span class="m-estado anulada">ANULADA</span></p>'),
+        red: [{ clase: 'mal', texto: 'PATCH /api/v1/ventas/8/anular · 409' }, { clase: 'ok', texto: 'GET /api/v1/ventas · 200' }],
+        leccion: 'error.set(mensaje) y después recargar.next(): el tap de la recarga hace error.set(null) al empezar. El test "un 409 (ya anulada por otra persona) muestra el mensaje del backend y refresca" falló porque .alerta-error no existía.'
+      },
+      lista409ok: {
+        vista: spa('Ventas', '<p class="m-alerta">La venta 8 ya está anulada</p><p>8 · 07/12/2026 · <span class="m-estado anulada">ANULADA</span> (solo ver)</p>'),
+        red: [{ clase: 'mal', texto: 'PATCH /api/v1/ventas/8/anular · 409' }, { clase: 'ok', texto: 'GET /api/v1/ventas · 200' }],
+        leccion: 'Primero this.cargar() y después this.error.set(...): el error queda visible y la lista muestra el estado real de la venta.'
+      },
+      budget: {
+        vista: terminal("main-DK5L72TV.js | main | 499.54 kB | 122.36 kB\n                 | Initial total | 508.15 kB | 123.77 kB\n▲ [WARNING] bundle initial exceeded maximum budget. Budget 500.00 kB was not met by 8.15 kB with a total of 508.15 kB.\n\n$ npx ng build --stats-json   (inputs de main, semana 8 → 9)\n+11503 B @angular/common/fesm2022/_common_module-chunk.mjs   ← formateador del DatePipe\n -3291 B @angular/router/..._router_module-chunk.mjs        ← sin RouterLinkActive\n +1476 B cdk/_a11y-module-chunk\n  +934 B cdk/_focus-monitor-chunk\n  +646 B app.routes.ts"),
+        red: [{ clase: 'nada', texto: 'Decisión: maximumWarning 500kB → 550kB (el error sigue en 1MB), justificado en el README. Transferido ≈124 kB.' }],
+        leccion: 'El aviso anunciado en la semana 8. Antes de subir el límite se diagnostica: el aumento es código compartido (DatePipe) que esbuild deja en main, no un import mal puesto.'
+      }
+    };
+
+    function simular() {
+      var r = CASOS[fb.caso.value];
+      bSalida.pantalla.innerHTML = r.vista;
+      bSalida.red.innerHTML = '';
+      r.red.forEach(function (x) { bSalida.red.appendChild(Curso.el('li', { class: x.clase, texto: x.texto })); });
+      bSalida.leccion.textContent = '💡 ' + r.leccion;
+    }
+    fb.addEventListener('change', simular);
+    simular();
+
+    // ---------- Quiz ----------
+    Curso.quiz(document.querySelector('[data-quiz]'), {
+      semana: SEMANA,
+      preguntas: [
+        { texto: '¿Qué viaja en el <code>POST /api/v1/ventas</code> que envía <code>VentaForm</code>?',
+          opciones: ['Las líneas con producto, cantidad, precio y subtotal, y el total', 'Solo <code>productoId</code> y <code>cantidad</code> de cada línea', 'El <code>FormArray</code> serializado tal cual', 'La fecha y el número de venta, más las líneas'], correcta: 1,
+          explicacion: 'Precio, subtotales, total, fecha, número y estado los pone el servidor con el precio vigente. Si los mandara el cliente, cualquiera podría comprar a S/ 0.01 con <code>curl</code>.' },
+        { texto: 'El <code>FormArray</code> tiene <code>Validators.minLength(1)</code> y el usuario quita todas las líneas. ¿Qué pasa?',
+          opciones: ['El formulario queda inválido con <code>{ minlength: ... }</code>', 'El formulario queda <strong>válido</strong>: <code>minLength</code> no valida valores vacíos y <code>[]</code> es vacío', 'Angular lanza un error en la consola', 'El botón Registrar se deshabilita solo'], correcta: 1,
+          explicacion: '<code>Validators.minLength(1)([])</code> devuelve <code>null</code>. Para exigir al menos una línea se usa <code>Validators.required</code>, que sí devuelve <code>{ required: true }</code>.' },
+        { texto: 'Detergente tiene 25 en stock según la búsqueda y piden 26. ¿Qué hace la SPA de la rama?',
+          opciones: ['Deshabilita Registrar hasta que bajen la cantidad', 'Muestra el aviso "Solo hay 25 en stock." pero deja enviar; el backend decide con un 409 si no alcanza', 'Cambia la cantidad a 25 automáticamente', 'Quita la línea'], correcta: 1,
+          explicacion: 'El 25 es una foto de la búsqueda y puede haber cambiado. La verdad está en la transacción del <code>POST</code>: si no alcanza, 409 con ROLLBACK, y el formulario conserva lo ingresado.' },
+        { texto: '¿Por qué anular es <code>PATCH /api/v1/ventas/{id}/anular</code> y no <code>DELETE /api/v1/ventas/{id}</code>?',
+          opciones: ['Porque el navegador no permite <code>DELETE</code> con CORS', 'Porque la venta no se borra: cambia de estado a ANULADA, queda como historial y se repone el stock', 'Porque <code>PATCH</code> es más rápido', 'Porque <code>DELETE</code> no puede devolver 409'], correcta: 1,
+          explicacion: 'Es un cambio parcial del recurso (el estado). La fila sigue en <code>VENTAS</code> y el reporte la excluye porque filtra <code>REGISTRADA</code>. Anularla otra vez responde <code>409 "La venta N ya está anulada"</code>.' },
+        { texto: 'En la lista escribes <code>1/11/2026</code> – <code>30/11/2026</code> y con <code>provideNativeDateAdapter()</code> no sale ninguna petición. ¿Por qué?',
+          opciones: ['Porque falta <code>debounceTime</code>', 'Porque el adaptador nativo lee con <code>Date.parse</code> (mes/día/año): 30/11/2026 es inválida y el filtro queda inválido', 'Porque el backend no acepta noviembre', 'Porque <code>mat-date-range-input</code> solo funciona con el calendario'], correcta: 1,
+          explicacion: 'Muestra según el locale pero lee al estilo de EE. UU. <code>FechaAdapter</code> lee día/mes/año y <code>aFechaIso</code> envía <code>2026-11-01</code> con la fecha local.' }
+      ]
+    });
+  })();
+  </script>
+</body>
+</html>
