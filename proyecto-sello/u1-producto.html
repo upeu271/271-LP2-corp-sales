@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{CURSO}} - Producto de Unidad 1 · LP2 · Sistema de Ventas</title>
+  <title>Lenguaje de Programación II - Producto de Unidad 1 · LP2 · Sistema de Ventas</title>
   <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
   <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
   <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
@@ -37,11 +37,11 @@
   <main id="principal" class="contenedor">
     <div class="semana-barra" data-semana-barra hidden></div>
     <article class="markdown">
-      <h1>{{CURSO}} - Producto de Unidad 1</h1>
-<p><strong>Plantilla-ejemplo del producto.</strong> La estructura es exigible; el contenido se adapta al dominio del equipo.</p>
+      <h1>Lenguaje de Programación II - Producto de Unidad 1</h1>
+<p><strong>Plantilla-ejemplo del producto.</strong> La estructura es exigible; el contenido se adapta al dominio del equipo. El ejemplo es el Sistema de Ventas del curso.</p>
 <h2>Producto</h2>
-<p><strong>{{PRODUCTO_UNIDAD_1}}</strong></p>
-<p>{{DESCRIPCION_DEL_PRODUCTO_U1}}</p>
+<p><strong>Backend REST empresarial con ORM, CRUD, objetos relacionados, operación cabecera–detalle, consultas, reportes, CORS, logs y pruebas.</strong></p>
+<p><code>sales-backend</code>: una aplicación Spring Boot 4 (Java 21) conectada a Oracle mediante JPA, organizada por capas (controlador, servicio, repositorio, entidad) y en módulos de Spring Modulith (<code>catalogo</code>, <code>ventas</code>, <code>exception</code>, <code>filter</code>). Expone el catálogo de categorías y productos y el registro atómico de ventas con su detalle, con consultas, reportes, CORS para la futura SPA, logs con <code>X-Trace-ID</code> y pruebas automáticas. Se evalúa en la <a href="/271-LP2-corp-sales/curso/sesiones/semana-06-evaluacion-unidad-1.html">semana 6</a> sobre la rama <code>semana-05</code>.</p>
 <h2>1. Componentes del producto</h2>
 <p><strong>Tabla 1. Componentes mínimos</strong></p>
 <table>
@@ -54,18 +54,70 @@
 </thead>
 <tbody>
 <tr>
-<td>{{COMPONENTE}}</td>
-<td>{{ROL}}</td>
-<td>{{S}}</td>
+<td>Proyecto <code>sales-backend</code> con perfiles por ambiente, Oracle en <code>compose-dev.yml</code>, JPA con <code>ddl-auto: validate</code> y <code>/actuator/health</code></td>
+<td>Base ejecutable y reproducible conectada a la base de datos</td>
+<td>S1 · <code>semana-01</code></td>
+</tr>
+<tr>
+<td>Recursos <code>/api/v1/categorias</code> y <code>/api/v1/productos</code> con DTO y contrato OpenAPI (Swagger UI)</td>
+<td>Recurso REST inicial, contrato y versionado de la API</td>
+<td>S1 · <code>semana-01</code></td>
+</tr>
+<tr>
+<td>CRUD de <code>Producto</code> con MapStruct, Bean Validation, <code>GlobalExceptionHandler</code> y formato de error uniforme</td>
+<td>CRUD REST completo con validaciones y excepciones</td>
+<td>S2 · <code>semana-02</code></td>
+</tr>
+<tr>
+<td>Filtro <code>X-Trace-ID</code> en las peticiones y en los logs</td>
+<td>Trazabilidad de cada petición</td>
+<td>S2 · <code>semana-02</code></td>
+</tr>
+<tr>
+<td>Relación <code>@ManyToOne</code> <code>Producto → Categoria</code>, CRUD de categorías, 404 por referencia inválida, 409 por integridad, consulta sin N+1</td>
+<td>Objetos relacionados y reglas de asociación</td>
+<td>S3 · <code>semana-03</code></td>
+</tr>
+<tr>
+<td>Módulo <code>ventas</code>: <code>POST /api/v1/ventas</code> con <code>Venta 1—* DetalleVenta</code>, cálculo de subtotales y total, descuento de stock, estado y <em>rollback</em> (<code>VentaRollbackTest</code>)</td>
+<td>Operación cabecera–detalle atómica</td>
+<td>S4 · <code>semana-04</code></td>
+</tr>
+<tr>
+<td>Búsqueda y filtros de productos, stock bajo con JPQL, ventas por fecha y estado, reporte y top de productos con agregaciones en Oracle, 400 claros</td>
+<td>Consultas, filtros, ordenamiento, agregaciones y reportes</td>
+<td>S5 · <code>semana-05</code></td>
+</tr>
+<tr>
+<td>Configuración CORS para <code>http://localhost:4200</code></td>
+<td>Integración con la futura SPA</td>
+<td>S5 · <code>semana-05</code></td>
+</tr>
+<tr>
+<td>Pruebas <code>@WebMvcTest</code>, de servicio y <code>ModularityTests</code> con <code>./mvnw clean verify</code></td>
+<td>Pruebas de API y de fronteras entre módulos</td>
+<td>S1–S5</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Figura 1. Producto de la unidad completo</strong></p>
 <div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart TB
-    A["{{COMPONENTE}}"] --&gt; B["{{COMPONENTE}}"]
+    CLI["Cliente HTTP&lt;br/&gt;curl · Swagger UI · futura SPA"] --&gt;|"JSON + X-Trace-ID"| CORS["CorsConfig + filtro X-Trace-ID"]
+    CORS --&gt; CC["catalogo&lt;br/&gt;CategoriaController · ProductoController"]
+    CORS --&gt; VC["ventas&lt;br/&gt;VentaController (registro, consultas, reporte)"]
+    CC --&gt; CS["CategoriaService · ProductoService&lt;br/&gt;validaciones y reglas"]
+    VC --&gt; VS["VentaService&lt;br/&gt;@Transactional: commit o rollback"]
+    VS --&gt;|"API pública del catálogo"| CS
+    CS --&gt; CR["Repositorios JPA&lt;br/&gt;Categoria · Producto"]
+    VS --&gt; VR["VentaRepository&lt;br/&gt;Venta 1—* DetalleVenta"]
+    CR --&gt; DB[("Oracle 23 Free")]
+    VR --&gt; DB
+    GEH["GlobalExceptionHandler&lt;br/&gt;400 · 404 · 409 uniformes"] -.-&gt; CC
+    GEH -.-&gt; VC
+    OAS["OpenAPI / Swagger UI"] -.-&gt; CC
+    OAS -.-&gt; VC
 </code></pre></div></div>
 <h2>2. Rúbrica de evaluación</h2>
-<!-- Los criterios se copian carácter por carácter del sílabo; toda desviación se justifica en prosa. -->
 <p><strong>Tabla 2. Rúbrica de evaluación</strong></p>
 <table>
 <thead>
@@ -82,58 +134,70 @@
 </thead>
 <tbody>
 <tr>
-<td>1. {{CRITERIO_LITERAL_1}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>1. Crea y configura el proyecto backend con ORM, conexión a la base de datos, recurso REST inicial, DTO y documentación OpenAPI.</td>
+<td align="right">16</td>
+<td>CE023-N2 (parcial)</td>
+<td><code>sales-backend</code> arranca con un solo comando, conectado a Oracle con <code>validate</code>; <code>/actuator/health</code> en <code>UP</code>; recursos versionados que devuelven DTO; contrato OpenAPI completo y verificable en Swagger UI.</td>
+<td>Arranca y se conecta; recursos con DTO, pero la documentación OpenAPI está incompleta.</td>
+<td>Arranca, pero la conexión depende de pasos manuales no documentados o los recursos devuelven entidades.</td>
+<td>No presenta un backend ejecutable conectado a la base.</td>
 <td align="right"></td>
 </tr>
 <tr>
-<td>2. {{CRITERIO_LITERAL_2}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>2. Implementa un CRUD REST completo mediante entidades, repositorios, servicios y controladores; aplica transversalmente validaciones, excepciones, logs y pruebas.</td>
+<td align="right">16</td>
+<td>CE023-N2 (parcial)</td>
+<td>CRUD de <code>Producto</code> por capas con los códigos 200, 201, 204, 400 y 404; errores con formato uniforme y sin trazas de Java; <code>X-Trace-ID</code> en los logs; pruebas en verde.</td>
+<td>CRUD completo por capas, con alguna validación, código de error o prueba faltante.</td>
+<td>CRUD parcial, con lógica en el controlador o errores 500 sin manejar.</td>
+<td>Solo lectura o sin separación por capas.</td>
 <td align="right"></td>
 </tr>
 <tr>
-<td>3. {{CRITERIO_LITERAL_3}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>3. Gestiona objetos relacionados mediante ORM, DTO y reglas de asociación.</td>
+<td align="right">16</td>
+<td>CE023-N2 (parcial)</td>
+<td><code>Producto</code> pertenece a <code>Categoria</code>; DTO con la categoría anidada y sin ciclos; 404 por categoría inexistente y 409 al eliminar una categoría con productos o repetir un nombre; listado sin N+1.</td>
+<td>Asociación correcta, con una regla de integridad o el N+1 sin resolver.</td>
+<td>Asociación presente, pero sin validar referencias o con respuestas circulares.</td>
+<td>No implementa objetos relacionados.</td>
 <td align="right"></td>
 </tr>
 <tr>
-<td>4. {{CRITERIO_LITERAL_4}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>4. Implementa una operación cabecera–detalle con registro atómico, cálculos, estados, consistencia, commit y rollback.</td>
+<td align="right">16</td>
+<td>CE023-N2 (parcial)</td>
+<td><code>POST /api/v1/ventas</code> calcula subtotales y total, descuenta stock y asigna estado en una transacción; el 409 por stock insuficiente deja el stock intacto y se demuestra con prueba automática y en Oracle.</td>
+<td>Operación completa; el <em>rollback</em> funciona, pero no se demuestra con prueba automática.</td>
+<td>Registra la venta, pero sin atomicidad comprobada o con cálculos inconsistentes.</td>
+<td>No implementa la operación cabecera–detalle.</td>
 <td align="right"></td>
 </tr>
 <tr>
-<td>5. Sustentación</td>
-<td align="right">{{PESO}}</td>
+<td>5. Implementa consultas, filtros, ordenamiento, agregaciones, reportes y configuración CORS para el futuro frontend, sin paginación.</td>
+<td align="right">16</td>
+<td>CE023-N2 (parcial)</td>
+<td>Filtros combinables, ordenamiento validado, reporte y ranking calculados en Oracle con proyecciones a <code>record</code>; 400 claros ante parámetros inválidos; CORS permite el origen de la SPA y rechaza otros.</td>
+<td>Consultas y reporte correctos, con un detalle menor (orden, validación o CORS).</td>
+<td>Agregaciones calculadas en Java sobre todas las filas, o CORS abierto a cualquier origen.</td>
+<td>Sin consultas filtradas ni reportes, o sin CORS.</td>
+<td align="right"></td>
+</tr>
+<tr>
+<td>6. Sustentación</td>
+<td align="right">20</td>
 <td>CG</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>Demuestra y explica su aporte individual en vivo, con lenguaje técnico preciso, y responde con argumentos y con su código abierto.</td>
+<td>Sustenta con solvencia, con detalles menores de claridad, orden o precisión.</td>
+<td>Sustenta con dificultad; duda en partes centrales de su propio código.</td>
+<td>No sustenta ni demuestra su aporte individual.</td>
 <td align="right"></td>
 </tr>
 </tbody>
 </table>
 <p>Nota final = suma de (<code>Peso</code> / 100 × <code>Puntos de la calificación obtenida</code>) = ____ / 20.</p>
+<p><code>CE023-N2 (parcial)</code> = porción de backend REST del Nivel 2 de la competencia Programación; la porción de SPA y seguridad se evidencia en la Unidad 2. <code>CG</code> = Competencia General (innovación y solución de problemas).</p>
+<p>Esta rúbrica califica el <strong>producto acumulado</strong> (rama <code>semana-05</code> más el trabajo del equipo) por los criterios del sílabo. En la semana 6, la calificación del 20 % se registra con la rúbrica de la <a href="/271-LP2-corp-sales/curso/sesiones/semana-06-evaluacion-unidad-1.html#-r%C3%BAbrica">guía de la semana 6</a>, que aplica estos mismos criterios al caso práctico de la evaluación; allí está la correspondencia criterio por criterio.</p>
 <p><strong>Tabla 3. Subaspectos de la sustentación</strong></p>
 <table>
 <thead>
@@ -160,7 +224,7 @@
 <td>Topics académicos, organización y commits (<a href="/271-LP2-corp-sales/proyecto-sello/">guía</a>).</td>
 </tr>
 <tr>
-<td>5. MkDocs o equivalente</td>
+<td>5. Sitio del curso / documentación publicada (Jekyll en GitHub Pages) o equivalente</td>
 <td>Documentación publicada, navegable y alineada.</td>
 </tr>
 <tr>
@@ -170,7 +234,55 @@
 </tbody>
 </table>
 <h2>3. Trazabilidad</h2>
-<p>{{TRAZABILIDAD_CON_SILABO_Y_MALLA}}</p>
+<table>
+<thead>
+<tr>
+<th>Criterio del sílabo (Unidad 1)</th>
+<th>Semanas</th>
+<th>Ramas</th>
+<th>Guías</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Proyecto backend, ORM, conexión, recurso REST inicial, DTO y OpenAPI</td>
+<td>S1</td>
+<td><code>semana-01</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-01-arquitectura-backend-rest.html">Semana 1</a></td>
+</tr>
+<tr>
+<td>2. CRUD REST completo con validaciones, excepciones, logs y pruebas</td>
+<td>S2 (y transversal S1–S5)</td>
+<td><code>semana-02</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-02-crud-rest-producto.html">Semana 2</a></td>
+</tr>
+<tr>
+<td>3. Objetos relacionados con ORM, DTO y reglas de asociación</td>
+<td>S3</td>
+<td><code>semana-03</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-03-objetos-relacionados.html">Semana 3</a></td>
+</tr>
+<tr>
+<td>4. Operación cabecera–detalle atómica con commit y rollback</td>
+<td>S4</td>
+<td><code>semana-04</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-04-venta-cabecera-detalle.html">Semana 4</a></td>
+</tr>
+<tr>
+<td>5. Consultas, filtros, ordenamiento, agregaciones, reportes y CORS</td>
+<td>S5</td>
+<td><code>semana-05</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-05-consultas-reportes-cors.html">Semana 5</a></td>
+</tr>
+<tr>
+<td>6. Sustentación (sílabo, sesión 6, actividad 2)</td>
+<td>S6</td>
+<td><code>semana-06</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-06-evaluacion-unidad-1.html">Semana 6</a></td>
+</tr>
+</tbody>
+</table>
+<p>Los criterios 1 a 5 son literales del <a href="/271-LP2-corp-sales/silabo_lp2_2026_2.html">sílabo</a> (Unidad 1, criterios de evaluación del producto); el criterio 6 corresponde a &quot;Presentar y sustentar el Backend REST empresarial&quot; de la sesión 6. Con la malla curricular, los criterios 1 a 5 aportan a <strong>CE023 · Programación</strong> y el criterio 6 a la <strong>Competencia General</strong> (<a href="/271-LP2-corp-sales/proyecto-sello/matriz-competencias.html">matriz de competencias</a>).</p>
 
     </article>
     <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>

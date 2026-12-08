@@ -38,7 +38,7 @@
     <div class="semana-barra" data-semana-barra hidden></div>
     <article class="markdown">
       <h1>Matriz de Competencias</h1>
-<p>Trazabilidad <code>Competencia → Nivel → Sesión → Criterio de rúbrica → Peso → Umbral → Última medición</code>. No reemplaza las rúbricas.</p>
+<p>Trazabilidad <code>Competencia → Nivel → Sesión → Criterio de rúbrica → Peso → Umbral → Última medición</code>. No reemplaza las rúbricas de <a href="/271-LP2-corp-sales/proyecto-sello/u1-producto.html">U1</a>, <a href="/271-LP2-corp-sales/proyecto-sello/u2-producto.html">U2</a> y <a href="/271-LP2-corp-sales/proyecto-sello/u3-producto.html">U3</a>, ni las de las guías de evaluación.</p>
 <h2>1. Competencias evaluadas</h2>
 <table>
 <thead>
@@ -50,20 +50,62 @@
 </thead>
 <tbody>
 <tr>
-<td>{{CE}}</td>
-<td>Malla curricular</td>
-<td>Técnica del curso.</td>
+<td><strong>CE023 · Programación</strong>, Nivel 2. <em>Gestiona y desarrolla software de manera eficiente y efectiva, basándose en estándares internacionales de calidad a fin de lograr el control y aseguramiento de la calidad según el contexto de la organización.</em></td>
+<td>Malla curricular 2024 (línea Ingeniería de Software); texto literal del <a href="/271-LP2-corp-sales/silabo_lp2_2026_2.html">sílabo</a>, sección III, competencia específica, dimensión Programación</td>
+<td>Técnica del curso. Se evidencia con los criterios técnicos de los productos de unidad (70 %), las sesiones (10 %) y la evaluación final individual (10 %).</td>
 </tr>
 <tr>
-<td>Competencia General</td>
-<td>Sílabo, sección III</td>
-<td>Transversal (10%).</td>
+<td><strong>Competencia General · Innovación y solución de problemas.</strong> <em>Desarrolla y aplica habilidades de investigación científica y formativa, así como la capacidad de innovar de manera ética y basada en principios bíblico-cristianos, para contribuir al avance del conocimiento y la solución de problemas en la sociedad.</em></td>
+<td>Sílabo, secciones III y VIII</td>
+<td>Transversal (10 %).</td>
 </tr>
 </tbody>
 </table>
-<!-- Si el curso aporta a 2 o más competencias, cada una se califica con criterio propio. -->
-<h2>2. Matriz consolidada</h2>
-<p><strong>Tabla 1. {{CE}}</strong></p>
+<h2>2. Matriz por competencia, dimensión y evidencia</h2>
+<table>
+<thead>
+<tr>
+<th>Competencia / dimensión</th>
+<th>Criterios del sílabo</th>
+<th>Semanas</th>
+<th>Evidencias</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CE023 · Programación: backend REST</td>
+<td>U1, criterios 1 a 5</td>
+<td>S1–S5, evaluación en S6</td>
+<td>Rama <code>semana-05</code>, caso práctico <code>clientes</code> de la <a href="/271-LP2-corp-sales/curso/sesiones/semana-06-evaluacion-unidad-1.html">guía S6</a>, <code>./mvnw clean verify</code>, contrato OpenAPI, <code>EVIDENCIAS-semana-0N.md</code>.</td>
+</tr>
+<tr>
+<td>CE023 · Programación: SPA y seguridad</td>
+<td>U2, criterios 1 a 5</td>
+<td>S7–S11, evaluación en S12</td>
+<td>Rama <code>semana-11</code>, caso práctico de gestión de usuarios de la <a href="/271-LP2-corp-sales/curso/sesiones/semana-12-evaluacion-unidad-2.html">guía S12</a>, pruebas del backend y de la SPA, capturas de Network.</td>
+</tr>
+<tr>
+<td>CE023 · Programación: integración, optimización y estabilización</td>
+<td>U3, criterios 1 a 4</td>
+<td>S13–S14, evaluación en S15</td>
+<td>Rama <code>semana-14</code>, caso práctico de caché del catálogo de la <a href="/271-LP2-corp-sales/curso/sesiones/semana-15-evaluacion-unidad-3.html">guía S15</a>, mediciones, <code>./smoke.sh</code>, E2E, CI y <code>CHANGELOG.md</code>.</td>
+</tr>
+<tr>
+<td>CE023 · Programación: dominio individual del sistema</td>
+<td>Evaluación final individual teórico-práctica</td>
+<td>S16</td>
+<td>Cambio en vivo sorteado y preguntas técnicas de la <a href="/271-LP2-corp-sales/curso/sesiones/semana-16-evaluacion-final.html">guía S16</a>.</td>
+</tr>
+<tr>
+<td>Competencia General · Innovación y solución de problemas</td>
+<td>Sustentación de U1 y U2; criterio 4 de U3</td>
+<td>S6, S12, S15 (pendientes en S16)</td>
+<td>Sustentaciones con aporte individual, decisiones técnicas justificadas y medidas, y honestidad sobre lo que no se logró (subaspectos de la sustentación de cada producto).</td>
+</tr>
+</tbody>
+</table>
+<h2>3. Matriz consolidada</h2>
+<p><strong>Tabla 1. CE023 · Programación, Nivel 2</strong></p>
 <table>
 <thead>
 <tr>
@@ -78,27 +120,193 @@
 <tbody>
 <tr>
 <td>U1</td>
-<td>S5</td>
-<td>{{CRITERIO}}</td>
-<td align="right">{{PESO}}</td>
+<td>S6</td>
+<td>1. Crea y configura el proyecto backend con ORM, conexión a la base de datos, recurso REST inicial, DTO y documentación OpenAPI.</td>
+<td align="right">16</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U1</td>
+<td>S6</td>
+<td>2. Implementa un CRUD REST completo mediante entidades, repositorios, servicios y controladores; aplica transversalmente validaciones, excepciones, logs y pruebas.</td>
+<td align="right">16</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U1</td>
+<td>S6</td>
+<td>3. Gestiona objetos relacionados mediante ORM, DTO y reglas de asociación.</td>
+<td align="right">16</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U1</td>
+<td>S6</td>
+<td>4. Implementa una operación cabecera–detalle con registro atómico, cálculos, estados, consistencia, commit y rollback.</td>
+<td align="right">16</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U1</td>
+<td>S6</td>
+<td>5. Implementa consultas, filtros, ordenamiento, agregaciones, reportes y configuración CORS para el futuro frontend, sin paginación.</td>
+<td align="right">16</td>
 <td>≥70% en nivel B o superior</td>
 <td>Pendiente</td>
 </tr>
 <tr>
 <td>U2</td>
 <td>S12</td>
-<td>{{CRITERIO}}</td>
-<td align="right">{{PESO}}</td>
+<td>1. Crea la SPA con proyecto frontend, layout, menú bar, sidebar, encabezado, módulos, componentes, rutas, navegación, servicios HTTP y CRUD de una tabla independiente.</td>
+<td align="right">16</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U2</td>
+<td>S12</td>
+<td>2. Implementa CRUD de tablas dependientes mediante selección de datos relacionados, listas desplegables y validación de dependencias.</td>
+<td align="right">16</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U2</td>
+<td>S12</td>
+<td>3. Implementa formularios transaccionales con cabecera–detalle, cálculos, validaciones, confirmación, consultas y reportes.</td>
+<td align="right">16</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U2</td>
+<td>S12</td>
+<td>4. Protege el backend con usuarios, hash de contraseñas, autenticación JWT, roles, permisos y endpoints protegidos.</td>
+<td align="right">16</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U2</td>
+<td>S12</td>
+<td>5. Implementa login, sesión, almacenamiento y expiración del token, guards, interceptores, menú por permisos, rutas protegidas y manejo de respuestas 401/403.</td>
+<td align="right">16</td>
 <td>≥70% en nivel B o superior</td>
 <td>Pendiente</td>
 </tr>
 <tr>
 <td>U3</td>
 <td>S15</td>
-<td>{{CRITERIO}}</td>
-<td align="right">{{PESO}}</td>
+<td>1. Aplica Lazy Loading, Code Splitting, caché del navegador y Redis cuando corresponda, logging, monitoreo básico y buenas prácticas de despliegue.</td>
+<td align="right">25</td>
 <td>≥70% en nivel B o superior</td>
 <td>Pendiente</td>
+</tr>
+<tr>
+<td>U3</td>
+<td>S15</td>
+<td>2. Implementa paginación en listados de alto volumen e integra funcionalmente los módulos de la aplicación.</td>
+<td align="right">25</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U3</td>
+<td>S15</td>
+<td>3. Incorpora auditoría y ejecuta pruebas end-to-end, corrige errores y estabiliza el sistema.</td>
+<td align="right">25</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U3</td>
+<td>S15</td>
+<td>4. Sustenta exclusivamente el Proyecto Integrador mediante una demostración funcional y defensa técnica.</td>
+<td align="right">25</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U3</td>
+<td>S16</td>
+<td>Evaluación final individual teórico-práctica (criterios técnicos 1 a 6 de la <a href="/271-LP2-corp-sales/curso/sesiones/semana-16-evaluacion-final.html#-r%C3%BAbrica">guía S16</a>)</td>
+<td align="right">95</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Tabla 2. Competencia General · Innovación y solución de problemas</strong></p>
+<table>
+<thead>
+<tr>
+<th>Unidad</th>
+<th>Sesión</th>
+<th>Criterio de rúbrica</th>
+<th align="right">Peso</th>
+<th>Umbral de logro</th>
+<th>Última medición</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U1</td>
+<td>S6</td>
+<td>6. Sustentación</td>
+<td align="right">20</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U2</td>
+<td>S12</td>
+<td>6. Sustentación</td>
+<td align="right">20</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U3</td>
+<td>S15</td>
+<td>4. Sustentación del Proyecto Integrador (defensa técnica y aporte individual)</td>
+<td align="right">25</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+<tr>
+<td>U3</td>
+<td>S16</td>
+<td>7. Comunicación, actitud e integridad (guía S16)</td>
+<td align="right">5</td>
+<td>≥70% en nivel B o superior</td>
+<td>Pendiente</td>
+</tr>
+</tbody>
+</table>
+<p>La columna <strong>Peso</strong> es el peso del criterio dentro de su rúbrica (sobre 100), no en la nota del curso. Los pesos en la nota del curso son los del sílabo: U1 20 % + 5 % de sesiones, U2 20 % + 5 % de sesiones, U3 30 %, evaluación final individual 10 % y Competencia General 10 %. La Competencia General se registra en la semana 15 (fecha del sílabo 2026-2: 20/11/2026) a partir de estas evidencias.</p>
+<h2>4. Umbral de logro</h2>
+<p>Umbral inicial uniforme: <strong>≥70 % de los estudiantes con nivel B (15/20) o superior</strong> en cada criterio. Un criterio bajo el umbral se registra con su acción de mejora para el semestre siguiente.</p>
+<table>
+<thead>
+<tr>
+<th>Semestre medido</th>
+<th>Criterio bajo umbral</th>
+<th>Resultado</th>
+<th>Acción tomada</th>
+<th>Semestre de aplicación</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
 </tr>
 </tbody>
 </table>

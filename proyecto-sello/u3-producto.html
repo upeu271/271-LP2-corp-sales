@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{CURSO}} - Producto de Unidad 3 · LP2 · Sistema de Ventas</title>
+  <title>Lenguaje de Programación II - Producto de Unidad 3 · LP2 · Sistema de Ventas</title>
   <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
   <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
   <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
@@ -37,11 +37,11 @@
   <main id="principal" class="contenedor">
     <div class="semana-barra" data-semana-barra hidden></div>
     <article class="markdown">
-      <h1>{{CURSO}} - Producto de Unidad 3</h1>
-<p><strong>Plantilla-ejemplo del producto.</strong> La estructura es exigible; el contenido se adapta al dominio del equipo.</p>
+      <h1>Lenguaje de Programación II - Producto de Unidad 3</h1>
+<p><strong>Plantilla-ejemplo del producto.</strong> La estructura es exigible; el contenido se adapta al dominio del equipo. El ejemplo es el Sistema de Ventas del curso.</p>
 <h2>Producto</h2>
-<p><strong>{{PRODUCTO_UNIDAD_3}}</strong></p>
-<p>{{DESCRIPCION_DEL_PRODUCTO_U3}}</p>
+<p><strong>Aplicación Full-Stack empresarial integrada, optimizada, monitoreada, estabilizada y preparada para producción, con evidencias y sustentación técnica.</strong></p>
+<p>El Sistema de Ventas completo (<code>sales-backend</code> + <code>sales-frontend</code>) llevado a producción: caché con Redis, perfil <code>prod</code> con logs JSON y Actuator mínimo, imágenes Docker, nginx como única puerta (SPA, caché del navegador y proxy de <code>/api</code>) y <code>deploy/compose.yml</code> que levanta Oracle, Redis, backend y frontend con un solo comando. Se estabiliza con pruebas unitarias, de integración por HTTP real, E2E con Playwright, cobertura con umbral, prueba de humo y CI. Se demuestra y sustenta en la <a href="/271-LP2-corp-sales/curso/sesiones/semana-15-evaluacion-unidad-3.html">semana 15</a> sobre la rama <code>semana-14</code>; las sustentaciones pendientes pasan a la <a href="/271-LP2-corp-sales/curso/sesiones/semana-16-evaluacion-final.html">semana 16</a>.</p>
 <h2>1. Componentes del producto</h2>
 <p><strong>Tabla 1. Componentes mínimos</strong></p>
 <table>
@@ -54,18 +54,77 @@
 </thead>
 <tbody>
 <tr>
-<td>{{COMPONENTE}}</td>
-<td>{{ROL}}</td>
-<td>{{S}}</td>
+<td>Rutas <em>lazy</em> (<code>loadComponent</code>) y bundle inicial reducido de 503 a 344 kB cargando el snackbar con <code>import()</code></td>
+<td>Lazy Loading y Code Splitting</td>
+<td>S7 (rutas <em>lazy</em>) y S13 · <code>semana-13</code></td>
+</tr>
+<tr>
+<td>nginx que sirve la SPA con caché del navegador para los archivos con hash y proxy inverso de <code>/api</code></td>
+<td>Caché del navegador y un solo origen</td>
+<td>S13 · <code>semana-13</code></td>
+</tr>
+<tr>
+<td>Caché con Redis por módulo (<code>@Cacheable</code>/<code>@CacheEvict</code>, TTL propio, JSON del tipo exacto, <code>CacheErrorHandler</code>) con mediciones antes y después</td>
+<td>Caché del servidor cuando corresponde</td>
+<td>S13 · <code>semana-13</code></td>
+</tr>
+<tr>
+<td>Perfil <code>prod</code>: variables de entorno, logs JSON de una línea, Actuator con sondas <code>liveness</code>/<code>readiness</code>, métricas <code>cache.gets</code></td>
+<td>Logging y monitoreo básico</td>
+<td>S13 · <code>semana-13</code></td>
+</tr>
+<tr>
+<td>Dockerfile multi-etapa del backend y del frontend, <code>deploy/compose.yml</code> con <em>healthchecks</em>, secretos del JWT fuera de la imagen y un solo puerto publicado</td>
+<td>Buenas prácticas de despliegue</td>
+<td>S13 · <code>semana-13</code></td>
+</tr>
+<tr>
+<td>Listados de productos (y de usuarios en la evaluación U2) paginados, ordenados y filtrados en el servidor con <code>PaginaResponse</code></td>
+<td>Paginación de listados de alto volumen</td>
+<td>S5 (backend), S8 (SPA)</td>
+</tr>
+<tr>
+<td><code>FlujoVentaIT</code>: el negocio completo con los tres roles (ADMIN crea, VENDEDOR vende, SUPERVISOR reporta y anula)</td>
+<td>Integración funcional de los módulos</td>
+<td>S14 · <code>semana-14</code></td>
+</tr>
+<tr>
+<td>Venta con su vendedor tomado del token (<code>VENTAS.VENDEDOR</code>) y <code>X-Trace-ID</code> en cada log y respuesta de error</td>
+<td>Auditoría: quién hizo qué y trazabilidad de cada petición</td>
+<td>S10 y S2, verificada en S14</td>
+</tr>
+<tr>
+<td><code>*Test</code> y <code>*IT</code> separados, <code>ErroresHttpIT</code>, JaCoCo con umbral 80 % / 55 %, E2E con Playwright y axe-core, <code>deploy/smoke.sh</code>, CI en GitHub Actions, <code>CHANGELOG.md</code> y seis bugs corregidos</td>
+<td>Pruebas end-to-end, corrección de errores y estabilización</td>
+<td>S14 · <code>semana-14</code></td>
 </tr>
 </tbody>
 </table>
 <p><strong>Figura 1. Producto de la unidad completo</strong></p>
 <div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart TB
-    A["{{COMPONENTE}}"] --&gt; B["{{COMPONENTE}}"]
+    U(["Navegador"]) --&gt;|"http://localhost:8088"| NG["nginx (frontend)&lt;br/&gt;SPA con rutas lazy · caché del navegador · proxy /api"]
+    NG --&gt;|"/api (red interna)"| BE["sales-backend · perfil prod&lt;br/&gt;JWT · módulos catalogo, ventas, seguridad"]
+    BE --&gt;|"@Cacheable / @CacheEvict"| RD[("Redis")]
+    BE --&gt;|"JPA · @Transactional"| DB[("Oracle 23 Free")]
+    BE --&gt; LOG["Logs JSON con X-Trace-ID&lt;br/&gt;Actuator: health, liveness, readiness"]
+    subgraph DEPLOY["deploy/compose.yml · un solo comando"]
+        NG
+        BE
+        RD
+        DB
+    end
+    subgraph CALIDAD["Estabilización"]
+        T["Unitarias *Test e integración *IT&lt;br/&gt;JaCoCo 80 % / 55 %"]
+        E["E2E con Playwright y axe-core"]
+        S["deploy/smoke.sh"]
+        CI["CI en GitHub Actions"]
+    end
+    T -.-&gt; BE
+    E -.-&gt; NG
+    S -.-&gt; DEPLOY
+    CI -.-&gt; T
 </code></pre></div></div>
 <h2>2. Rúbrica de evaluación</h2>
-<!-- Los criterios se copian carácter por carácter del sílabo; toda desviación se justifica en prosa. -->
 <p><strong>Tabla 2. Rúbrica de evaluación</strong></p>
 <table>
 <thead>
@@ -82,58 +141,50 @@
 </thead>
 <tbody>
 <tr>
-<td>1. {{CRITERIO_LITERAL_1}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>1. Aplica Lazy Loading, Code Splitting, caché del navegador y Redis cuando corresponda, logging, monitoreo básico y buenas prácticas de despliegue.</td>
+<td align="right">25</td>
+<td>CE023-N2</td>
+<td>Rutas <em>lazy</em> y bundle inicial medido; caché del navegador en nginx; cachés de Redis con invalidación correcta y mediciones antes y después; logs JSON y Actuator mínimo; pila de producción en un comando, sin secretos en la imagen y con un solo puerto publicado.</td>
+<td>Optimización y despliegue correctos, con una medición, una invalidación secundaria o una variable de entorno faltante.</td>
+<td>Caché sin medir o con datos viejos visibles, o Actuator y backend expuestos al público.</td>
+<td>La pila de producción no arranca o no hay optimización verificable.</td>
 <td align="right"></td>
 </tr>
 <tr>
-<td>2. {{CRITERIO_LITERAL_2}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>2. Implementa paginación en listados de alto volumen e integra funcionalmente los módulos de la aplicación.</td>
+<td align="right">25</td>
+<td>CE023-N2</td>
+<td>Listados paginados, ordenados y filtrados en el servidor; el flujo completo (login → venta → 409 → reporte → anulación con stock repuesto) funciona de punta a punta con los tres roles y lo cubre una prueba de integración.</td>
+<td>Paginación e integración correctas, con un paso del flujo sin prueba automática.</td>
+<td>Paginación en el navegador sobre todos los registros, o un módulo que no se integra al flujo.</td>
+<td>Pantallas sueltas sin flujo integrado.</td>
 <td align="right"></td>
 </tr>
 <tr>
-<td>3. {{CRITERIO_LITERAL_3}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>3. Incorpora auditoría y ejecuta pruebas end-to-end, corrige errores y estabiliza el sistema.</td>
+<td align="right">25</td>
+<td>CE023-N2</td>
+<td>Cada venta registra quién la hizo y cada petición se rastrea por <code>X-Trace-ID</code>; suites unitarias, de integración y E2E en verde, cobertura sobre el umbral, prueba de humo y CI en verde; errores corregidos documentados en el <code>CHANGELOG</code>.</td>
+<td>Pruebas y CI en verde, con una evidencia de auditoría o de corrección sin documentar.</td>
+<td>Pruebas que pasan con o sin el cambio, umbral rebajado o errores conocidos sin corregir.</td>
+<td>Sin pruebas E2E o con suites en rojo.</td>
 <td align="right"></td>
 </tr>
 <tr>
-<td>4. {{CRITERIO_LITERAL_4}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
-<td align="right"></td>
-</tr>
-<tr>
-<td>5. Sustentación</td>
-<td align="right">{{PESO}}</td>
-<td>CG</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>4. Sustenta exclusivamente el Proyecto Integrador mediante una demostración funcional y defensa técnica.</td>
+<td align="right">25</td>
+<td>CE023-N2 · CG</td>
+<td>Demo sobre la pila de producción y defensa técnica con el código abierto; explica y diagnostica en vivo con lenguaje técnico preciso y demuestra su aporte individual.</td>
+<td>Demo y defensa con pequeñas imprecisiones, o la demo es en desarrollo.</td>
+<td>Explica parcialmente; duda en partes centrales de su propio código.</td>
+<td>No demuestra el sistema ni puede explicar lo que entregó.</td>
 <td align="right"></td>
 </tr>
 </tbody>
 </table>
 <p>Nota final = suma de (<code>Peso</code> / 100 × <code>Puntos de la calificación obtenida</code>) = ____ / 20.</p>
+<p><code>CE023-N2</code> = Nivel 2 de la competencia Programación, completo al cierre del curso. En la Unidad 3 el sílabo define la sustentación como el criterio 4 del producto, por eso no se agrega un quinto criterio: el criterio 4 evalúa a la vez la defensa técnica (CE023) y la sustentación con aporte individual (CG), con los subaspectos de la Tabla 3.</p>
+<p>Esta rúbrica califica el <strong>producto final</strong> (rama <code>semana-14</code> más el trabajo del equipo) por los criterios del sílabo. En la semana 15, la calificación del 30 % se registra con la rúbrica de la <a href="/271-LP2-corp-sales/curso/sesiones/semana-15-evaluacion-unidad-3.html#-r%C3%BAbrica">guía de la semana 15</a>, que aplica estos mismos criterios al caso práctico de la evaluación; allí está la correspondencia criterio por criterio.</p>
 <p><strong>Tabla 3. Subaspectos de la sustentación</strong></p>
 <table>
 <thead>
@@ -160,7 +211,7 @@
 <td>Topics académicos, organización y commits (<a href="/271-LP2-corp-sales/proyecto-sello/">guía</a>).</td>
 </tr>
 <tr>
-<td>5. MkDocs o equivalente</td>
+<td>5. Sitio del curso / documentación publicada (Jekyll en GitHub Pages) o equivalente</td>
 <td>Documentación publicada, navegable y alineada.</td>
 </tr>
 <tr>
@@ -170,7 +221,43 @@
 </tbody>
 </table>
 <h2>3. Trazabilidad</h2>
-<p>{{TRAZABILIDAD_CON_SILABO_Y_MALLA}}</p>
+<table>
+<thead>
+<tr>
+<th>Criterio del sílabo (Unidad 3)</th>
+<th>Semanas</th>
+<th>Ramas</th>
+<th>Guías</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Lazy Loading, Code Splitting, caché del navegador y Redis, logging, monitoreo y despliegue</td>
+<td>S13 (rutas <em>lazy</em> desde S7)</td>
+<td><code>semana-13</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-13-optimizacion-produccion.html">Semana 13</a></td>
+</tr>
+<tr>
+<td>2. Paginación de listados de alto volumen e integración funcional de módulos</td>
+<td>S14 (paginación desde S5 y S8)</td>
+<td><code>semana-14</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-14-integracion-estabilizacion.html">Semana 14</a>, <a href="/271-LP2-corp-sales/curso/sesiones/semana-05-consultas-reportes-cors.html">Semana 5</a>, <a href="/271-LP2-corp-sales/curso/sesiones/semana-08-crud-tablas-dependientes.html">Semana 8</a></td>
+</tr>
+<tr>
+<td>3. Auditoría, pruebas end-to-end, corrección de errores y estabilización</td>
+<td>S14 (vendedor de la venta desde S10)</td>
+<td><code>semana-14</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-14-integracion-estabilizacion.html">Semana 14</a>, <a href="/271-LP2-corp-sales/curso/sesiones/semana-10-seguridad-backend-jwt.html">Semana 10</a></td>
+</tr>
+<tr>
+<td>4. Sustentación del Proyecto Integrador con demostración funcional y defensa técnica</td>
+<td>S15 (pendientes en S16)</td>
+<td><code>semana-15</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-15-evaluacion-unidad-3.html">Semana 15</a>, <a href="/271-LP2-corp-sales/curso/sesiones/semana-16-evaluacion-final.html">Semana 16</a></td>
+</tr>
+</tbody>
+</table>
+<p>Los cuatro criterios son literales del <a href="/271-LP2-corp-sales/silabo_lp2_2026_2.html">sílabo</a> (Unidad 3, criterios de evaluación del producto). Con la malla curricular, los criterios 1 a 4 aportan a <strong>CE023 · Programación</strong> y el criterio 4 también a la <strong>Competencia General</strong> (<a href="/271-LP2-corp-sales/proyecto-sello/matriz-competencias.html">matriz de competencias</a>). La evaluación final individual teórico-práctica (10 %, semana 16) es un componente aparte del producto y se califica con la rúbrica de su <a href="/271-LP2-corp-sales/curso/sesiones/semana-16-evaluacion-final.html#-r%C3%BAbrica">guía</a>.</p>
 
     </article>
     <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>

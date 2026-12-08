@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{CURSO}} - Producto de Unidad 2 · LP2 · Sistema de Ventas</title>
+  <title>Lenguaje de Programación II - Producto de Unidad 2 · LP2 · Sistema de Ventas</title>
   <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
   <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
   <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
@@ -37,11 +37,11 @@
   <main id="principal" class="contenedor">
     <div class="semana-barra" data-semana-barra hidden></div>
     <article class="markdown">
-      <h1>{{CURSO}} - Producto de Unidad 2</h1>
-<p><strong>Plantilla-ejemplo del producto.</strong> La estructura es exigible; el contenido se adapta al dominio del equipo.</p>
+      <h1>Lenguaje de Programación II - Producto de Unidad 2</h1>
+<p><strong>Plantilla-ejemplo del producto.</strong> La estructura es exigible; el contenido se adapta al dominio del equipo. El ejemplo es el Sistema de Ventas del curso.</p>
 <h2>Producto</h2>
-<p><strong>{{PRODUCTO_UNIDAD_2}}</strong></p>
-<p>{{DESCRIPCION_DEL_PRODUCTO_U2}}</p>
+<p><strong>Frontend SPA empresarial seguro, conectado al backend, con navegación modular, CRUD de tablas independientes y dependientes, formularios transaccionales, consultas, reportes y control de acceso.</strong></p>
+<p><code>sales-frontend</code>: una SPA en Angular 22 con Angular Material (componentes standalone, signals, rutas <em>lazy</em>), organizada en <code>core/</code>, <code>shared/</code>, <code>layout/</code> y <code>features/</code>, que consume el <code>sales-backend</code> de la Unidad 1. El backend suma el módulo <code>seguridad</code> con usuarios, roles y JWT; la SPA suma login, sesión, guards, interceptores y menú por rol. Se evalúa en la <a href="/271-LP2-corp-sales/curso/sesiones/semana-12-evaluacion-unidad-2.html">semana 12</a> sobre la rama <code>semana-11</code>.</p>
 <h2>1. Componentes del producto</h2>
 <p><strong>Tabla 1. Componentes mínimos</strong></p>
 <table>
@@ -54,18 +54,61 @@
 </thead>
 <tbody>
 <tr>
-<td>{{COMPONENTE}}</td>
-<td>{{ROL}}</td>
-<td>{{S}}</td>
+<td>Proyecto <code>sales-frontend</code> con layout (barra y menú lateral), rutas <em>lazy</em>, <code>ApiService</code> con <code>environment.apiBaseUrl</code>, <code>traceIdInterceptor</code> y <code>errorInterceptor</code></td>
+<td>Arquitectura de la SPA, navegación y servicios HTTP</td>
+<td>S7 · <code>semana-07</code></td>
+</tr>
+<tr>
+<td>CRUD de categorías con <code>mat-table</code>, formulario reactivo y diálogo de confirmación que muestra el 409</td>
+<td>CRUD de una tabla independiente</td>
+<td>S7 · <code>semana-07</code></td>
+</tr>
+<tr>
+<td>CRUD de productos con <code>mat-select</code> de categoría, paginación, orden y búsqueda en el servidor, 400 por campo, 404 y 409</td>
+<td>CRUD de una tabla dependiente con listas desplegables y validación de dependencias</td>
+<td>S8 · <code>semana-08</code></td>
+</tr>
+<tr>
+<td><code>VentaForm</code> con <code>FormArray</code> de líneas, autocomplete de productos, cálculos con <code>computed</code>, validaciones y confirmación; lista, detalle y anulación de ventas; reporte con tarjetas y top 5</td>
+<td>Formulario transaccional cabecera–detalle, consultas y reportes</td>
+<td>S9 · <code>semana-09</code></td>
+</tr>
+<tr>
+<td>Módulo <code>seguridad</code> del backend: <code>USUARIOS</code>, <code>ROLES</code>, BCrypt, <code>/api/v1/auth/login</code> y <code>/refresh</code>, JWT RS256, <code>SecurityConfig</code> <em>stateless</em> con reglas por rol, 401/403 en JSON</td>
+<td>Backend protegido con usuarios, roles y permisos</td>
+<td>S10 · <code>semana-10</code></td>
+</tr>
+<tr>
+<td><code>AuthService</code> con signals, tokens en <code>sessionStorage</code>, <code>authInterceptor</code> con <em>refresh</em>, <code>authGuard</code>, <code>rolGuard</code>, <code>*siTieneRol</code>, login y <code>/sin-permiso</code></td>
+<td>Sesión, rutas protegidas, menú por permisos y manejo de 401/403</td>
+<td>S11 · <code>semana-11</code></td>
+</tr>
+<tr>
+<td>Pruebas con Vitest en la SPA y pruebas de seguridad (<code>TokensDePrueba</code>) en el backend</td>
+<td>Pruebas del frontend y de los accesos permitidos y denegados</td>
+<td>S7–S11</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Figura 1. Producto de la unidad completo</strong></p>
 <div class="language-mermaid highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="mermaid">flowchart TB
-    A["{{COMPONENTE}}"] --&gt; B["{{COMPONENTE}}"]
+    U(["Usuario&lt;br/&gt;ADMIN · SUPERVISOR · VENDEDOR"]) --&gt; LOGIN["Login y AuthService&lt;br/&gt;tokens en sessionStorage"]
+    LOGIN --&gt; GUARD["authGuard · rolGuard&lt;br/&gt;menú y botones por rol"]
+    GUARD --&gt; LAYOUT["Layout: barra, menú lateral y rutas lazy"]
+    LAYOUT --&gt; CAT["Categorías&lt;br/&gt;CRUD independiente"]
+    LAYOUT --&gt; PROD["Productos&lt;br/&gt;CRUD dependiente (mat-select de categoría)"]
+    LAYOUT --&gt; VEN["Ventas&lt;br/&gt;formulario cabecera–detalle, lista, detalle, anular"]
+    LAYOUT --&gt; REP["Reporte&lt;br/&gt;tarjetas y top 5"]
+    CAT --&gt; API["ApiService"]
+    PROD --&gt; API
+    VEN --&gt; API
+    REP --&gt; API
+    API --&gt; INT["Interceptores&lt;br/&gt;traceId → auth (Bearer, refresh) → error (401/403)"]
+    INT --&gt;|"HTTP + JWT"| SEC["Backend: SecurityConfig&lt;br/&gt;JWT RS256 y reglas por rol"]
+    SEC --&gt; BE["sales-backend&lt;br/&gt;catalogo · ventas · seguridad"]
+    BE --&gt; DB[("Oracle 23 Free")]
 </code></pre></div></div>
 <h2>2. Rúbrica de evaluación</h2>
-<!-- Los criterios se copian carácter por carácter del sílabo; toda desviación se justifica en prosa. -->
 <p><strong>Tabla 2. Rúbrica de evaluación</strong></p>
 <table>
 <thead>
@@ -82,58 +125,70 @@
 </thead>
 <tbody>
 <tr>
-<td>1. {{CRITERIO_LITERAL_1}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>1. Crea la SPA con proyecto frontend, layout, menú bar, sidebar, encabezado, módulos, componentes, rutas, navegación, servicios HTTP y CRUD de una tabla independiente.</td>
+<td align="right">16</td>
+<td>CE023-N2 (parcial)</td>
+<td>SPA con layout completo, rutas <em>lazy</em> y estructura <code>core</code>/<code>shared</code>/<code>features</code>; servicios HTTP a través de <code>ApiService</code>; CRUD de categorías conectado con confirmación y errores del backend visibles.</td>
+<td>Estructura y CRUD correctos, con un detalle menor de navegación o de manejo de errores.</td>
+<td>CRUD incompleto o URL del backend escritas a mano en los componentes.</td>
+<td>La SPA no se conecta al backend.</td>
 <td align="right"></td>
 </tr>
 <tr>
-<td>2. {{CRITERIO_LITERAL_2}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>2. Implementa CRUD de tablas dependientes mediante selección de datos relacionados, listas desplegables y validación de dependencias.</td>
+<td align="right">16</td>
+<td>CE023-N2 (parcial)</td>
+<td>CRUD de productos con la categoría en <code>mat-select</code> (envía solo el id); paginación, orden y búsqueda en el servidor; 400 por campo, 404 y 409 de dependencia mostrados tal cual.</td>
+<td>CRUD dependiente correcto, con un caso de error o un filtro sin resolver.</td>
+<td>Pagina u ordena en el navegador, o no valida la dependencia.</td>
+<td>Solo lista productos.</td>
 <td align="right"></td>
 </tr>
 <tr>
-<td>3. {{CRITERIO_LITERAL_3}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>3. Implementa formularios transaccionales con cabecera–detalle, cálculos, validaciones, confirmación, consultas y reportes.</td>
+<td align="right">16</td>
+<td>CE023-N2 (parcial)</td>
+<td><code>VentaForm</code> con líneas dinámicas, cálculos reactivos, validaciones (al menos una línea, cantidad entera, producto no repetido), confirmación y 409 de stock sin perder datos; lista con filtros, detalle, anulación y reporte.</td>
+<td>Formulario y reporte funcionan, con una validación o un filtro faltante.</td>
+<td>Formulario sin validaciones de detalle o que pierde lo ingresado ante un error.</td>
+<td>No implementa el formulario cabecera–detalle.</td>
 <td align="right"></td>
 </tr>
 <tr>
-<td>4. {{CRITERIO_LITERAL_4}}</td>
-<td align="right">{{PESO}}</td>
-<td>CE0XX-N{{N}}</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>4. Protege el backend con usuarios, hash de contraseñas, autenticación JWT, roles, permisos y endpoints protegidos.</td>
+<td align="right">16</td>
+<td>CE023-N2 (parcial)</td>
+<td>Contraseñas con BCrypt; login y <em>refresh</em> con JWT firmado; <code>SecurityConfig</code> <em>stateless</em> con reglas por rol; 401 y 403 en JSON uniforme; pruebas de accesos permitidos y denegados en verde.</td>
+<td>Seguridad correcta, con una regla por rol o una prueba faltante.</td>
+<td>JWT emitido, pero endpoints sensibles sin regla de rol o 401/403 sin formato.</td>
+<td>Endpoints sin protección.</td>
 <td align="right"></td>
 </tr>
 <tr>
-<td>5. Sustentación</td>
-<td align="right">{{PESO}}</td>
+<td>5. Implementa login, sesión, almacenamiento y expiración del token, guards, interceptores, menú por permisos, rutas protegidas y manejo de respuestas 401/403.</td>
+<td align="right">16</td>
+<td>CE023-N2 (parcial)</td>
+<td>Login con <code>returnUrl</code> seguro; token en <code>sessionStorage</code>; <code>authInterceptor</code> renueva una sola vez y reintenta; <code>authGuard</code> y <code>rolGuard</code> en las rutas; menú y botones por rol; 401 y 403 resueltos en un solo lugar.</td>
+<td>Funciona, con un detalle menor (por ejemplo, una ruta sin <code>data.roles</code>).</td>
+<td>Solo se oculta el menú, sin guard por ruta, o el 401 se maneja en cada pantalla.</td>
+<td>Sin login funcional.</td>
+<td align="right"></td>
+</tr>
+<tr>
+<td>6. Sustentación</td>
+<td align="right">20</td>
 <td>CG</td>
-<td>{{A}}</td>
-<td>{{B}}</td>
-<td>{{C}}</td>
-<td>{{D}}</td>
+<td>Demuestra y explica su aporte individual en vivo, con lenguaje técnico preciso, y responde con argumentos, con el código y la pestaña Network abiertos.</td>
+<td>Sustenta con solvencia, con detalles menores de claridad, orden o precisión.</td>
+<td>Sustenta con dificultad; duda en partes centrales de su propio código.</td>
+<td>No sustenta ni demuestra su aporte individual.</td>
 <td align="right"></td>
 </tr>
 </tbody>
 </table>
 <p>Nota final = suma de (<code>Peso</code> / 100 × <code>Puntos de la calificación obtenida</code>) = ____ / 20.</p>
+<p><code>CE023-N2 (parcial)</code> = porción de SPA y seguridad del Nivel 2 de la competencia Programación (complementa la porción de backend de la Unidad 1). <code>CG</code> = Competencia General (innovación y solución de problemas).</p>
+<p>Esta rúbrica califica el <strong>producto acumulado</strong> (rama <code>semana-11</code> más el trabajo del equipo) por los criterios del sílabo. En la semana 12, la calificación del 20 % se registra con la rúbrica de la <a href="/271-LP2-corp-sales/curso/sesiones/semana-12-evaluacion-unidad-2.html#-r%C3%BAbrica">guía de la semana 12</a>, que aplica estos mismos criterios al caso práctico de la evaluación; allí está la correspondencia criterio por criterio.</p>
 <p><strong>Tabla 3. Subaspectos de la sustentación</strong></p>
 <table>
 <thead>
@@ -160,7 +215,7 @@
 <td>Topics académicos, organización y commits (<a href="/271-LP2-corp-sales/proyecto-sello/">guía</a>).</td>
 </tr>
 <tr>
-<td>5. MkDocs o equivalente</td>
+<td>5. Sitio del curso / documentación publicada (Jekyll en GitHub Pages) o equivalente</td>
 <td>Documentación publicada, navegable y alineada.</td>
 </tr>
 <tr>
@@ -170,7 +225,55 @@
 </tbody>
 </table>
 <h2>3. Trazabilidad</h2>
-<p>{{TRAZABILIDAD_CON_SILABO_Y_MALLA}}</p>
+<table>
+<thead>
+<tr>
+<th>Criterio del sílabo (Unidad 2)</th>
+<th>Semanas</th>
+<th>Ramas</th>
+<th>Guías</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. SPA, layout, navegación, servicios HTTP y CRUD de una tabla independiente</td>
+<td>S7</td>
+<td><code>semana-07</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-07-arquitectura-spa.html">Semana 7</a></td>
+</tr>
+<tr>
+<td>2. CRUD de tablas dependientes con listas desplegables y validación de dependencias</td>
+<td>S8</td>
+<td><code>semana-08</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-08-crud-tablas-dependientes.html">Semana 8</a></td>
+</tr>
+<tr>
+<td>3. Formularios transaccionales cabecera–detalle, cálculos, validaciones, confirmación, consultas y reportes</td>
+<td>S9</td>
+<td><code>semana-09</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-09-formulario-cabecera-detalle.html">Semana 9</a></td>
+</tr>
+<tr>
+<td>4. Backend protegido con usuarios, hash, JWT, roles, permisos y endpoints protegidos</td>
+<td>S10</td>
+<td><code>semana-10</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-10-seguridad-backend-jwt.html">Semana 10</a></td>
+</tr>
+<tr>
+<td>5. Login, sesión, token, guards, interceptores, menú por permisos, rutas protegidas y 401/403</td>
+<td>S11</td>
+<td><code>semana-11</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-11-seguridad-frontend.html">Semana 11</a></td>
+</tr>
+<tr>
+<td>6. Sustentación (sílabo, sesión 12, actividad 2)</td>
+<td>S12</td>
+<td><code>semana-12</code></td>
+<td><a href="/271-LP2-corp-sales/curso/sesiones/semana-12-evaluacion-unidad-2.html">Semana 12</a></td>
+</tr>
+</tbody>
+</table>
+<p>Los criterios 1 a 5 son literales del <a href="/271-LP2-corp-sales/silabo_lp2_2026_2.html">sílabo</a> (Unidad 2, criterios de evaluación del producto); el criterio 6 corresponde a &quot;Presentar y sustentar el Frontend SPA seguro integrado al backend&quot; de la sesión 12. Con la malla curricular, los criterios 1 a 5 aportan a <strong>CE023 · Programación</strong> y el criterio 6 a la <strong>Competencia General</strong> (<a href="/271-LP2-corp-sales/proyecto-sello/matriz-competencias.html">matriz de competencias</a>).</p>
 
     </article>
     <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>

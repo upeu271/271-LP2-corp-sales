@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Guía del Proyecto Sello de {{CURSO}} · LP2 · Sistema de Ventas</title>
+  <title>Guía del Proyecto Sello de Lenguaje de Programación II · LP2 · Sistema de Ventas</title>
   <meta name="description" content="Lenguaje de Programación II · UPeU · guías, simulación y explicaciones interactivas">
   <link rel="stylesheet" href="/271-LP2-corp-sales/interactivo/assets/curso.css">
   <link rel="stylesheet" href="/271-LP2-corp-sales/assets/guia.css">
@@ -37,11 +37,17 @@
   <main id="principal" class="contenedor">
     <div class="semana-barra" data-semana-barra hidden></div>
     <article class="markdown">
-      <h1>Guía del Proyecto Sello de {{CURSO}}</h1>
+      <h1>Guía del Proyecto Sello de Lenguaje de Programación II</h1>
 <h2>1. Propósito</h2>
-<p>El Proyecto Sello integra las sesiones de <strong>{{CURSO}}</strong> alrededor de un solo producto construido de manera progresiva.</p>
+<p>El Proyecto Sello integra las sesiones de <strong>Lenguaje de Programación II (LP2)</strong> alrededor de un solo producto construido de manera progresiva: el <strong>Sistema de Ventas</strong>, una aplicación Full-Stack empresarial con backend REST en Spring Boot y Oracle, SPA en Angular, seguridad JWT, caché con Redis y despliegue con Docker.</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Backend REST (U1) -&gt; SPA segura (U2) -&gt; Optimización, estabilización y sustentación (U3)
+</code></pre></div></div>
+<p>Cada semana agrega un incremento al mismo sistema. El código resuelto de cada sesión vive en su rama <code>semana-NN</code> y las guías están en el <a href="/271-LP2-corp-sales/curso/">calendario del curso</a>.</p>
 <h3>Competencia o capacidad del proyecto</h3>
-<p>{{CAPACIDAD}}</p>
+<p>Resultado de aprendizaje de la asignatura (<a href="/271-LP2-corp-sales/silabo_lp2_2026_2.html">sílabo</a>, sección IV):</p>
+<blockquote>
+<p>Al finalizar el curso, el estudiante desarrolla una aplicación Full-Stack empresarial integrada, articulando backend REST, frontend SPA, seguridad, persistencia, optimización, monitoreo, pruebas, estabilización y sustentación técnica.</p>
+</blockquote>
 <h3>Competencias relacionadas</h3>
 <table>
 <thead>
@@ -53,17 +59,32 @@
 </thead>
 <tbody>
 <tr>
-<td>{{CE}}</td>
-<td>{{COMPETENCIA}}</td>
-<td>{{RELACION}}</td>
+<td>CE023</td>
+<td><strong>Específica · Programación.</strong> Gestiona y desarrolla software de manera eficiente y efectiva, basándose en estándares internacionales de calidad a fin de lograr el control y aseguramiento de la calidad según el contexto de la organización.</td>
+<td>El Sistema de Ventas evidencia la programación de un backend REST por capas, una SPA segura y su integración, optimización y pruebas (criterios técnicos de las tres rúbricas).</td>
+</tr>
+<tr>
+<td>CG</td>
+<td><strong>General · Innovación y solución de problemas.</strong> Desarrolla y aplica habilidades de investigación científica y formativa, así como la capacidad de innovar de manera ética y basada en principios bíblico-cristianos, para contribuir al avance del conocimiento y la solución de problemas en la sociedad.</td>
+<td>Se evidencia al resolver los casos prácticos de cada evaluación, medir y justificar decisiones técnicas y sustentar con honestidad el aporte individual (criterio de sustentación de cada rúbrica). Vale <strong>10 %</strong> de la nota.</td>
 </tr>
 </tbody>
 </table>
+<p>El texto de cada competencia es literal del sílabo (sección III). El código <code>CE023</code> es el de la competencia Programación en la malla curricular 2024 de Ingeniería de Software; <code>CG</code> identifica la Competencia General del sílabo.</p>
 <h2>2. El Proyecto</h2>
-<p>{{EL_PROYECTO}}</p>
+<p>El producto es un <strong>Sistema de Ventas</strong> para un negocio comercial, con el dominio <code>Categoria–Producto–Venta–DetalleVenta</code> más <code>Usuario</code> y <code>Rol</code> desde la Unidad 2. Al cierre del curso tiene:</p>
+<ul>
+<li><strong>Backend REST</strong> (<code>sales-backend</code>): Spring Boot 4, Java 21, JPA sobre Oracle 23 Free, módulos verificados con Spring Modulith, DTO con MapStruct, OpenAPI, manejo global de errores, <code>X-Trace-ID</code> en los logs y pruebas.</li>
+<li><strong>SPA</strong> (<code>sales-frontend</code>): Angular 22 con Material, rutas <em>lazy</em>, CRUD de categorías y productos, formulario de venta cabecera–detalle, reportes.</li>
+<li><strong>Seguridad</strong>: usuarios con contraseña BCrypt, JWT RS256 (accessToken y refreshToken), roles <code>ADMIN</code>, <code>SUPERVISOR</code> y <code>VENDEDOR</code>, guards e interceptores.</li>
+<li><strong>Producción</strong>: caché con Redis, perfil <code>prod</code>, logs JSON, Actuator, imágenes Docker, nginx, <code>deploy/compose.yml</code>, pruebas de integración, E2E con Playwright, prueba de humo y CI.</li>
+</ul>
+<p>El código del curso se portó y adaptó desde <strong>bomerp</strong>, el proyecto de referencia del ciclo 4.</p>
 <p>No se considera Proyecto Sello:</p>
 <ul>
-<li>{{EXCLUSION}}</li>
+<li>Ejercicios sueltos que no se integran al Sistema de Ventas, o un dominio que cambia de una unidad a otra.</li>
+<li>Un backend y una SPA que no se comunican, o un sistema que solo funciona en la máquina de un integrante y no se levanta siguiendo su README.</li>
+<li>Código copiado de las ramas <code>semana-NN</code> sin el cambio propio que exige cada evaluación.</li>
 <li>Un producto que el estudiante no pueda defender técnicamente.</li>
 </ul>
 <h2>3. Evolución del Proyecto</h2>
@@ -77,19 +98,19 @@
 </thead>
 <tbody>
 <tr>
-<td>Unidad 1</td>
-<td>{{TEMAS}}</td>
-<td>{{PRODUCTO_UNIDAD_1}}</td>
+<td>Unidad 1 · Backend REST empresarial (semanas 1–6)</td>
+<td>Arquitectura backend REST, ORM, DTO, OpenAPI, CRUD, validaciones, excepciones, logs, objetos relacionados, cabecera–detalle transaccional, consultas, reportes y CORS.</td>
+<td><strong>Backend REST empresarial con ORM, CRUD, objetos relacionados, operación cabecera–detalle, consultas, reportes, CORS, logs y pruebas</strong> (<a href="/271-LP2-corp-sales/proyecto-sello/u1-producto.html">producto U1</a>).</td>
 </tr>
 <tr>
-<td>Unidad 2</td>
-<td>{{TEMAS}}</td>
-<td>{{PRODUCTO_UNIDAD_2}}</td>
+<td>Unidad 2 · Frontend SPA empresarial seguro (semanas 7–12)</td>
+<td>Arquitectura SPA, CRUD de tablas independientes y dependientes, formularios cabecera–detalle, seguridad backend con JWT y roles, seguridad frontend con guards e interceptores.</td>
+<td><strong>Frontend SPA empresarial seguro, conectado al backend, con navegación modular, CRUD de tablas independientes y dependientes, formularios transaccionales, consultas, reportes y control de acceso</strong> (<a href="/271-LP2-corp-sales/proyecto-sello/u2-producto.html">producto U2</a>).</td>
 </tr>
 <tr>
-<td>Unidad 3</td>
-<td>{{TEMAS}}</td>
-<td>{{PRODUCTO_UNIDAD_3}}</td>
+<td>Unidad 3 · Proyecto Integrador Full-Stack (semanas 13–16)</td>
+<td>Carga diferida, división de código, caché del navegador y Redis, logging, monitoreo, despliegue, paginación, auditoría, pruebas E2E y estabilización.</td>
+<td><strong>Aplicación Full-Stack empresarial integrada, optimizada, monitoreada, estabilizada y preparada para producción, con evidencias y sustentación técnica</strong> (<a href="/271-LP2-corp-sales/proyecto-sello/u3-producto.html">producto U3</a>).</td>
 </tr>
 </tbody>
 </table>
@@ -104,34 +125,39 @@
 </thead>
 <tbody>
 <tr>
-<td>S1-S4</td>
-<td>{{CONTENIDO}}</td>
-<td>{{AVANCE}}</td>
+<td>S1–S5</td>
+<td>Arquitectura backend REST, CRUD de <code>Producto</code>, relación <code>Categoria–Producto</code>, venta cabecera–detalle con <em>rollback</em>, consultas, reportes y CORS.</td>
+<td><code>sales-backend</code> con catálogo y ventas, ramas <code>semana-01</code> a <code>semana-05</code>.</td>
 </tr>
 <tr>
-<td>S5</td>
-<td>Evaluación U1.</td>
-<td>{{AVANCE}}</td>
+<td>S6</td>
+<td>Evaluación U1: integración del backend REST.</td>
+<td>Caso práctico (módulo <code>clientes</code>) sobre la rama <code>semana-05</code> y sustentación del backend.</td>
 </tr>
 <tr>
-<td>S6-S11</td>
-<td>{{CONTENIDO}}</td>
-<td>{{AVANCE}}</td>
+<td>S7–S11</td>
+<td>SPA con Angular, CRUD de categorías y productos, formulario de venta, reporte, JWT y roles en el backend, login, guards e interceptores en la SPA.</td>
+<td><code>sales-frontend</code> conectado y protegido, ramas <code>semana-07</code> a <code>semana-11</code>.</td>
 </tr>
 <tr>
 <td>S12</td>
-<td>Evaluación U2.</td>
-<td>{{AVANCE}}</td>
+<td>Evaluación U2: integración de la SPA segura.</td>
+<td>Caso práctico (gestión de usuarios) sobre la rama <code>semana-11</code> y sustentación de la SPA segura.</td>
 </tr>
 <tr>
-<td>S13-S14</td>
-<td>{{CONTENIDO}}</td>
-<td>{{AVANCE}}</td>
+<td>S13–S14</td>
+<td>Caché con Redis, perfil <code>prod</code>, Docker, nginx, carga diferida, pruebas de integración y E2E, cobertura, prueba de humo y CI.</td>
+<td>Pila de producción en un comando y sistema estabilizado, ramas <code>semana-13</code> y <code>semana-14</code>.</td>
 </tr>
 <tr>
-<td>S15-S16</td>
-<td>Defensa técnica y evaluación final.</td>
-<td>Sustentación con aporte individual verificable.</td>
+<td>S15</td>
+<td>Evaluación U3: demostración del Proyecto Integrador.</td>
+<td>Caso práctico (caché del catálogo) sobre la rama <code>semana-14</code>, demo y defensa técnica del producto final.</td>
+</tr>
+<tr>
+<td>S16</td>
+<td>Evaluación final individual y sustentaciones pendientes.</td>
+<td>Cambio en vivo individual sobre el sistema completo y sustentación con aporte individual verificable.</td>
 </tr>
 </tbody>
 </table>
@@ -146,41 +172,47 @@
 </thead>
 <tbody>
 <tr>
-<td>S2</td>
+<td>S2 · 22-03-2027</td>
 <td><a href="/271-LP2-corp-sales/proyecto-sello/brief.html">Brief técnico</a></td>
-<td>Alcance declarado.</td>
+<td>Equipo, repositorio con topics y alcance declarado.</td>
 </tr>
 <tr>
-<td>S5</td>
+<td>S6 · 19-04-2027</td>
 <td>Producto U1</td>
-<td>{{PRODUCTO_UNIDAD_1}}</td>
+<td>Backend REST empresarial con ORM, CRUD, objetos relacionados, operación cabecera–detalle, consultas, reportes, CORS, logs y pruebas.</td>
 </tr>
 <tr>
-<td>S12</td>
+<td>S12 · 31-05-2027</td>
 <td>Producto U2</td>
-<td>{{PRODUCTO_UNIDAD_2}}</td>
+<td>Frontend SPA empresarial seguro, conectado al backend, con navegación modular, CRUD de tablas independientes y dependientes, formularios transaccionales, consultas, reportes y control de acceso.</td>
 </tr>
 <tr>
-<td>S15</td>
+<td>S15 · 21-06-2027</td>
 <td>Producto final</td>
-<td>{{PRODUCTO_UNIDAD_3}}</td>
+<td>Aplicación Full-Stack empresarial integrada, optimizada, monitoreada, estabilizada y preparada para producción, con evidencias y sustentación técnica.</td>
 </tr>
 <tr>
-<td>S16</td>
+<td>S16 · 28-06-2027</td>
 <td>Cierre individual</td>
-<td>Pendientes y versión final.</td>
+<td>Evaluación final individual teórico-práctica, sustentaciones pendientes y versión final.</td>
 </tr>
 </tbody>
 </table>
+<p>Las fechas salen de <a href="/271-LP2-corp-sales/curso/calendario.json"><code>calendario.json</code></a> (lunes de cada semana, semestre 2027-1).</p>
 <h2>5. Repositorio académico y topics</h2>
-<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">campus-{{CAMPUS}}
-semestre-{{SEMESTRE}}
-linea-{{LINEA}}
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">campus-&lt;campus&gt;
+semestre-2027-1
+linea-software
 tipo-ps
-{{SIGLA}}
-seccion-g{{N}}
+lp2
+seccion-g&lt;numero&gt;
 grupo-&lt;numero&gt;-&lt;nombre-proyecto&gt;
 </code></pre></div></div>
+<ul>
+<li><code>semestre-2027-1</code>, <code>linea-software</code>, <code>tipo-ps</code> (proyecto sello) y <code>lp2</code> son fijos para este curso.</li>
+<li><code>campus-&lt;campus&gt;</code> y <code>seccion-g&lt;numero&gt;</code> los completa cada grupo: este repositorio es el material corporativo para los tres campus (Lima, Juliaca y Tarapoto), así que el campus y la sección dependen de dónde lleva el curso cada grupo (por ejemplo, <code>campus-juliaca</code> y <code>seccion-g1</code>).</li>
+<li><code>grupo-&lt;numero&gt;-&lt;nombre-proyecto&gt;</code> lo asigna el docente de la sección.</li>
+</ul>
 <p>Estándar oficial: <a href="https://upeuoficial.github.io/planb/anexos/estandar-topics-repositorios/">topics para repositorios académicos</a>.</p>
 <h2>6. Producto y evaluación por unidad</h2>
 <p><strong>Tabla 1. Producto y evaluación por unidad</strong></p>
@@ -190,28 +222,48 @@ grupo-&lt;numero&gt;-&lt;nombre-proyecto&gt;
 <th>Unidad</th>
 <th>Producto</th>
 <th>Evaluación</th>
+<th align="right">Peso en la nota</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Unidad 1</td>
 <td><a href="/271-LP2-corp-sales/proyecto-sello/u1-producto.html"><code>u1-producto.md</code></a></td>
-<td>Semana 6 (<a href="/271-LP2-corp-sales/curso/">calendario</a>)</td>
+<td>Semana 6 (<a href="/271-LP2-corp-sales/curso/sesiones/semana-06-evaluacion-unidad-1.html">guía</a>)</td>
+<td align="right">20 % + 5 % de sesiones</td>
 </tr>
 <tr>
 <td>Unidad 2</td>
 <td><a href="/271-LP2-corp-sales/proyecto-sello/u2-producto.html"><code>u2-producto.md</code></a></td>
-<td>Semana 12 (<a href="/271-LP2-corp-sales/curso/">calendario</a>)</td>
+<td>Semana 12 (<a href="/271-LP2-corp-sales/curso/sesiones/semana-12-evaluacion-unidad-2.html">guía</a>)</td>
+<td align="right">20 % + 5 % de sesiones</td>
 </tr>
 <tr>
 <td>Unidad 3 (Producto Final)</td>
 <td><a href="/271-LP2-corp-sales/proyecto-sello/u3-producto.html"><code>u3-producto.md</code></a></td>
-<td>Semana 15 (<a href="/271-LP2-corp-sales/curso/">calendario</a>)</td>
+<td>Semana 15 (<a href="/271-LP2-corp-sales/curso/sesiones/semana-15-evaluacion-unidad-3.html">guía</a>)</td>
+<td align="right">30 %</td>
+</tr>
+<tr>
+<td>Evaluación final individual</td>
+<td>—</td>
+<td>Semana 16 (<a href="/271-LP2-corp-sales/curso/sesiones/semana-16-evaluacion-final.html">guía</a>)</td>
+<td align="right">10 %</td>
+</tr>
+<tr>
+<td>Competencia General</td>
+<td><a href="/271-LP2-corp-sales/proyecto-sello/matriz-competencias.html">Matriz de competencias</a></td>
+<td>Semana 15, con evidencias de las sustentaciones de las semanas 6, 12 y 15</td>
+<td align="right">10 %</td>
 </tr>
 </tbody>
 </table>
+<p>Pesos según el <a href="/271-LP2-corp-sales/silabo_lp2_2026_2.html">sílabo</a>, sección VIII. Nota mínima aprobatoria: <strong>13</strong>.</p>
 <h2>7. Resultado Esperado</h2>
-<p>{{RESULTADO_DEL_CURSO}}</p>
+<p>Al cierre del curso, cada estudiante demuestra que puede llevar el Sistema de Ventas desde un backend REST por capas hasta una aplicación Full-Stack segura, optimizada, probada y desplegable con un solo comando, y que puede explicar y modificar en vivo cualquier parte de lo que entregó.</p>
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code data-lang="text">Backend REST -&gt; SPA segura -&gt; Producción y calidad -&gt; Sustentación técnica individual
+</code></pre></div></div>
+<p>El valor del Proyecto Sello está en que los tres productos de unidad son el <strong>mismo sistema</strong> que evoluciona: lo que se construye en la semana 1 sigue funcionando y probado en la semana 16.</p>
 
     </article>
     <nav class="nav-semanas" data-nav-guias aria-label="Otras semanas"></nav>
