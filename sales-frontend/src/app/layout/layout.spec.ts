@@ -61,4 +61,30 @@ describe('Layout', () => {
       'bar_chartReporte de ventas',
     ]);
   });
+
+  // Semana 14: accesibilidad
+  it('marca la opción activa con aria-current="page" (lo que anuncia un lector de pantalla)', async () => {
+    const fixture = await crear(['ADMIN'], '/ventas/reporte');
+    const actuales = [...fixture.nativeElement.querySelectorAll('nav a[aria-current="page"]')];
+    expect(actuales.map((a: Element) => a.getAttribute('href'))).toEqual(['/ventas/reporte']);
+    expect(fixture.nativeElement.querySelector('nav')?.getAttribute('aria-label')).toBe(
+      'Menú principal',
+    );
+  });
+
+  it('al cambiar de página mueve el foco al <main>, pero no al cambiar solo los query params', async () => {
+    const fixture = await crear(['VENDEDOR'], '/inicio');
+    const main: HTMLElement = fixture.nativeElement.querySelector('main#contenido');
+    const router = TestBed.inject(Router);
+    expect(document.activeElement).not.toBe(main);
+
+    await router.navigateByUrl('/ventas');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(main);
+
+    main.blur();
+    await router.navigateByUrl('/ventas?estado=ANULADA');
+    await fixture.whenStable();
+    expect(document.activeElement).not.toBe(main);
+  });
 });

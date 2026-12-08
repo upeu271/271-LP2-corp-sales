@@ -14,7 +14,7 @@
 </div>
 
 @if (cargando()) {
-  <mat-progress-bar mode="indeterminate" />
+  <mat-progress-bar mode="indeterminate" aria-label="Cargando…" />
 }
 @if (error(); as mensaje) {
   <p class="alerta-error" role="alert">{{ mensaje }}</p>

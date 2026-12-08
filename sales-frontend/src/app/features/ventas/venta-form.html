@@ -1,13 +1,13 @@
 <mat-card appearance="outlined" class="tarjeta">
   <mat-card-header>
-    <mat-card-title>Nueva venta</mat-card-title>
+    <h1 mat-card-title>Nueva venta</h1>
     <mat-card-subtitle
       >La fecha, el número y el estado los asigna el servidor al registrar.</mat-card-subtitle
     >
   </mat-card-header>
 
   @if (guardando()) {
-    <mat-progress-bar mode="indeterminate" />
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando…" />
   }
 
   <form [formGroup]="form" (ngSubmit)="guardar()">

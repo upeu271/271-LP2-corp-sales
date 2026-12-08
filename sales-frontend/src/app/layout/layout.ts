@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -80,6 +80,32 @@ export class Layout {
       .filter((ruta) => url === ruta || url.startsWith(`${ruta}/`))
       .sort((a, b) => b.length - a.length)[0];
   });
+
+  private readonly principal = viewChild.required<ElementRef<HTMLElement>>('principal');
+
+  /** Ruta sin query params: buscar o paginar no cuenta como "cambiar de página". */
+  private readonly ruta = computed(() => this.url().split('?')[0]);
+  private rutaAnterior: string | null = null;
+
+  constructor() {
+    /**
+     * Semana 14 (accesibilidad): en una SPA el navegador no recarga la página, así que el foco se queda en
+     * el enlace del menú que se pulsó y un lector de pantalla no anuncia nada. Al cambiar de ruta se mueve
+     * el foco al <main>: el lector lee la nueva página y el siguiente Tab parte desde el contenido.
+     */
+    effect(() => {
+      const ruta = this.ruta();
+      if (this.rutaAnterior !== null && ruta !== this.rutaAnterior) {
+        this.principal().nativeElement.focus();
+      }
+      this.rutaAnterior = ruta;
+    });
+  }
+
+  protected irAlContenido(evento: Event): void {
+    evento.preventDefault(); // sin esto el enlace #contenido cambiaría la URL del router
+    this.principal().nativeElement.focus();
+  }
 
   protected salir(): void {
     this.auth.logout();

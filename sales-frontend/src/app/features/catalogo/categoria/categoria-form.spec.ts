@@ -71,7 +71,7 @@ describe('CategoriaForm', () => {
     );
     await crear('1');
 
-    expect(el.querySelector('mat-card-title')?.textContent).toContain('Editar categoría');
+    expect(el.querySelector('h1')?.textContent).toContain('Editar categoría');
     expect((el.querySelector('input[formcontrolname="nombre"]') as HTMLInputElement).value).toBe(
       'Bebidas',
     );

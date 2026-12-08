@@ -131,7 +131,7 @@ describe('ProductoForm', () => {
     );
     await crear('1');
 
-    expect(el.querySelector('mat-card-title')?.textContent).toContain('Editar producto');
+    expect(el.querySelector('h1')?.textContent).toContain('Editar producto');
     expect(el.querySelector('mat-select')?.textContent).toContain('Bebidas');
 
     escribir('precio', '1.8');

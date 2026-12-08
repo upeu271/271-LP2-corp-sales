@@ -56,3 +56,8 @@
 .contenido {
   padding: 24px;
 }
+
+/* El <main> recibe el foco por código al cambiar de página: sin contorno (no es un control). */
+.contenido:focus {
+  outline: none;
+}

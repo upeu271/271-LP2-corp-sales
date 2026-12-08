@@ -66,7 +66,7 @@ describe('VentaDetalle', () => {
     await crear('7');
 
     expect(servicio.obtener).toHaveBeenCalledWith(7);
-    expect(el.querySelector('mat-card-title')?.textContent).toContain('Venta N.º 7');
+    expect(el.querySelector('h1')?.textContent).toContain('Venta N.º 7');
     expect(el.querySelector('mat-card-subtitle')?.textContent).toContain('07/12/2026 17:30');
     expect(el.querySelectorAll('tr[mat-row]').length).toBe(2);
     expect(el.querySelector('tr[mat-footer-row]')?.textContent).toContain('S/ 37.70');
