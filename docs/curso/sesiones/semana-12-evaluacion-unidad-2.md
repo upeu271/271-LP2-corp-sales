@@ -604,8 +604,19 @@ Cada criterio se califica en un nivel (A = 20, B = 15, C = 10, D = 5 puntos; 0 s
 | 4. Formulario reactivo crear/editar (R7) | 15 | 3.0 | Un componente para crear y editar, tipado, con las 5 validaciones espejo, mensajes por campo, `username` no editable y sin `password` en edición. Pasan CA-09, CA-10 y CA-12. | Funciona, pero falta una validación o en edición se envía `username` o `password` (que el backend ignora). | Validación solo en el backend, o dos componentes casi idénticos para crear y editar. | Formulario de plantilla (`ngModel`) sin validaciones o que no guarda. |
 | 5. Manejo de errores HTTP (R8) | 10 | 2.0 | 400 bajo cada campo, 403 con aviso, 404 con formulario deshabilitado, 409 con el mensaje exacto. El 401 lo resuelve el interceptor y lo demuestras (CA-18). Pasan CA-11, CA-13, CA-14 y CA-18. | Falla uno de los casos (p. ej. 404 deja el formulario editable). | Un mensaje genérico para todo, o se repite en el componente lógica que ya hace el interceptor. | Errores en la consola o pantalla en blanco ante un 4xx. |
 | 6. Pruebas, documentación y evidencias (R9, R10, entregables) | 15 | 3.0 | Las pruebas pedidas en backend y frontend, todo en verde y `ng build` limpio. README y evidencias completas con capturas de Network. Commits por requisito. | Falta una de las pruebas pedidas o una parte de las evidencias. | Pocas pruebas nuevas o evidencias sin salidas reales. Un solo commit. | Sin pruebas nuevas o alguna suite en rojo. |
-| 7. Sustentación | 15 | 3.0 | Explica y modifica su código en vivo con lenguaje técnico preciso. Responde las preguntas con argumentos. | Explica su código con pequeñas imprecisiones. | Explica parcialmente; duda en partes centrales de su propio código. | No puede explicar lo que entregó. |
+| 7. Sustentación | 15 | 3.0 | Explica y modifica su código en vivo con lenguaje técnico preciso. Responde las preguntas con argumentos y muestra en su producto lo que el caso no ejercita: el CRUD de productos con su categoría y la venta cabecera–detalle con cálculos y reporte (semanas 8 y 9). | Explica su código con pequeñas imprecisiones. | Explica parcialmente; duda en partes centrales de su propio código. | No puede explicar lo que entregó. |
 | **Total** | **100** | **20.0** | | | | |
+
+**Correspondencia con los criterios del [sílabo](../../silabo_lp2_2026_2.md)** (Unidad 2; detalle en el [producto de la U2](../../proyecto-sello/u2-producto.md)):
+
+| Criterio del sílabo | Se califica en |
+|---|---|
+| 1. SPA con layout, navegación, rutas, servicios HTTP y CRUD de una tabla independiente | Criterios 2, 3 y 4 |
+| 2. CRUD de tablas dependientes con datos relacionados, listas desplegables y validación de dependencias | Criterio 4 (roles del usuario) y criterio 7 (productos con su categoría) |
+| 3. Formularios transaccionales cabecera–detalle, cálculos, validaciones, confirmación, consultas y reportes | Criterios 3 y 4 (consulta y validaciones) y criterio 7 (venta y reporte) |
+| 4. Backend con usuarios, hash, JWT, roles, permisos y endpoints protegidos | Criterio 1 |
+| 5. Login, sesión, token, guards, interceptores, menú por permisos, rutas protegidas y 401/403 | Criterios 2 y 5 |
+| Presentar y sustentar el Frontend SPA seguro integrado al backend | Criterio 7 (las pruebas y evidencias, en el 6) |
 
 **Subaspectos que el docente observa en la sustentación** (criterio 7):
 

@@ -717,8 +717,19 @@ Cada criterio se califica en un nivel (A = 20, B = 15, C = 10, D = 5 puntos; 0 s
 | 3. Integración venta–cliente y fronteras (R6, R7) | 20 | 4.0 | Venta con y sin cliente. El cliente inexistente da 404 **sin** descontar stock. `ventas` usa solo `ClienteService` y DTO declarados. `ModularityTests` en verde. Pasan CA-17, CA-18 y CA-19. | Funciona, pero el cliente se valida después de descontar (el *rollback* lo salva) o falta declarar la dependencia. | La venta guarda el cliente, pero rompe las ventas sin cliente o `ModularityTests` falla. | Sin integración funcional. |
 | 4. Consultas y reporte por cliente (R8, R9) | 15 | 3.0 | Filtro `clienteId` combinable. Reporte agrupado en Oracle (JPQL + `record`), solo `REGISTRADA`, "Cliente varios", orden y rango con 400. Pasan CA-13 a CA-16. | Reporte correcto, pero falla un detalle (orden, ventas sin cliente o rango). | Reporte calculado en Java recorriendo todas las ventas, o incluye las anuladas. | Solo el filtro o un reporte con datos incorrectos. |
 | 5. Pruebas, contrato y evidencias (R10, entregables) | 10 | 2.0 | `verify` en verde con todas las pruebas pedidas. OpenAPI documentado. Colección, README y evidencias completas. Commits por requisito. | Falta una de las pruebas pedidas o una parte de las evidencias. | Pocas pruebas nuevas o evidencias sin salidas reales. Un solo commit. | Sin pruebas nuevas o `verify` en rojo. |
-| 6. Sustentación | 15 | 3.0 | Explica y modifica su código en vivo con lenguaje técnico preciso. Responde las preguntas con argumentos. | Explica su código con pequeñas imprecisiones. | Explica parcialmente; duda en partes centrales de su propio código. | No puede explicar lo que entregó. |
+| 6. Sustentación | 15 | 3.0 | Explica y modifica su código en vivo con lenguaje técnico preciso. Responde las preguntas con argumentos y muestra en su producto lo que el caso no ejercita: los logs con `X-Trace-ID` y el CORS de la semana 5. | Explica su código con pequeñas imprecisiones. | Explica parcialmente; duda en partes centrales de su propio código. | No puede explicar lo que entregó. |
 | **Total** | **100** | **20.0** | | | | |
+
+**Correspondencia con los criterios del [sílabo](../../silabo_lp2_2026_2.md)** (Unidad 1; detalle en el [producto de la U1](../../proyecto-sello/u1-producto.md)):
+
+| Criterio del sílabo | Se califica en |
+|---|---|
+| 1. Proyecto backend con ORM, conexión, recurso REST inicial, DTO y OpenAPI | Criterios 1 y 5 |
+| 2. CRUD REST con validaciones, excepciones, logs y pruebas | Criterios 2 y 5 (los logs, en el 6) |
+| 3. Objetos relacionados con ORM, DTO y reglas de asociación | Criterios 1 y 3 |
+| 4. Operación cabecera–detalle atómica con commit y *rollback* | Criterio 3 |
+| 5. Consultas, filtros, ordenamiento, agregaciones, reportes y CORS | Criterio 4 (el CORS, en el 6) |
+| Presentar y sustentar el Backend REST empresarial | Criterio 6 |
 
 **Subaspectos que el docente observa en la sustentación** (criterio 6):
 

@@ -164,12 +164,13 @@ Cada sesión dura **4 horas académicas** (2 de teoría y 2 de práctica), más 
 | Componente | Unidad 1 · Backend REST | Unidad 2 · SPA segura | Unidad 3 · Proyecto Integrador | Total |
 |---|:---:|:---:|:---:|:---:|
 | Producto de la unidad | 20 % | 20 % | 30 % | 70 % |
-| Evaluación de sesiones | 5 % | 5 % | 10 % | 20 % |
-| Competencia general | | | | 10 % |
+| Evaluación de sesiones | 5 % | 5 % | | 10 % |
+| Evaluación final individual teórico-práctica (semana 16) | | | 10 % | 10 % |
+| Competencia general (innovación y solución de problemas) | | | | 10 % |
 | **Total** | **25 %** | **25 %** | **40 %** | **100 %** |
 
 - Evaluaciones de unidad: **semana 6** (backend), **semana 12** (SPA segura), **semana 15** (Proyecto Integrador) y **semana 16** (evaluación final individual y sustentaciones pendientes).
-- Nota mínima aprobatoria: **13**.
+- Nota mínima aprobatoria: **13**. Pesos según el [sílabo](docs/silabo_lp2_2026_2.md) (sección VIII); rúbricas por criterio en el [Proyecto Sello](docs/proyecto-sello/index.md).
 - Cada producto se presenta en equipo, pero cada estudiante evidencia y sustenta su aporte individual.
 
 <details>

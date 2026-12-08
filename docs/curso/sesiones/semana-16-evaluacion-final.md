@@ -40,7 +40,7 @@ Al terminar debes poder demostrar, con tu código y tu pila corriendo, que sabes
 - Explicar tus decisiones con lenguaje técnico preciso y reconocer con honestidad lo que harías distinto.
 
 > [!IMPORTANT]
-> Según la sección [Evaluación del README](../../../README.md#evaluación), la semana 16 cierra el curso con la **evaluación final individual y las sustentaciones pendientes**. Con la nota de hoy se califica la **Competencia general (10 %)**, y quien no sustentó el **Producto de la Unidad 3** (30 %) en la semana 15 lo sustenta hoy con esta misma guía. La nota mínima aprobatoria del curso es **13**.
+> Según la sección [Evaluación del README](../../../README.md#evaluación), la semana 16 cierra el curso con la **evaluación final individual y las sustentaciones pendientes**. Con la nota de hoy se califica la **evaluación final individual teórico-práctica (10 %)**, y quien no sustentó el **Producto de la Unidad 3** (30 %) en la semana 15 lo sustenta hoy con la [guía de la semana 15](semana-15-evaluacion-unidad-3.md). La **Competencia general (10 %)** se califica aparte, con las sustentaciones de las semanas 6, 12 y 15 ([matriz de competencias](../../proyecto-sello/matriz-competencias.md)). La nota mínima aprobatoria del curso es **13**.
 
 ## 🔁 Repaso integrador
 
@@ -616,6 +616,8 @@ Cada criterio se califica en un nivel (A = 20, B = 15, C = 10, D = 5 puntos; 0 s
 | 6. Repositorio, README y evidencias | 10 | 2.0 | Checklist de entrega completo: rama, README con el cambio, pila documentada, evidencias reales, topics del repositorio. | Falta un elemento del checklist. | Faltan varios elementos o las evidencias no son reales. | Sin README del cambio ni evidencias. |
 | 7. Comunicación, actitud e integridad | 5 | 1.0 | Puntual, claro, ordenado, lenguaje técnico preciso, reconoce con honestidad lo que no logró. | Pequeños problemas de orden o tiempo. | Desordenado o fuera de tiempo; respuestas vagas. | Llega tarde sin aviso o actitud no profesional. |
 | **Total** | **100** | **20.0** | | | | |
+
+**Correspondencia con el [sílabo](../../silabo_lp2_2026_2.md)** (sesión 16: evaluación final individual teórico-práctica mediante demostración, preguntas técnicas y revisión de evidencias): la parte práctica son los criterios 1 y 2; la demostración, el 3; las preguntas técnicas, el 4 y el 5; la revisión de evidencias, el 6; y el 7 recoge la comunicación y la integridad. Esta rúbrica califica la evaluación final individual (10 %); las sustentaciones pendientes del Producto de la Unidad 3 se califican con la [rúbrica de la semana 15](semana-15-evaluacion-unidad-3.md#-rúbrica).
 
 **Subaspectos que el docente observa en la sustentación** (criterios 3, 4, 5 y 7):
 

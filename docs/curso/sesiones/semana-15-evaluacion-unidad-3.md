@@ -38,7 +38,7 @@ Al terminar debes poder demostrar, con tu pila corriendo y tu propio código, qu
 - Llevar tu cambio por un **pull request con el CI en verde** y documentarlo con evidencias reales.
 
 > [!IMPORTANT]
-> Esta evaluación es el **Producto de la Unidad 3** y vale **30 %** de la nota final. La **evaluación de sesiones** de la unidad vale otro **10 %**. En total, la Unidad 3 pesa **40 %** del curso (ver [Evaluación en el README](../../../README.md#evaluación)). La nota mínima aprobatoria es **13**. Si hoy no alcanzas a sustentar, lo haces en la [semana 16](semana-16-evaluacion-final.md) con esta misma guía.
+> Esta evaluación es el **Producto de la Unidad 3** y vale **30 %** de la nota final. El otro **10 %** de la unidad es la **evaluación final individual teórico-práctica** de la [semana 16](semana-16-evaluacion-final.md); según el sílabo, la Unidad 3 no tiene evaluación de sesiones. En total, la Unidad 3 pesa **40 %** del curso (ver [Evaluación en el README](../../../README.md#evaluación)). La nota mínima aprobatoria es **13**. Si hoy no alcanzas a sustentar, lo haces en la [semana 16](semana-16-evaluacion-final.md) con esta misma guía.
 
 ## 🔁 Repaso integrador
 
@@ -591,8 +591,17 @@ Cada criterio se califica en un nivel (A = 20, B = 15, C = 10, D = 5 puntos; 0 s
 | 4. Pruebas del backend (R3, R7) | 15 | 3.0 | `ProductoCacheTest`, la serialización, el caso de categoría y `ProductoCacheIT` con sus dos escenarios; la IT calienta la caché antes de escribir y falla sin el evict; JaCoCo sin bajar el umbral. Pasa CA-07. | Falta una de las pruebas pedidas o la IT no se demostró fallando. | Pruebas que pasan con o sin el cambio (no calientan la caché), o se bajó el umbral. | Sin pruebas nuevas o `./mvnw verify` en rojo. |
 | 5. Prueba E2E (R8) | 10 | 2.0 | Dos escenarios con datos por API y acciones por la pantalla, selectores accesibles, limpieza en `afterEach`; verde dos veces seguidas; falla sin el `key`. Pasan CA-13 y CA-14. | Un escenario completo o los dos sin la demostración de CA-14. | Usa `waitForTimeout`, selectores CSS o deja la base cambiada. | No corre o rompe las 14 E2E anteriores. |
 | 6. Pipeline, documentación y evidencias (R9, R10) | 10 | 2.0 | *Pull request* con el CI en verde y cobertura citada; README, CHANGELOG y evidencias completas con salidas reales; commits por requisito. | Falta una parte de las evidencias o el CI tiene un job en rojo que explica. | Evidencias sin salidas reales o un solo commit. | Sin README ni evidencias. |
-| 7. Demostración del Proyecto Integrador y sustentación | 20 | 4.0 | En 2 minutos, demo sobre la pila de producción (ver guion). Explica y diagnostica en vivo con lenguaje técnico preciso; responde con su código abierto. | Explica bien con pequeñas imprecisiones o la demo es en desarrollo. | Explica parcialmente; duda en partes centrales de su propio código. | No puede explicar lo que entregó. |
+| 7. Demostración del Proyecto Integrador y sustentación | 20 | 4.0 | En 2 minutos, demo sobre la pila de producción (ver guion). Explica y diagnostica en vivo con lenguaje técnico preciso; responde con su código abierto y muestra en su producto lo que el caso no ejercita: la carga diferida, la paginación en el servidor y la auditoría de la venta (vendedor y `X-Trace-ID`). | Explica bien con pequeñas imprecisiones o la demo es en desarrollo. | Explica parcialmente; duda en partes centrales de su propio código. | No puede explicar lo que entregó. |
 | **Total** | **100** | **20.0** | | | | |
+
+**Correspondencia con los criterios del [sílabo](../../silabo_lp2_2026_2.md)** (Unidad 3; detalle en el [producto de la U3](../../proyecto-sello/u3-producto.md)):
+
+| Criterio del sílabo | Se califica en |
+|---|---|
+| 1. Lazy Loading, Code Splitting, caché del navegador y Redis, logging, monitoreo y despliegue | Criterios 1, 2 y 3 (la carga diferida, en el 7) |
+| 2. Paginación de listados de alto volumen e integración funcional de los módulos | Criterios 3 y 7 |
+| 3. Auditoría, pruebas end-to-end, corrección de errores y estabilización | Criterios 4, 5 y 6 (la auditoría, en el 7) |
+| 4. Sustentación del Proyecto Integrador con demostración funcional y defensa técnica | Criterio 7 |
 
 **Guion del turno de sustentación (7 minutos):**
 
@@ -612,7 +621,7 @@ Cada criterio se califica en un nivel (A = 20, B = 15, C = 10, D = 5 puntos; 0 s
 | Pitch o demo ejecutiva | En 30 segundos, qué problema resuelve el Sistema de Ventas y qué mejoró en esta unidad, antes de la demo. |
 
 > [!NOTE]
-> El umbral de logro de la competencia en esta unidad es **70 % de los estudiantes en nivel B o superior** en cada criterio técnico ([matriz de competencias](../../proyecto-sello/matriz-competencias.md)). El **10 % de evaluación de sesiones** de la U3 sale de tus actividades autónomas y de los quizzes de las semanas 13 y 14. No se recupera hoy.
+> El umbral de logro de la competencia en esta unidad es **70 % de los estudiantes en nivel B o superior** en cada criterio técnico ([matriz de competencias](../../proyecto-sello/matriz-competencias.md)). Las actividades autónomas y los quizzes de las semanas 13 y 14 no tienen peso propio en la U3: son tu preparación para este producto y para la evaluación final individual de la semana 16.
 
 ## ✅ Checklist previo
 
