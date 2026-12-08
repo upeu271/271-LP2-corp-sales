@@ -4,11 +4,17 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
+import org.slf4j.MDC;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -172,6 +178,53 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleAuthentication(AuthenticationException ex,
                                                                     HttpServletRequest request) {
         return construir(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
+    }
+
+    /**
+     * Semana 14: Content-Type equivocado (p. ej. un formulario o texto plano en lugar de JSON). Sin este
+     * handler respondía el /error de Spring Boot: {"status":415,"error":"Unsupported Media Type"} SIN "message",
+     * y el frontend mostraba su mensaje genérico.
+     */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleMediaType(HttpMediaTypeNotSupportedException ex,
+                                                               HttpServletRequest request) {
+        MediaType tipo = ex.getContentType();
+        String recibido = tipo == null ? "(ninguno)" : tipo.getType() + "/" + tipo.getSubtype();   // sin ";charset=..."
+        return construir(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "El tipo de contenido " + recibido
+                + " no está soportado; envía " + MediaType.APPLICATION_JSON_VALUE, request);
+    }
+
+    /**
+     * 403 lanzado DENTRO del controller o del service (p. ej. una regla de negocio "solo tus ventas").
+     * Sin este handler, el de Exception de abajo lo convertiría en un 500.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex,
+                                                                  HttpServletRequest request) {
+        return construir(HttpStatus.FORBIDDEN, "No tienes permiso para esta operación", request);
+    }
+
+    /**
+     * Semana 14: la ÚLTIMA red. Cualquier otra excepción:
+     * - Si es una excepción de Spring MVC que ya sabe su código (implementa ErrorResponse: 406, 413...),
+     *   se respeta ese código con el mismo formato.
+     * - Si no, es un error NUESTRO (un bug): se registra con el stack trace y al cliente solo le llega un
+     *   500 genérico con el traceId para buscarlo en el log. Antes respondía el /error de Spring Boot, que
+     *   en desarrollo (DevTools) incluye el stack trace completo en la respuesta.
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> handleInesperado(Exception ex, HttpServletRequest request) {
+        if (ex instanceof ErrorResponse conocido) {
+            HttpStatusCode codigo = conocido.getStatusCode();
+            String detalle = conocido.getBody().getDetail();
+            HttpStatus status = HttpStatus.resolve(codigo.value());
+            return construir(status == null ? HttpStatus.INTERNAL_SERVER_ERROR : status,
+                    detalle == null ? "No se pudo procesar la petición" : detalle, request);
+        }
+        String traza = MDC.get("traceId");
+        log.error("Error inesperado en {} {}", request.getMethod(), request.getRequestURI(), ex);
+        return construir(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor"
+                + (traza == null ? "" : ". Código de traza: " + traza), request);
     }
 
     private ResponseEntity<Map<String, Object>> construir(HttpStatus status, String mensaje,
