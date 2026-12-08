@@ -55,7 +55,51 @@ prueba (los crea `sales-backend/db/05_seguridad.sql`):
 npx ng build                  # genera dist/sales-frontend/browser/
 npx ng test --watch=false     # pruebas unitarias con Vitest (una sola pasada)
 npx ng test                   # modo watch mientras programas
+npm run format:check          # formato con Prettier (lo mismo que revisa la CI)
 ```
+
+## Pruebas E2E con Playwright (semana 14)
+
+Un navegador de verdad contra la aplicación de verdad (frontend + backend + Oracle), sin mocks. Están en
+`e2e/` y usan el **Google Chrome instalado** (`channel: 'chrome'` en `playwright.config.ts`), así que no hace
+falta `npx playwright install` (descarga ~150 MB).
+
+| Archivo | Qué prueba |
+|---|---|
+| `autenticacion.spec.ts` | ruta protegida → login → vuelve a ella; clave incorrecta; menú según el rol; cerrar sesión |
+| `permisos.spec.ts` | VENDEDOR en `/ventas/reporte` o `/catalogo/productos/nuevo` → "No tienes permiso"; URL inexistente → "Página no encontrada" |
+| `ventas.spec.ts` | VENDEDOR registra una venta (el stock baja); pedir más que el stock muestra el 409 del backend |
+| `accesibilidad.spec.ts` | axe-core (WCAG 2.1 A/AA + buenas prácticas) en cada pantalla; teclado y foco |
+
+```bash
+# Contra ng serve (http://localhost:4200) y el backend de environment.development.ts:
+npm start                                   # en otra terminal
+npm run e2e
+
+# Contra la pila de producción de ../deploy (nginx en 8088, API en el mismo origen):
+E2E_BASE_URL=http://localhost:8088 npm run e2e
+
+npm run e2e -- --headed ventas              # ver el navegador; solo los archivos que contienen "ventas"
+npm run e2e:reporte                         # reporte HTML (playwright-report/)
+```
+
+Variables: `E2E_BASE_URL` (dónde está la SPA), `E2E_API_URL` (dónde está la API para preparar/limpiar datos;
+por defecto `http://localhost:8080` con ng serve, o el mismo origen) y `E2E_CHANNEL` (`chrome` por defecto;
+`chromium` si instalaste el de Playwright).
+
+Las pruebas comparten la base de datos, por eso corren **una a la vez** (`workers: 1`). La venta de prueba
+se anula al final (`afterEach`), así el stock queda igual; la venta ANULADA queda como historial. Si una
+prueba falla se guardan una captura y la traza (`npx playwright show-trace test-results/.../trace.zip`).
+
+## Accesibilidad (semana 14)
+
+- Regiones: `<header>` (barra), `<nav aria-label="Menú principal">` y `<main id="contenido">`.
+- "Saltar al contenido": primer elemento al pulsar Tab; lleva el foco al `<main>`.
+- Al cambiar de página el foco pasa al `<main>` (en una SPA el navegador no recarga y un lector de pantalla
+  no se enteraría); el menú marca la opción actual con `aria-current="page"`.
+- Un `<h1>` por pantalla (en formularios es el título de la tarjeta: `<h1 mat-card-title>`), barras de
+  progreso con `aria-label` y la columna de botones con un encabezado solo para lectores (`.solo-lector`).
+- Los colores salen del tema de Material (contraste AA comprobado con axe-core).
 
 ## Estructura
 
@@ -71,6 +115,7 @@ src/
     │   ├── auth/si-tiene-rol.ts                   directiva estructural *siTieneRol
     │   ├── auth/testing/auth-falso.ts             AuthFalso y jwtDePrueba() para las pruebas
     │   ├── guards/auth-guard.ts · rol-guard.ts     exige sesión (/login?returnUrl=…) y data.roles (/sin-permiso)
+    │   ├── guards/id-valido-guard.ts              :id entero positivo o /no-encontrado (semana 14)
     │   ├── interceptors/trace-id-interceptor.ts   agrega X-Trace-ID a cada petición
     │   ├── interceptors/auth-interceptor.ts       Bearer, refresh ante vencimiento/401, aviso de 403
     │   ├── interceptors/error-interceptor.ts      avisa errores 0 (sin conexión/CORS) y 5xx
@@ -87,6 +132,7 @@ src/
         ├── inicio/
         ├── login/                formulario reactivo de inicio de sesión
         ├── sin-permiso/          destino del rolGuard
+        ├── no-encontrado/        "Página no encontrada" (URL inexistente o :id inválido, semana 14)
         └── catalogo/
             ├── categoria/        modelo, servicio, lista (mat-table) y formulario (crear/editar)
             └── producto/         modelo (Producto, ProductoRequest, Pagina<T>), servicio con filtros,
@@ -112,6 +158,7 @@ src/
 | `/ventas/reporte` | Reporte de un rango: agregados, top 5 productos y ventas incluidas | SUPERVISOR, ADMIN |
 | `/ventas/:id` | Detalle de una venta; anular (SUPERVISOR/ADMIN) | con sesión |
 | `/sin-permiso` | "No tienes permiso" | con sesión |
+| cualquier otra (y `:id` no numérico) | "Página no encontrada" (`idValidoGuard`, semana 14) | con sesión |
 
 Todas se cargan de forma diferida (`loadComponent`): cada página es un chunk JS aparte.
 
@@ -198,11 +245,14 @@ nginx (`nginx.conf`):
 - `/api/**` se reenvía al backend (`BACKEND_URL`, por defecto `http://backend:8080`): SPA y API comparten
   origen, así que no hay CORS. Por eso `environment.ts` (producción) tiene `apiBaseUrl: ''`, y el
   `authInterceptor` solo envía el token a rutas relativas `/api/...` (`rutaDelBackend`).
+- Semana 14: si el backend no responde (caído o reiniciándose), nginx contesta `503` con el mismo JSON de
+  errores del backend (`error_page 502 503 504 = @api_no_disponible`) en vez de su página HTML, y la SPA
+  muestra "El servidor no está disponible en este momento…".
 - gzip para JS/CSS/JSON; los archivos con hash (`main-XXXXXXXX.js`) se cachean 1 año (`immutable`) e
   `index.html` nunca (`no-cache`).
 
 ```bash
-docker build -t sales-frontend:semana-13 .
+docker build -t sales-frontend:semana-14 .
 ```
 
 La pila completa se levanta desde [`../deploy`](../deploy/compose.yml): `docker compose up -d --build` y

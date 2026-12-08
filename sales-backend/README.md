@@ -377,30 +377,66 @@ variables de entorno (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `SA
 de 10 conexiones, apagado ordenado y logs JSON (formato ECS, una línea por evento).
 
 ```bash
-docker build -t sales-backend:semana-13 .    # Dockerfile multi-etapa: JDK 21 compila, JRE 21 ejecuta
+docker build -t sales-backend:semana-14 .    # Dockerfile multi-etapa: JDK 21 compila, JRE 21 ejecuta
 ```
 
 La imagen final (`eclipse-temurin:21-jre-alpine`) corre como usuario `sales` (no root) y copia el jar en
 capas de Spring Boot (`dependencies` ≈ 90 MB, `application` ≈ 0.7 MB): al cambiar el código solo cambia la
 última capa. La pila completa (Oracle + Redis + backend + nginx) está en [`../deploy/compose.yml`](../deploy/compose.yml).
 
-## Pruebas
-
+Semana 14: después de cada despliegue, `../deploy/smoke.sh` (prueba de humo) revisa que los 4 contenedores
+estén `healthy`, la salud del backend, que nginx sirva la SPA, que la API pida token (401), el login, los
+listados y una venta de 1 unidad que luego se anula (el stock queda igual). Sale con código 1 si algo falla.
 
 ```bash
-./mvnw clean test
+cd ../deploy && ./smoke.sh                          # BASE_URL=http://localhost:8088 por defecto
+SMOKE_VENTA=0 ./smoke.sh                            # solo lecturas
 ```
 
-`ModularityTests`, las pruebas `*ControllerTest`, `CorsConfigTest` y `VentaServiceImplTest` no
-necesitan Oracle; `SalesBackendApplicationTests`, `VentaRollbackTest` (rollback real de una venta sin
-stock), `VentaRepositoryReporteTest` (`@DataJpaTest` de las consultas de reporte) y
-`ProductoEliminarTest` (409 al eliminar un producto con ventas) y `VentaAnularTest` (anular repone el
-stock real y no se puede anular dos veces; borra su venta de prueba al terminar) sí lo necesitan.
+## Pruebas
+
+Semana 14: dos tipos de pruebas, separadas por el **nombre** de la clase.
+
+| Tipo | Clases | Plugin y fase | ¿Necesita Oracle? | Comando |
+|---|---|---|---|---|
+| Unitarias y de capa web | `*Test` (Mockito, `@WebMvcTest`, `ModularityTests`) | Surefire, `test` | No | `./mvnw test` |
+| Integración | `*IT` con `@Tag("integracion")` (`@SpringBootTest`, `@DataJpaTest`) | Failsafe, `integration-test` + `verify` | Sí (`sales-oracle`) | `./mvnw verify` |
+
+```bash
+./mvnw test                          # solo unitarias: rápido y sin base de datos
+./mvnw verify                        # unitarias + integración + cobertura (JaCoCo) con umbral
+./mvnw verify -Dit.test=FlujoVentaIT # una sola prueba de integración
+open target/site/jacoco/index.html   # reporte de cobertura (líneas, ramas, por paquete y clase)
+```
+
+Pruebas de integración (`*IT`): `SalesBackendApplicationIT` (el contexto arranca), `VentaRollbackIT`
+(rollback real de una venta sin stock), `VentaRepositoryReporteIT` (`@DataJpaTest` de las consultas de
+reporte), `ProductoEliminarIT` (409 al eliminar un producto con ventas), `VentaAnularIT` (anular repone el
+stock real), `AuthIntegracionIT` (login real -> token -> endpoint protegido) y, nuevas en la semana 14,
+las de HTTP real con `RestTestClient` sobre Tomcat en un puerto aleatorio:
+
+- `integracion/FlujoVentaIT`: ADMIN crea un producto -> VENDEDOR lo vende -> el stock baja -> pedir más que
+  el stock da 409 sin tocar nada -> SUPERVISOR ve la venta en el reporte -> VENDEDOR no puede anular (403) ->
+  SUPERVISOR anula -> el stock vuelve -> anular otra vez da 409.
+- `integracion/ErroresHttpIT`: 401 (sin token, token alterado, clave incorrecta), 403, 404, 405, 409 y 415
+  con el **mismo** formato `{timestamp, status, error, message, path}`.
+
+Todas dejan la base como estaba (borran en `@AfterEach` lo que crean; las identidades de Oracle sí avanzan).
+
+**Cobertura (JaCoCo)**: el agente se engancha a Surefire y Failsafe (`prepare-agent`), ambos escriben en
+`target/jacoco.exec` y en `verify` se generan el reporte y el control de umbral (`jacoco.lineas.minimo` =
+0.80, `jacoco.ramas.minimo` = 0.55 en `pom.xml`). Si la cobertura baja, `verify` falla:
+`Rule violated for bundle sales-backend: lines covered ratio is 0.85, but expected minimum is 0.90`.
+Se excluye el código generado por MapStruct (`*MapperImpl`).
+
+**Errores** (semana 14): `GlobalExceptionHandler` responde con el formato uniforme también el 415 (Content-Type
+equivocado) y cualquier excepción inesperada (500 genérico con el código de traza; el detalle queda en el
+log). `GlobalExceptionHandlerTest` lo comprueba sin Oracle.
 
 Semana 10: los `@WebMvcTest` importan `SecurityConfig` (`@Import`) y simulan al usuario con
 `.with(vendedor())`, `.with(supervisor())` o `.with(admin())` (`TokensDePrueba`, basado en
 `jwt()` de `spring-security-test`); sin eso responden 401. `JwtServiceTest` (sin Spring) firma y valida
-tokens reales; `AuthIntegracionTest` (Oracle) hace login -> token -> endpoint protegido.
+tokens reales; `AuthIntegracionIT` (Oracle) hace login -> token -> endpoint protegido.
 
 Semana 13: las pruebas **no necesitan Redis**. `src/test/resources/config/application.yml` activa los
 perfiles `dev,test` y `application-test.yml` usa `spring.cache.type: simple` (mapa en memoria).
