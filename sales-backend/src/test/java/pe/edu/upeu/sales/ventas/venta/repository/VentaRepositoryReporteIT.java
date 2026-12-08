@@ -1,6 +1,7 @@
 package pe.edu.upeu.sales.ventas.venta.repository;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -27,9 +28,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * replace = NONE: usar el Oracle configurado y no reemplazarlo por una BD en memoria.
  * Se usa el año 2031 para no mezclarse con las ventas de ejemplo de db/04_ventas_ejemplo.sql.
  */
+@Tag("integracion")
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-class VentaRepositoryReporteTest {
+class VentaRepositoryReporteIT {
 
     private static final LocalDateTime MARZO = LocalDateTime.of(2031, 3, 1, 0, 0);
     private static final LocalDateTime ABRIL = LocalDateTime.of(2031, 4, 1, 0, 0);   // exclusivo

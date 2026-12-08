@@ -1,5 +1,6 @@
 package pe.edu.upeu.sales.ventas.venta.service;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,8 +21,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * igual que cuando llega una petición HTTP, y se ve el rollback real en la base de datos.
  * Como la venta falla, no queda nada que limpiar: la BD termina igual que empezó.
  */
+@Tag("integracion")
 @SpringBootTest
-class VentaRollbackTest {
+class VentaRollbackIT {
 
     @Autowired
     private VentaService ventaService;

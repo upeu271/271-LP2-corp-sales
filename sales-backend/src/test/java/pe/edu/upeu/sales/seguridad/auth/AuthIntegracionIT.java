@@ -1,6 +1,7 @@
 package pe.edu.upeu.sales.seguridad.auth;
 
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,9 +23,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * endpoint protegido. A diferencia de jwt() en los @WebMvcTest, aquí el token se firma con la clave
  * privada y el resource server lo verifica con la pública. No modifica datos.
  */
+@Tag("integracion")
 @SpringBootTest
 @AutoConfigureMockMvc
-class AuthIntegracionTest {
+class AuthIntegracionIT {
 
     @Autowired
     private MockMvc mockMvc;

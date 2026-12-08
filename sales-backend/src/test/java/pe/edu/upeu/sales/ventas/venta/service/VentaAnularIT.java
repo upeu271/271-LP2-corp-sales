@@ -1,6 +1,7 @@
 package pe.edu.upeu.sales.ventas.venta.service;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,12 +20,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Prueba de integración contra Oracle (necesita el contenedor arriba).
- * NO es @Transactional, igual que VentaRollbackTest: crear() y anular() abren y cierran su propia
+ * NO es @Transactional, igual que VentaRollbackIT: crear() y anular() abren y cierran su propia
  * transacción y se ve el stock real en la BD. Al final borra la venta de prueba (el stock ya quedó
  * como estaba gracias a la anulación).
  */
+@Tag("integracion")
 @SpringBootTest
-class VentaAnularTest {
+class VentaAnularIT {
 
     @Autowired
     private VentaService ventaService;

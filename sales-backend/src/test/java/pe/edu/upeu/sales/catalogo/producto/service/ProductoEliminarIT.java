@@ -1,5 +1,6 @@
 package pe.edu.upeu.sales.catalogo.producto.service;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,8 +14,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * NO es @Transactional: eliminar() abre y cierra su propia transacción como en una petición HTTP.
  * Como el DELETE falla, la BD termina igual que empezó.
  */
+@Tag("integracion")
 @SpringBootTest
-class ProductoEliminarTest {
+class ProductoEliminarIT {
 
     @Autowired
     private ProductoService productoService;
