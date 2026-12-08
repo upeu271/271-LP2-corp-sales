@@ -2,7 +2,7 @@
 
 Para docentes y grupos. El [README](README.md) es la presentación del proyecto que entrega cada grupo: se completa con el proyecto propio y no lleva instrucciones.
 
-Antes de entregar, en el `README.md`: reemplaza todos los marcadores `{{ }}`, agrega logo y capturas, y cambia `upeu271/271siglacurso-corp-proyecto` por tu repositorio en la insignia, el enlace **Documentación** y el `git clone`. En **Demo** va la dirección de la demo en producción (`{{URL_PRODUCCION}}`).
+En este repositorio `corp`, el `README.md` presenta el curso. Antes de entregar, cada grupo lo adapta a su proyecto: agrega logo y capturas, cambia `upeu271/271-LP2-corp-sales` por su repositorio en las insignias, los enlaces y el `git clone`, y agrega la dirección de su demo en producción.
 
 ## Ejemplos de presentación
 
@@ -90,7 +90,7 @@ Un repositorio por grupo.
 ## Cómo usar la plantilla
 
 1. Crea tu repositorio con **Use this template** y clónalo.
-2. Busca `{{` en todo el proyecto y reemplaza cada marcador. Los que se repiten (curso, unidades, productos) se reemplazan con "reemplazar en todos los archivos".
+2. Completa el [brief técnico](docs/proyecto-sello/brief.md) y adapta a tu grupo los topics de la [guía del Proyecto Sello](docs/proyecto-sello/index.md) (`campus-<campus>`, `seccion-g<numero>`, `grupo-<numero>-<nombre-proyecto>`).
 3. Las guías de sesión van en `docs/curso/sesiones/semana-NN-<tema>.md` y se listan en `docs/curso/calendario.json`.
 4. Borra los comentarios `<!-- ... -->` cuando ya no los necesites (no se ven en el sitio).
 5. Prueba el sitio con Docker: `docker run --rm -v "$PWD/docs":/srv -w /srv -p 4000:4000 ruby:3.3 sh -c "bundle install && bundle exec jekyll serve --host 0.0.0.0"`.

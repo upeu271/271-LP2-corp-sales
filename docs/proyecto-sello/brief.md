@@ -15,6 +15,8 @@ Hito de **S2**: el equipo declara por escrito qué va a construir ([guía](index
 
 ## 2. Dominio del proyecto
 
+En LP2 el dominio base es el **Sistema de Ventas** del curso (`Categoria`, `Producto`, `Venta`, `DetalleVenta` y, desde la Unidad 2, `Usuario` y `Rol`). Declara el negocio concreto que atiende tu equipo y lo que agrega sobre esa base.
+
 - Nombre:
 - Problema o necesidad (2-4 líneas):
 - Usuarios principales:
