@@ -154,7 +154,7 @@ Cada sesión dura **4 horas académicas** (2 de teoría y 2 de práctica), más 
 | 13 | 07-06-2027 | Optimización y preparación para producción | [`semana-13`](https://github.com/upeu271/271-LP2-corp-sales/tree/semana-13) | [Guía](docs/curso/sesiones/semana-13-optimizacion-produccion.md) | [▶ Abrir](https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-13/) | [Aprovechar bien el tiempo](docs/curso/meditaciones/semana-13.md) |
 | 14 | 14-06-2027 | Integración y estabilización | `semana-14` | pendiente | pendiente | [Examinadlo todo](docs/curso/meditaciones/semana-14.md) |
 | 15 | 21-06-2027 | **Evaluación U3: demostración del Proyecto Integrador** | `semana-15` | pendiente | pendiente | [Solícito en su trabajo](docs/curso/meditaciones/semana-15.md) |
-| 16 | 28-06-2027 | **Evaluación final individual y sustentaciones** | `semana-16` | pendiente | pendiente | [La buena obra continúa](docs/curso/meditaciones/semana-16.md) |
+| 16 | 28-06-2027 | **Evaluación final individual y sustentaciones** | [`semana-16`](https://github.com/upeu271/271-LP2-corp-sales/tree/semana-16) | [Guía](docs/curso/sesiones/semana-16-evaluacion-final.md) | [▶ Abrir](https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-16/) | [La buena obra continúa](docs/curso/meditaciones/semana-16.md) |
 <!-- /gen:semanas -->
 
 <sub>Tabla generada desde <a href="docs/curso/calendario.json"><code>docs/curso/calendario.json</code></a> con <code>node docs/curso/generar.mjs</code>.</sub>

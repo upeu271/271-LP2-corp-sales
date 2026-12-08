@@ -49,6 +49,6 @@ git diff semana-01 semana-02  # qué cambia de una semana a otra
 | 13 | U3 | 07-06-2027 | Optimización y preparación para producción | [`semana-13`](https://github.com/upeu271/271-LP2-corp-sales/tree/semana-13) | [Guía](sesiones/semana-13-optimizacion-produccion.md) | [Interactiva](https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-13/) | [Aprovechar bien el tiempo](meditaciones/semana-13.md) |
 | 14 | U3 | 14-06-2027 | Integración y estabilización | `semana-14` | pendiente | pendiente | [Examinadlo todo](meditaciones/semana-14.md) |
 | 15 | U3 | 21-06-2027 | **Evaluación U3: demostración del Proyecto Integrador** | `semana-15` | pendiente | pendiente | [Solícito en su trabajo](meditaciones/semana-15.md) |
-| 16 | U3 | 28-06-2027 | **Evaluación final individual y sustentaciones** | `semana-16` | pendiente | pendiente | [La buena obra continúa](meditaciones/semana-16.md) |
+| 16 | U3 | 28-06-2027 | **Evaluación final individual y sustentaciones** | [`semana-16`](https://github.com/upeu271/271-LP2-corp-sales/tree/semana-16) | [Guía](sesiones/semana-16-evaluacion-final.md) | [Interactiva](https://upeu271.github.io/271-LP2-corp-sales/interactivo/semana-16/) | [La buena obra continúa](meditaciones/semana-16.md) |
 
 Unidades: U1 Backend REST empresarial · U2 Frontend SPA empresarial seguro · U3 Proyecto Integrador Full-Stack.
