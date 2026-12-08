@@ -1,0 +1,128 @@
+# Integración continua (semana 14): en cada pull request se compila y se prueba TODO el sistema.
+#
+# Disparadores: solo pull_request y ejecución manual (workflow_dispatch). NO se ejecuta en cada push
+# para no marcar en rojo las ramas semanales del curso si algo del entorno de GitHub cambia.
+#
+#   backend  -> JDK 21 + Oracle Free como "service container" -> ./mvnw verify
+#               (unitarias con Surefire, integración *IT con Failsafe, reporte y umbral de JaCoCo)
+#   frontend -> Node 22 -> npm ci, formato (Prettier), tipos de las E2E, pruebas unitarias (Vitest), build
+#
+# Las E2E de Playwright no corren aquí: necesitan la pila completa levantada (ver deploy/ y el README).
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Si llega otro commit al mismo PR, se cancela la ejecución anterior (ahorra minutos).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Spring Boot + Oracle)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: sales-backend
+
+    services:
+      # Mismo Oracle que compose-dev.yml. Un service container arranca ANTES del checkout, así que no se
+      # puede montar sales-backend/db como en compose: los scripts se ejecutan después con sqlplus.
+      oracle:
+        image: gvenzl/oracle-free:23-slim
+        env:
+          ORACLE_PASSWORD: 123456
+          APP_USER: SALES_APP
+          APP_USER_PASSWORD: 123456
+        ports:
+          - 1521:1521
+        options: >-
+          --health-cmd healthcheck.sh
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+          --health-start-period 30s
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 21 (Temurin) con caché de Maven
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Esperar a que Oracle termine de crear SALES_APP
+        # "healthy" llega antes de que el contenedor termine de crear APP_USER: se espera su mensaje final.
+        # Ojo: no usar "grep -q" aquí; con pipefail, grep -q corta el pipe y docker logs muere con SIGPIPE (141).
+        run: |
+          for i in $(seq 1 60); do
+            if docker logs "${{ job.services.oracle.id }}" 2>&1 | grep "DATABASE IS READY TO USE" >/dev/null; then
+              echo "Oracle listo"; exit 0
+            fi
+            sleep 5
+          done
+          echo "Oracle no terminó de iniciar"; docker logs "${{ job.services.oracle.id }}" | tail -50; exit 1
+
+      - name: Crear tablas y datos de ejemplo (db/*.sql como SYS)
+        run: |
+          for script in db/*.sql; do
+            echo "== $script"
+            # WHENEVER SQLERROR: sin esto sqlplus sigue y termina con código 0 aunque un CREATE falle.
+            { echo "WHENEVER SQLERROR EXIT SQL.SQLCODE"; cat "$script"; echo; echo "EXIT"; } \
+              | docker exec -i "${{ job.services.oracle.id }}" sqlplus -s / as sysdba
+          done
+
+      - name: Compilar y probar (unitarias + integración + cobertura)
+        run: ./mvnw -B -ntp verify
+
+      - name: Publicar reportes (cobertura y pruebas)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-reportes
+          path: |
+            sales-backend/target/site/jacoco/
+            sales-backend/target/surefire-reports/
+            sales-backend/target/failsafe-reports/
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend (Angular)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: sales-frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node 22 con caché de npm
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: sales-frontend/package-lock.json
+
+      - name: Instalar dependencias (exactas, del package-lock.json)
+        run: npm ci
+
+      - name: Formato (Prettier)
+        run: npm run format:check
+
+      - name: Tipos de las pruebas E2E
+        run: npm run e2e:tipos
+
+      - name: Pruebas unitarias (Vitest)
+        run: npx ng test --watch=false
+
+      - name: Build de producción (con presupuestos de tamaño)
+        run: npx ng build
