@@ -33,5 +33,9 @@ export function mensajeDeError(err: unknown, porDefecto = 'Ocurrió un error ine
   if (body?.message) {
     return body.message;
   }
+  if (err.status === 502 || err.status === 503 || err.status === 504) {
+    // Semana 14: el proxy (nginx) no llega al backend: caído, reiniciándose o sobrecargado.
+    return 'El servidor no está disponible en este momento. Intenta de nuevo en unos minutos.';
+  }
   return err.status >= 500 ? 'Error interno del servidor.' : porDefecto;
 }

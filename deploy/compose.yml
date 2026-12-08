@@ -6,6 +6,7 @@
 #   docker compose up -d --build
 #   docker compose ps                 # espera a que todo diga (healthy)
 #   abre http://localhost:8088
+#   ./smoke.sh                        # prueba de humo (semana 14)
 #
 # Solo el frontend publica un puerto. Oracle, Redis y el backend quedan en la red interna de compose:
 # desde fuera no se puede llegar a ellos; nginx reenvía /api al backend.
@@ -45,7 +46,7 @@ services:
 
   backend:
     build: ../sales-backend
-    image: sales-backend:semana-13
+    image: sales-backend:semana-14
     restart: unless-stopped
     depends_on:
       oracle:
@@ -89,7 +90,7 @@ services:
 
   frontend:
     build: ../sales-frontend
-    image: sales-frontend:semana-13
+    image: sales-frontend:semana-14
     restart: unless-stopped
     depends_on:
       backend:

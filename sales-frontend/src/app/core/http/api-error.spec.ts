@@ -28,4 +28,15 @@ describe('api-error', () => {
     );
     expect(mensajeDeError(new Error('x'), 'Falló')).toBe('Falló');
   });
+
+  it('502/503/504 sin cuerpo del backend: "no disponible", no "error interno" (semana 14)', () => {
+    for (const status of [502, 503, 504]) {
+      expect(mensajeDeError(new HttpErrorResponse({ status, error: '<html>…</html>' }))).toBe(
+        'El servidor no está disponible en este momento. Intenta de nuevo en unos minutos.',
+      );
+    }
+    expect(mensajeDeError(new HttpErrorResponse({ status: 500 }))).toBe(
+      'Error interno del servidor.',
+    );
+  });
 });
